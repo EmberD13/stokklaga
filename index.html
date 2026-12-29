@@ -724,6 +724,7 @@
     if (FACING[id]) return [`${id}~facingdown`, `${id}~sideways`];
     if (/_sign$/.test(id) && !/hanging/.test(id) && NEW_ITEMS[id]) return [`${id}~wallsign`];
     if (isLogSide(id)) return [`${id}~sidelog`, `${id}~wood`];
+    if (id === "snow") return [...packShapes(id), "snow~carpet"];   // a snow layer: one thin layer, drawn like a carpet
     return packShapes(id);
   }
   // Blocks that can face any way. The plain picture is the block facing up (you see its face from
@@ -1592,6 +1593,7 @@
     if (base === "stone_slab_side") {
       return shape === "slab" ? "Smooth stone slab" : shape === "topslab" ? "Smooth stone top slab" : "Smooth stone double slab";
     }
+    if (id === "snow~carpet") return "Snow layer";
     if (shape === "carpet") {
       const color = base.replace(/^wool_colored_|_wool$/g, "").replace("silver", "light gray").replace(/_/g, " ");
       return `${color.charAt(0).toUpperCase() + color.slice(1)} carpet`;
@@ -1613,7 +1615,7 @@
   }
   // Pictures whose pack name is far from the game's name
   const PICTURE_NAMES = {
-    hardened_clay: "Terracotta", hardened_clay_stained_white: "White terracotta", glowing_obsidian: "Glowing obsidian", reactor_core_stage_0: "Nether reactor core", reactor_core_stage_1: "Nether reactor core (active)",
+    hardened_clay: "Terracotta", hardened_clay_stained_white: "White terracotta", glowing_obsidian: "Glowing obsidian", pumpkin_side: "Pumpkin", reactor_core_stage_0: "Nether reactor core", reactor_core_stage_1: "Nether reactor core (active)",
     mushroom_block_skin_brown: "Brown mushroom block", mushroom_block_skin_stem: "Mushroom stem", log_oak_top: "Oak log (upright)",
     pitcher_crop_bottom_stage_1: "Pitcher crop",
     lava_flow: "Lava (flowing)", lava_still: "Lava (still)", water_flow: "Water (flowing)", water_still: "Water (still)",
@@ -1650,6 +1652,7 @@
     if (BED_ITEMS.includes(id) || isChest(id) || /door(?!.*trap)/.test(id) && !/trapdoor/.test(id)) return "Beds, doors and chests";
     if (isTallPlant(id)) return "Nature";
     if (/~pane$/.test(id)) return "Glass";
+    if (id === "snow~carpet") return "Nature";
     if (/~carpet$/.test(id)) return "Color";
     if (/~(fence|wall|gate)$/.test(id)) return "Fences and walls";
     if (/~(plate|button)$/.test(id)) return "Plates and buttons";
@@ -2639,8 +2642,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.9.3 beta";
+  const APP_VERSION = "0.9.4 beta";
   const WHATS_NEW = [
+    "0.9.4: Java 26.3+ structure files read and save correctly; beds, trapdoors, repeaters, comparators, barrels and pistons keep their settings in Bedrock and Java files; wall signs keep their side; Java banners and beds keep their color; new Snow layer and Pumpkin blocks.",
     "0.9.3: new official pack, Removed structures: Indev starting houses, Infdev obsidian walls and brick pyramid, and the Pocket Edition nether reactor and spire.",
     "0.9.2: tidier 3D controls: Cut from is a list, and Pin and Dim the rest sit on the same row, above the slider.",
     "0.9.1: fixed an error on the very first, slow load.",
@@ -2715,7 +2719,7 @@
     const plain = [...STARTERS, ...BED_ITEMS.filter(id => ["bed_head", "bed_foot"].every(half => textures[BED_ART[half + bedColor(id)]])), ...Object.keys(textures)
       .filter(id => !/_(mers?|heightmap)$|^bedart_|^dchestart_/.test(id) &&
         !(isDoorTop(id) && doorBottom(id)) && !isCarriedCopy(id) && !/^glass_pane_top/.test(id) &&
-        (!HIDDEN.has(id) || /^(campfire_log|dispenser_front_vertical|dropper_front_vertical|observer_front|barrel_top|barrel_top_open)$/.test(id)) && !isTallTop(id) && !/^rail_\w+_powered$|^rail_normal_turned$|^redstone_dust_cross$|^sunflower_head$/.test(id) && !NOT_PALETTE.test(id) && (!/^(colormap|item|entity)_/.test(id) || NEW_ITEMS[id]) && !extraStep(id) &&      // the bottom stands for the whole door
+        (!HIDDEN.has(id) || /^(campfire_log|dispenser_front_vertical|dropper_front_vertical|observer_front|barrel_top|barrel_top_open|pumpkin_side)$/.test(id)) && !isTallTop(id) && !/^rail_\w+_powered$|^rail_normal_turned$|^redstone_dust_cross$|^sunflower_head$/.test(id) && !NOT_PALETTE.test(id) && (!/^(colormap|item|entity)_/.test(id) || NEW_ITEMS[id]) && !extraStep(id) &&      // the bottom stands for the whole door
         !(PLANT_HIDDEN.test(id) && textures[PLANT_SWAP[id.replace(/_(bottom|top)$/, "")]]))];   // grass and ferns: the wiki's pictures stand in
     const shaped = plain.flatMap(shapesFor);
     // the bamboo fence pictures already show up as the fence and gate made from them
@@ -3808,8 +3812,37 @@
   const undo = (table, name) => Object.keys(table).find(key => table[key] === name);
   const snake = text => text.toLowerCase().replace(/\s*\(.*?\)\s*/g, " ").trim().replace(/\s+/g, "_");
   // Our block (without settings) -> the game's block name, or null
+  // Pictures whose block the general rules below can't find
+  const EXPORT_NAMES = [
+    [/^bed(_head|_foot)?(_\w+)?$/, "bed"], [/^barrel_top(_open)?$/, "barrel"], [/^repeater_on$/, "unpowered_repeater"], [/^comparator_on$/, "unpowered_comparator"],
+    [/^glow_item_frame$/, "glow_frame"], [/^item_frame$/, "frame"], [/^chain2$/, "iron_chain"], [/^grass_block_snow$/, "grass_block"],
+    [/^sweet_berry_bush_stage\d$/, "sweet_berry_bush"], [/^cocoa_stage_\d$/, "cocoa"], [/^cave_vines_(body|head)_berries$/, "cave_vines_body_with_berries"],
+    [/^cave_vines_head$/, "cave_vines_head_with_berries"], [/^cave_vines_body$/, "cave_vines"], [/^command_block_front$/, "command_block"],
+    [/^chain_command_block_front$/, "chain_command_block"], [/^repeating_command_block_front$/, "repeating_command_block"],
+    [/^structure_block_(corner|data|export|load|save)$/, "structure_block"], [/^structure_air$/, "structure_void"],
+    [/^coral_blue$/, "tube_coral_block"], [/^coral_fan_blue$/, "tube_coral_fan"], [/^coral_fan_blue_dead$/, "dead_tube_coral_fan"], [/^coral_plant_blue$/, "tube_coral"],
+    [/^coral_fan_purple$/, "bubble_coral_fan"], [/^glazed_terracotta_silver$/, "silver_glazed_terracotta"], [/^chiseled_bookshelf_occupied$/, "chiseled_bookshelf"],
+    [/^chorus_flower_dead$/, "chorus_flower"], [/^compost(_ready)?$/, "composter"], [/^creaking_heart_(side|top)_\w+$/, "creaking_heart"],
+    [/^daylight_detector_inverted_top$/, "daylight_detector_inverted"], [/^eyeblossom_blooming$/, "open_eyeblossom"], [/^firefly_bush_firefly$/, "firefly_bush"],
+    [/^mangrove_propagule_hanging$/, "mangrove_propagule"], [/^mushroom_block_skin_red$/, "red_mushroom_block"], [/^pale_hanging_moss_tip$/, "pale_hanging_moss"],
+    [/^pointed_dripstone_up_tip$/, "pointed_dripstone"], [/^sulfur_spike_up_tip$/, "sulfur_spike"], [/^icicle_tip$/, "icicle"], [/^respawn_anchor_top$/, "respawn_anchor"],
+    [/^seagrass_doubletall_bottom_a$/, "seagrass"], [/^shelf_mushroom_(large|small)$/, "shelf_mushroom"], [/^sniffer_egg_\w+$/, "sniffer_egg"],
+    [/^trial_spawner_side$/, "trial_spawner"], [/^weeping_vines_plant$/, "weeping_vines"], [/^bee_nest_front_honey$/, "bee_nest"], [/^beehive_front_honey$/, "beehive"],
+    [/^polished_calcite_slab_side$/, "polished_calcite_double_slab"], [/^pumpkin_side$/, "pumpkin"], [/^glowing_obsidian$/, "glowing_obsidian"],
+  ];
   function bedrockName(id) {
     let [base, shape] = plainId(id).split("~");
+    if (base === "snow" && shape === "carpet") return "snow_layer";
+    if (/_banner$/.test(base) && !shape) return "standing_banner";
+    if (/_sign$/.test(base) && !/hanging/.test(base) && NEW_ITEMS[base]) {
+      const wood = base.replace(/_sign$/, "").replace(/^dark_oak$/, "darkoak");
+      const game = shape === "wallsign" ? (wood === "oak" ? "wall_sign" : `${wood}_wall_sign`) : (wood === "oak" ? "standing_sign" : `${wood}_standing_sign`);
+      if (BEDROCK.has(game)) return game;
+    }
+    if (!shape || /^(facingdown|sideways|compare|subtract|delay\d)$/.test(shape)) {
+      const hit = EXPORT_NAMES.find(([test, game]) => test.test(base) && BEDROCK.has(game));
+      if (hit) return hit[1];
+    }
     if (shape === "topslab") shape = "slab";
     if (shape === "stairsflip") shape = "stairs";
     if (base === "stone_slab_side" && !shape) return "smooth_stone_double_slab";
@@ -3860,7 +3893,7 @@
     if (shape === "slab" || shape === "topslab") set("minecraft:vertical_half", shape === "topslab" ? "top" : "bottom");
     if (hangs(id) && has("torch_facing_direction")) set("torch_facing_direction", ["top", "south", "west", "north", "east"][turn] || "top");
     if (has("pillar_axis")) set("pillar_axis", shape === "sidelog" || shape === "sideways" ? (turn & 1 ? "x" : "z") : "y");
-    if (has("growth")) set("growth", 7);
+    if (has("growth")) set("growth", game === "sweet_berry_bush" ? 3 : 7);
     if (has("moisturized_amount") && /wet/.test(id)) set("moisturized_amount", 7);
     if (has("upper_block_bit")) {
       const upper = /_upper|_top/.test(plainId(id));
@@ -3882,6 +3915,41 @@
       // the door faces, so a door facing south (code 1 in an east-west wall) has them swapped.
       set("door_hinge_bit", !!(turn & 1) !== (eastWest && inward));
     } else if (has("minecraft:cardinal_direction")) set("minecraft:cardinal_direction", CARDINAL[turn & 3]);
+    const [plainBase] = plainId(id).split("~");
+    // Trapdoors: the hinge bar is at the top of the picture at code 0 (north), so the trapdoor faces south
+    if (isTrapdoor(id)) {
+      set("direction", [2, 1, 3, 0][turn & 3]);
+      set("upside_down_bit", !!(turn & 4));
+      set("open_bit", !!(turn & 8));
+    }
+    if (shape && /^delay\d$/.test(shape)) set("repeater_delay", Number(shape.slice(5)) - 1);
+    if (shape === "subtract") set("output_subtract_bit", true);
+    if (/^barrel_top_open/.test(plainBase)) set("open_bit", true);
+    // A wall sign hangs on the edge it sits against: the top edge (north) at code 0, so it faces south
+    if (shape === "wallsign") set("facing_direction", [3, 4, 2, 5][turn & 3]);
+    // Blocks that face any way: up is the plain picture, then down, then sideways (front toward the grid bottom at code 0)
+    if (FACING[plainBase] && (has("facing_direction") || has("minecraft:facing_direction"))) {
+      const n = shape === "facingdown" ? 0 : shape === "sideways" ? [3, 4, 2, 5][turn & 3] : 1;
+      set("facing_direction", n);
+      set("minecraft:facing_direction", ["down", "up", "north", "south", "west", "east"][n]);
+    }
+    // Beds: the head and the foot, and which way the head points (from the foot)
+    if (game === "bed") {
+      const head = /^bed_head/.test(plainBase), want = head ? "bed_foot" : "bed_head";
+      const x = i % w, near = [[i + w, 2], [i - w, 0], [i + 1, 1], [i - 1, 3]]   // partner below, above, right, left
+        .filter(([n], k) => n >= 0 && n < layer.cells.length && (k < 2 || Math.floor(n / w) === Math.floor(i / w)));
+      const partner = near.find(([n]) => plainId(layer.cells[n]).startsWith(want));
+      if (partner) {
+        // [where the partner is] -> the way the head points: south 0, west 1, north 2, east 3
+        const towards = { 2: head ? 2 : 0, 0: head ? 0 : 2, 1: head ? 1 : 3, 3: head ? 3 : 1 }[partner[1]];
+        set("direction", towards);
+      }
+      set("head_piece_bit", head);
+      Object.defineProperty(states, "javaName", { value: (plainBase.replace(/^bed(_head|_foot)?_?/, "") || "red") + "_bed", enumerable: false });
+    }
+    if (/_banner$/.test(plainBase) && game === "standing_banner") Object.defineProperty(states, "javaName", { value: plainBase, enumerable: false });
+    if (/^cocoa_stage_(\d)/.test(plainBase)) set("age", Number(/(\d)$/.exec(plainBase)[1]));
+    if (/^sweet_berry_bush_stage(\d)/.test(plainBase)) set("growth", Number(/(\d)$/.exec(plainBase)[1]));
     if (game === "ladder" && has("facing_direction")) {
       // A ladder hangs on the solid block next to it, and faces away from it
       const solid = n => n >= 0 && n < layer.cells.length && isSolid(layer.cells[n]);
@@ -4081,7 +4149,7 @@
   // The game's name and settings -> one of our blocks, built from every block the app knows
   function bedrockPicker() {
     const known = new Map();
-    const ours = new Set([...Object.keys(textures).filter(isDoor), ...palette, ...Object.keys(BLOCK_NAMES || {})]);
+    const ours = new Set([...Object.keys(textures).filter(isDoor), ...palette, ...Object.keys(BLOCK_NAMES || {}), ...catalogIds()]);
     for (const id of [...ours]) for (const shaped of shapesFor(id)) ours.add(shaped);
     for (const id of ours) {
       const game = bedrockName(id);
@@ -4089,10 +4157,58 @@
       if (game && (!known.has(game) || /_top$/.test(id) && /_log$|_stem$/.test(game) && !known.get(game).includes("~"))) known.set(game, plainId(id));
     }
     const missing = new Set();
+    const have = id => !!(textures[id] || id.includes("~") && textures[id.split("~")[0]]);
+    const special = (game, s) => {
+      if (s.stokklaga_id && have(s.stokklaga_id)) return s.stokklaga_id;
+      if ((game === "standing_banner" || game === "wall_banner") && have("white_banner")) return "white_banner";
+      if (game === "bed") {
+        const color = textures.bed_head_red || !textures.bed_head ? "_red" : "";
+        return (s.head_piece_bit ? "bed_head" : "bed_foot") + color;
+      }
+      if (game === "pumpkin" && have("pumpkin_side")) return "pumpkin_side";
+      if (game === "snow_layer" && have("snow")) return "snow~carpet";
+      if (/^(short_grass|tallgrass)$/.test(game) && have("tallgrass_carried")) return "tallgrass_carried";
+      if (game === "fern" && have("fern_carried")) return "fern_carried";
+      if (/^smooth_stone_(double_)?slab$/.test(game) && have("stone_slab_side"))
+        return /double/.test(game) ? "stone_slab_side" : `stone_slab_side~${s["minecraft:vertical_half"] === "top" ? "topslab" : "slab"}`;
+      if (/_double_slab$/.test(game)) {
+        // a double slab is the full block its slab is cut from
+        const slab = known.get(game.replace(/_double_slab$/, "_slab"));
+        if (slab) return slab.split("~")[0];
+      }
+      if (/^(un)?powered_repeater$/.test(game) && have("repeater_on")) return `repeater_on~delay${(s.repeater_delay || 0) + 1}`;
+      if (/^(un)?powered_comparator$/.test(game) && have("comparator_on")) return `comparator_on~${s.output_subtract_bit ? "subtract" : "compare"}`;
+      if (game === "barrel" && s.open_bit && have("barrel_top_open")) return "barrel_top_open";
+      return null;
+    };
     const pick = entry => {
       const game = entry.name.replace(/^minecraft:/, ""), s = entry.states || {};
       if (/^(air|structure_void|light_block.*)$/.test(game)) return "none";
-      let id = known.get(game);
+      let id = special(game, s) || known.get(game);
+      if (id && /^(un)?powered_(repeater|comparator)$/.test(game)) {
+        const turn = ["south", "west", "north", "east"].indexOf(s["minecraft:cardinal_direction"]);
+        return turn > 0 ? `${id}@${turn}` : id;
+      }
+      // Trapdoors: the turn, then 4 for the top half and 8 for open
+      if (id && isTrapdoor(id) && "direction" in s) {
+        const bits = [3, 1, 0, 2][s.direction] + (s.upside_down_bit ? 4 : 0) + (s.open_bit ? 8 : 0);
+        return bits ? `${plainId(id)}@${bits}` : plainId(id);
+      }
+      if (id && /~wallsign$/.test(plainId(id)) && "facing_direction" in s) {
+        const turn = [3, 4, 2, 5].indexOf(s.facing_direction);
+        return turn > 0 ? `${plainId(id)}@${turn}` : plainId(id);
+      }
+      // Blocks that face any way
+      const facing = "facing_direction" in s ? s.facing_direction : "minecraft:facing_direction" in s
+        ? ["down", "up", "north", "south", "west", "east"].indexOf(s["minecraft:facing_direction"]) : -1;
+      const facingBase = Object.keys(FACING).find(k => !/_open$/.test(k) && bedrockName(k) === game);
+      if (facingBase && !(game === "barrel" && s.open_bit)) id = facingBase;
+      if (id && FACING[plainId(id)] && facing >= 0 && game !== "ladder") {
+        if (facing === 1) return plainId(id);
+        if (facing === 0) return `${plainId(id)}~facingdown`;
+        const turn = [3, 4, 2, 5].indexOf(facing);
+        return turn > 0 ? `${plainId(id)}~sideways@${turn}` : `${plainId(id)}~sideways`;
+      }
       if (!id) { missing.add(game.replace(/_/g, " ")); return "none"; }
       let [base, shape] = id.split("~");
       if (shape === "stairs" || shape === "stairsflip") {
@@ -4193,6 +4309,27 @@
       name = BEDROCK.has(dbl) ? dbl : name.replace(/_slab$/, "_planks");
     }
     if (JAVA_TO_BEDROCK[name]) name = JAVA_TO_BEDROCK[name];
+    const javaColor = (name.match(/^(\w+?)_(bed|banner)$/) || [])[1];
+    if (/_banner$/.test(name) && !/wall/.test(name)) Object.defineProperty(states, "stokklaga_id", { value: name, enumerable: false });
+    if (/_bed$/.test(name)) {
+      Object.defineProperty(states, "stokklaga_id", { value: `${p.part === "head" ? "bed_head" : "bed_foot"}_${javaColor === "light_gray" ? "silver" : javaColor}`, enumerable: false });
+      name = "bed";
+      states.head_piece_bit = p.part === "head";
+      states.direction = { south: 0, west: 1, north: 2, east: 3 }[p.facing] ?? 0;
+    }
+    if (/^potted_/.test(name)) name = "flower_pot";
+    name = name.replace(/^dark_oak_(standing_sign|wall_sign)$/, "darkoak_$1");
+    if (/wall_sign$/.test(name) && p.facing) states.facing_direction = SIDES[p.facing];
+    if (/trapdoor$/.test(name) && p.facing) {
+      states.direction = { east: 0, west: 1, south: 2, north: 3 }[p.facing] ?? 0;
+      states.upside_down_bit = p.half === "top";
+      states.open_bit = p.open === "true";
+    }
+    if (/repeater$/.test(name) && p.delay) states.repeater_delay = Number(p.delay) - 1;
+    if (/comparator$/.test(name) && p.mode) states.output_subtract_bit = p.mode === "subtract";
+    if (name === "barrel" && p.open) states.open_bit = p.open === "true";
+    if (/^(piston|sticky_piston|dispenser|dropper|observer|barrel)$/.test(name) && p.facing)
+      states.facing_direction = ["down", "up", "north", "south", "west", "east"].indexOf(p.facing);
     if (/_stairs$/.test(name)) {
       states.weirdo_direction = { east: 0, west: 1, south: 2, north: 3 }[p.facing] ?? 0;
       states.upside_down_bit = p.half === "top";
@@ -4210,7 +4347,7 @@
     if (p.moisture !== undefined) states.moisturized_amount = Number(p.moisture);
     if (p.level !== undefined && /^(water|lava)$/.test(name)) states.liquid_depth = Number(p.level);
     if (name === "ladder" && p.facing) states.facing_direction = SIDES[p.facing];
-    if (p.facing && !states.weirdo_direction && !/door$|torch$|ladder/.test(name)) states["minecraft:cardinal_direction"] = p.facing;
+    if (p.facing && !states.weirdo_direction && !/door$|torch$|ladder|wall_sign$|^bed$|trapdoor$|^(piston|sticky_piston|dispenser|dropper|observer|barrel)$/.test(name)) states["minecraft:cardinal_direction"] = p.facing;
     return { name: "minecraft:" + name, states };
   }
   // "minecraft:oak_stairs[facing=east,half=bottom]" -> name and settings (how .schem writes them)
@@ -4279,7 +4416,7 @@
       const list = [], grid = new Int32Array(w * h * d).fill(-1);
       for (const { r, sx, sy, sz, x0, y0, z0 } of regions) {
         const base = list.length;
-        r.BlockStatePalette.forEach(e => list.push(javaToBedrock(upgradeName(e.Name, data.MinecraftDataVersion), e.Properties || {})));
+        r.BlockStatePalette.forEach(e => list.push(javaToBedrock(upgradeName(e.Name || e.id, data.MinecraftDataVersion), e.Properties || e.properties || {})));
         const bits = BigInt(Math.max(2, Math.ceil(Math.log2(r.BlockStatePalette.length)))), mask = (1n << bits) - 1n;
         const longs = r.BlockStates.map(n => BigInt.asUintN(64, n));
         for (let i = 0; i < sx * sy * sz; i++) {
@@ -4339,10 +4476,10 @@
         // 1.10 to 1.12.2: old names ("planks" with "variant: oak"); turn each into its old number, then today's block
         list = [];
         for (const e of palette) {
-          const code = await oldStateCode(e.Name, e.Properties || {});
+          const code = await oldStateCode(e.Name || e.id, e.Properties || e.properties || {});
           list.push(code == null ? null : legacyToBedrock(code >> 4, code & 15));
         }
-      } else list = palette.map(e => javaToBedrock(upgradeName(e.Name, version), e.Properties || {}));
+      } else list = palette.map(e => javaToBedrock(upgradeName(e.Name || e.id, version), e.Properties || e.properties || {}));   // 26.3 and later: id and properties
       const grid = new Int32Array(w * h * d).fill(-1);
       for (const b of data.blocks) grid[(b.pos[0] * h + b.pos[1]) * d + b.pos[2]] = b.state;
       return blocksToBuild(title, "Imported .nbt", w, h, d, list, (x, y, z) => grid[(x * h + y) * d + z]);
@@ -4355,7 +4492,7 @@
   // Our block -> Bedrock name and settings (as for .mcstructure) -> Java name and settings.
   // Which Java version the files are for. "newest" is the latest release; "1.20" is Java 1.20.1, the most played
   // version, which every version from 1.20.1 up reads (newer ones update the file when they load it).
-  const JAVA_VERSIONS = { newest: { data: 5141, label: "Newest (26.4)", litematic: 6 }, "1.20": { data: 3465, label: "1.20.1 to 1.21.x", litematic: 5 },
+  const JAVA_VERSIONS = { newest: { data: 5141, label: "Newest (26.3 and later)", litematic: 6 }, "1.20": { data: 3465, label: "1.20.1 to 1.21.x", litematic: 5 },
     "1.13": { data: 1519, label: "1.13 to 1.19.x", litematic: 4 } };
   let javaVersion = read("javaVersion", "newest");
   const javaDataVersion = () => (JAVA_VERSIONS[javaVersion] || JAVA_VERSIONS.newest).data;
@@ -4374,6 +4511,9 @@
     if (/^lit_(furnace|smoker|blast_furnace|redstone_lamp|redstone_ore|deepslate_redstone_ore)$/.test(name)) { name = name.slice(4); props.lit = "true"; }
     let double = false;
     if (/_double_slab$/.test(name)) { name = name.replace(/_double_slab$/, "_slab"); double = true; }
+    if (name === "wall_sign") name = "oak_wall_sign";
+    else if (name === "darkoak_wall_sign") name = "dark_oak_wall_sign";
+    if (name === "darkoak_standing_sign") name = "dark_oak_sign";
     if (name === "standing_sign") name = "oak_sign";
     else if (/_standing_sign$/.test(name)) name = name.replace(/_standing_sign$/, "_sign");
     if (JAVA_FROM_BEDROCK[name]) name = JAVA_FROM_BEDROCK[name];
@@ -4393,6 +4533,24 @@
       const f = v("torch_facing_direction");
       if (f && f !== "top" && f !== "unknown") { name = name.replace(/torch$/, "wall_torch"); props.facing = f; }
     }
+    if (s.javaName) name = s.javaName;   // beds and banners carry their color here
+    if (/_bed$/.test(name)) {
+      props.facing = ["south", "west", "north", "east"][v("direction")] || "south";
+      props.part = v("head_piece_bit") ? "head" : "foot";
+      props.occupied = "false";
+    }
+    if (/trapdoor$/.test(name) && "open_bit" in s) {
+      props.facing = ["east", "west", "south", "north"][v("direction")] || "south";
+      props.half = v("upside_down_bit") ? "top" : "bottom";
+      props.open = String(!!v("open_bit"));
+    }
+    if (name === "repeater") props.delay = String((v("repeater_delay") || 0) + 1);
+    if (name === "comparator") props.mode = v("output_subtract_bit") ? "subtract" : "compare";
+    if (name === "barrel") props.open = String(!!v("open_bit"));
+    if ("facing_direction" in s && /_wall_sign$/.test(name)) props.facing = ["down", "up", "north", "south", "west", "east"][v("facing_direction")] || "south";
+    else if ("facing_direction" in s && name !== "ladder" && !/trapdoor$/.test(name))
+      props.facing = ["down", "up", "north", "south", "west", "east"][v("facing_direction")] || "up";
+    if (name === "snow") props.layers = "1";
     if ("pillar_axis" in s) props.axis = v("pillar_axis");
     if ("growth" in s) {
       if (name === "beetroot") { name = "beetroots"; props.age = String(Math.round(v("growth") * 3 / 7)); }
@@ -4409,6 +4567,8 @@
     if (javaVersion !== "newest" && JAVA_OLD_NAMES[name]) name = JAVA_OLD_NAMES[name];
     if (javaVersion === "1.13" && name in JAVA_1_13_NAMES) { name = JAVA_1_13_NAMES[name]; if (!name) return null; }
     for (const k of Object.keys(props)) props[k] = String(props[k]);
+    if (name === "pumpkin") props = {};                       // a plain pumpkin has no face in Java
+    if (/^(glow_frame|frame)$/.test(name)) return null;       // item frames are entities in Java, not blocks
     return { name: "minecraft:" + name, props };
   }
   const javaStateText = ({ name, props }) => {
@@ -4472,7 +4632,10 @@
       for (let y = 0; y < h; y++) for (let z = 0; z < d; z++) for (let x = 0; x < w; x++)
         blocks.push({ pos: [9, [3, [x, y, z]]], state: [3, cells[(y * d + z) * w + x]] });
       root = { DataVersion: [3, javaDataVersion()], size: [9, [3, [w, h, d]]],
-        palette: [9, [10, states.map(st => ({ Name: [8, st.name], ...propsTag(st.props) }))]],
+        // Java 26.3 changed structure files to lower-case "id" and "properties"
+        palette: [9, [10, states.map(st => javaDataVersion() >= 5023
+          ? { id: [8, st.name], ...(Object.keys(st.props).length ? { properties: propsTag(st.props).Properties } : {}) }
+          : { Name: [8, st.name], ...propsTag(st.props) })]],
         blocks: [9, [10, blocks]], entities: [9, [10, []]] };
     } else {
       // Litematica packs the numbers tightly, crossing from one long to the next
