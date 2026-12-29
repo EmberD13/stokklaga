@@ -7,7 +7,7 @@ StokkLaga is a free blueprint app for your own Minecraft builds. Draw each layer
 **Open the app:** https://emberd13.github.io/stokklaga/
 
 - Works with Java and Bedrock: imports and exports `.mcstructure`, `.mcpack`, `.litematic`, `.schem`, `.schematic` and `.nbt`.
-- Comes with free blueprints of the old (pre-1.14) villages, verified version by version.
+- Comes with free blueprints of the old (pre-1.14) villages, verified version by version, and of structures removed from the game (Indev, Infdev and Pocket Edition).
 - Block pictures come from a resource pack you load on your own device. No Minecraft textures are included or hosted here.
 
 NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.
