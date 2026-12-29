@@ -2642,9 +2642,10 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.9.4 beta";
+  const APP_VERSION = "0.9.5 beta";
   const WHATS_NEW = [
     "0.9.4: Java 26.3+ structure files read and save correctly; beds, trapdoors, repeaters, comparators, barrels and pistons keep their settings in Bedrock and Java files; wall signs keep their side; Java banners and beds keep their color; new Snow layer and Pumpkin blocks.",
+    "0.9.5: Java beds keep every color, and potted plants, stems, wall banners and the stonecutter come in right; sideways pistons, barrels and other facing blocks export the way they look.",
     "0.9.3: new official pack, Removed structures: Indev starting houses, Infdev obsidian walls and brick pyramid, and the Pocket Edition nether reactor and spire.",
     "0.9.2: tidier 3D controls: Cut from is a list, and Pin and Dim the rest sit on the same row, above the slider.",
     "0.9.1: fixed an error on the very first, slow load.",
@@ -3814,7 +3815,7 @@
   // Our block (without settings) -> the game's block name, or null
   // Pictures whose block the general rules below can't find
   const EXPORT_NAMES = [
-    [/^bed(_head|_foot)?(_\w+)?$/, "bed"], [/^barrel_top(_open)?$/, "barrel"], [/^repeater_on$/, "unpowered_repeater"], [/^comparator_on$/, "unpowered_comparator"],
+    [/^bed(_head|_foot)?(_\w+)?$/, "bed"], [/^barrel_top(_open)?$/, "barrel"], [/^piston_top_normal$/, "piston"], [/^piston_top_sticky$/, "sticky_piston"], [/^dispenser_front_vertical$/, "dispenser"], [/^dropper_front_vertical$/, "dropper"], [/^observer_front$/, "observer"], [/^repeater_on$/, "unpowered_repeater"], [/^comparator_on$/, "unpowered_comparator"],
     [/^glow_item_frame$/, "glow_frame"], [/^item_frame$/, "frame"], [/^chain2$/, "iron_chain"], [/^grass_block_snow$/, "grass_block"],
     [/^sweet_berry_bush_stage\d$/, "sweet_berry_bush"], [/^cocoa_stage_\d$/, "cocoa"], [/^cave_vines_(body|head)_berries$/, "cave_vines_body_with_berries"],
     [/^cave_vines_head$/, "cave_vines_head_with_berries"], [/^cave_vines_body$/, "cave_vines"], [/^command_block_front$/, "command_block"],
@@ -3929,7 +3930,7 @@
     if (shape === "wallsign") set("facing_direction", [3, 4, 2, 5][turn & 3]);
     // Blocks that face any way: up is the plain picture, then down, then sideways (front toward the grid bottom at code 0)
     if (FACING[plainBase] && (has("facing_direction") || has("minecraft:facing_direction"))) {
-      const n = shape === "facingdown" ? 0 : shape === "sideways" ? [3, 4, 2, 5][turn & 3] : 1;
+      const n = shape === "facingdown" ? 0 : shape === "sideways" ? [2, 5, 3, 4][turn & 3] : 1;   // the face is drawn on the top (north) edge at @0, then turns clockwise
       set("facing_direction", n);
       set("minecraft:facing_direction", ["down", "up", "north", "south", "west", "east"][n]);
     }
@@ -4159,10 +4160,16 @@
     const missing = new Set();
     const have = id => !!(textures[id] || id.includes("~") && textures[id.split("~")[0]]);
     const special = (game, s) => {
-      if (s.stokklaga_id && have(s.stokklaga_id)) return s.stokklaga_id;
+      if (game === "flower_pot" && s.stokklaga_plant) {
+        const inner = pick(s.stokklaga_plant);
+        if (inner && inner !== "none" && POTTABLE.test(plainId(inner))) return `${plainId(inner)}~potted`;
+      }
+      if (game === "stonecutter_block" && have("stonecutter2_side")) return "stonecutter2_side";   // the new stonecutter, as the catalog shows it
+      if (/^(melon|pumpkin)_stem$/.test(game)) return have(`${game}_disconnected`) ? `${game}_disconnected` : null;
+      if (s.stokklaga_id && (have(s.stokklaga_id) || BEDS.includes(s.stokklaga_id))) return s.stokklaga_id;
       if ((game === "standing_banner" || game === "wall_banner") && have("white_banner")) return "white_banner";
       if (game === "bed") {
-        const color = textures.bed_head_red || !textures.bed_head ? "_red" : "";
+        const color = BEDS.includes("bed_head_red") ? "_red" : "";
         return (s.head_piece_bit ? "bed_head" : "bed_foot") + color;
       }
       if (game === "pumpkin" && have("pumpkin_side")) return "pumpkin_side";
@@ -4206,7 +4213,7 @@
       if (id && FACING[plainId(id)] && facing >= 0 && game !== "ladder") {
         if (facing === 1) return plainId(id);
         if (facing === 0) return `${plainId(id)}~facingdown`;
-        const turn = [3, 4, 2, 5].indexOf(facing);
+        const turn = [2, 5, 3, 4].indexOf(facing);
         return turn > 0 ? `${plainId(id)}~sideways@${turn}` : `${plainId(id)}~sideways`;
       }
       if (!id) { missing.add(game.replace(/_/g, " ")); return "none"; }
@@ -4295,7 +4302,7 @@
     oak_sign: "standing_sign", oak_wall_sign: "wall_sign", grass: "short_grass", nether_bricks: "nether_brick",
     red_nether_bricks: "red_nether_brick", end_stone_bricks: "end_bricks", bricks: "brick_block", rose_bush: "rose_bush",
     tall_grass: "tall_grass", large_fern: "large_fern", sunflower: "sunflower", lilac: "lilac", peony: "peony",
-    attached_melon_stem: "melon_stem", attached_pumpkin_stem: "pumpkin_stem", moving_piston: "air", piston_head: "air",
+    attached_melon_stem: "melon_stem", attached_pumpkin_stem: "pumpkin_stem", water_cauldron: "cauldron", lava_cauldron: "cauldron", powder_snow_cauldron: "cauldron", stonecutter: "stonecutter_block", moving_piston: "air", piston_head: "air",
     bubble_column: "water", kelp_plant: "kelp", tall_seagrass: "seagrass", frosted_ice: "frosted_ice", dead_bush: "deadbush"
   };
   const SIDES = { north: 2, south: 3, west: 4, east: 5 };
@@ -4310,9 +4317,10 @@
     }
     if (JAVA_TO_BEDROCK[name]) name = JAVA_TO_BEDROCK[name];
     const javaColor = (name.match(/^(\w+?)_(bed|banner)$/) || [])[1];
-    if (/_banner$/.test(name) && !/wall/.test(name)) Object.defineProperty(states, "stokklaga_id", { value: name, enumerable: false });
+    if (/_banner$/.test(name)) Object.defineProperty(states, "stokklaga_id", { value: name.replace(/_wall_banner$/, "_banner"), enumerable: false });
+    if (/^potted_/.test(name)) Object.defineProperty(states, "stokklaga_plant", { value: javaToBedrock(name.replace(/^potted_/, "")), enumerable: false });
     if (/_bed$/.test(name)) {
-      Object.defineProperty(states, "stokklaga_id", { value: `${p.part === "head" ? "bed_head" : "bed_foot"}_${javaColor === "light_gray" ? "silver" : javaColor}`, enumerable: false });
+      Object.defineProperty(states, "stokklaga_id", { value: `${p.part === "head" ? "bed_head" : "bed_foot"}_${javaColor}`, enumerable: false });
       name = "bed";
       states.head_piece_bit = p.part === "head";
       states.direction = { south: 0, west: 1, north: 2, east: 3 }[p.facing] ?? 0;
