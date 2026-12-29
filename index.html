@@ -78,8 +78,17 @@
   <div id="view3dFocus" class="focusChip" hidden></div>
   <div id="view3dCompass" aria-label="Compass"><span>N</span></div>
   <div id="view3dBottom">
-    <div class="bar" id="view3dCut"><span>Cut from</span><button data-cut="top" class="on">Top</button><button data-cut="bottom">Bottom</button><button data-cut="north">N</button><button data-cut="south">S</button><button data-cut="east">E</button><button data-cut="west">W</button><button id="view3dCutReset" aria-label="Show the whole build">↺</button></div>
-    <label><span id="view3dLayerName"></span><input id="view3dLayer" type="range" step="1"></label>
+    <div class="bar" id="view3dCut">
+      <label class="cutPick">Cut from <select id="view3dCutPick">
+        <option value="top">Top</option><option value="bottom">Bottom</option><option value="north">North</option>
+        <option value="south">South</option><option value="east">East</option><option value="west">West</option>
+      </select></label>
+      <button id="view3dCutReset" aria-label="Show the whole build">↺</button>
+      <button id="view3dPin">📌 Pin</button>
+      <label class="dim"><input id="view3dDim" type="checkbox" checked> Dim the rest</label>
+    </div>
+    <div id="view3dPinList"></div>
+    <label class="sliderRow"><span id="view3dLayerName"></span><input id="view3dLayer" type="range" step="1"></label>
     <div class="bar" id="view3dSteps">
       <button data-step="first" aria-label="First layer">⇤</button>
       <button data-step="-5">−5</button>
@@ -88,11 +97,6 @@
       <button data-step="1">+1</button>
       <button data-step="5">+5</button>
       <button data-step="last" aria-label="Last layer">⇥</button>
-    </div>
-    <div class="bar" id="view3dPins">
-      <button id="view3dPin">📌 Pin</button>
-      <span id="view3dPinList"></span>
-      <label class="dim"><input id="view3dDim" type="checkbox" checked> Dim the rest</label>
     </div>
     <small>Drag to turn. Two fingers: pinch to zoom, slide to move. Tap a block to see what it is. Green plane = ground (top of layer 0).</small>
   </div>
@@ -318,8 +322,17 @@
   #filesButton.dot::after { content: ""; position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: #d33; }
   .pickRow { display: flex; gap: 10px; align-items: center; padding: 8px 4px; }
   .pickRow input { width: 22px; height: 22px; }
-  #view3dCut button { min-width: 40px; height: 34px; padding: 0 8px; }
-  #view3dCut button.on { background: #163a5f; color: #fff; border-color: #163a5f; }
+  #view3dCut { flex-wrap: nowrap; gap: 6px; }
+  #view3dCut button { height: 36px; padding: 0 10px; flex: none; }
+  #view3dBottom label.cutPick { gap: 6px; white-space: nowrap; font-size: 14px; }
+  #view3dCutPick { height: 36px; font-size: 15px; border: 1px solid #c5d0da; border-radius: 8px; background: #fff; padding: 0 6px; }
+  #view3dBottom label.dim { gap: 4px; white-space: nowrap; font-size: 14px; margin-left: auto; }
+  #view3dBottom label.dim input { flex: none; width: 20px; height: 20px; }
+  #view3dPinList:empty { display: none; }
+  #view3dBottom label.sliderRow { flex-wrap: wrap; gap: 2px; font-size: 14px; }
+  #view3dBottom label.sliderRow span { width: 100%; }
+  #view3dBottom label.sliderRow input { width: 100%; flex: 1 1 100%; height: 28px; }
+  #view3dPinList { margin: 2px 0 4px; }
   #view3dNumber { width: 64px; height: 38px; text-align: center; font-size: 16px; }
   #view3dPinList { display: flex; gap: 6px; flex: 1; flex-wrap: wrap; }
   #view3dPinList button { height: 34px; background: #fff3c4; border-color: #e0c060; }
@@ -2626,8 +2639,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.9.1 beta";
+  const APP_VERSION = "0.9.2 beta";
   const WHATS_NEW = [
+    "0.9.2: tidier 3D controls: Cut from is a list, and Pin and Dim the rest sit on the same row, above the slider.",
     "0.9.1: fixed an error on the very first, slow load.",
     "More room for the grid: Size shows the size row, and layer tools open by holding a layer (or ⋯ Tools).",
     "List groups Materials, Phases, Trips and Villagers as tabs.",
@@ -3349,7 +3363,7 @@
         ["Gathering", "In List → Materials, tick an item once you have it. The ticks are saved with the build."],
         ["Build progress", "Mark built (in the layer tools) ticks the layer you're on as built; tap it again to undo. Built layers show ✓ and go gray, and the first layer not built yet shows ▶, where you are. Materials then shows how many layers are built and a Still needed column, and the 3D view opens at your layer. Progress is saved with the build."],
         ["Edge numbers and north", "Column numbers run across the top of the grid and row numbers down the side. The red N↑ in the corner means the top of the grid is north. In 3D, the round compass shows where north is as you turn the build. Materials and the 3D title show the build size: wide × deep × tall."],
-        ["3D view", "The 3D button shows the build from any side. Drag to turn it, pinch to zoom, tap a block to see its name and layer, and use the slider, the arrows (−5, −1, +1, +5, first and last) or type a number to show it up to a layer. Cut from picks what the slider cuts: Top or Bottom (layers), N or S (rows) and E or W (columns), to see inside walls; the view turns to face that side, and each cut stays where you left it, so you can combine them; ↺ takes all cuts off. The rest of the build is drawn darker so the cut stands out; untick Dim the rest to turn that off. Pins work with Top only. 📌 Pin saves up to 5 layers to jump back to: tap a pin to go there, hold it to take it off. Save picture keeps a copy of the view. The green plane is the ground, the top of layer 0. Nothing can be changed there; go back to the blueprint for that. Alt layers are left out."],
+        ["3D view", "The 3D button shows the build from any side. Drag to turn it, pinch to zoom, tap a block to see its name and layer, and use the slider, the arrows (−5, −1, +1, +5, first and last) or type a number to show it up to a layer. Cut from (the list next to ↺) picks what the slider cuts: Top or Bottom (layers), North or South (rows) and East or West (columns), to see inside walls; the view turns to face that side, and each cut stays where you left it, so you can combine them; ↺ takes all cuts off. The rest of the build is drawn darker so the cut stands out; untick Dim the rest to turn that off. Pins work with Top only. 📌 Pin saves up to 5 layers to jump back to: tap a pin to go there, hold it to take it off. Save picture keeps a copy of the view. The green plane is the ground, the top of layer 0. Nothing can be changed there; go back to the blueprint for that. Alt layers are left out."],
         ["Backups", "In Files, Back up… lists every build with a box to tick; ★ favorites and the builds you picked last time come ticked. Only the ticked builds go in the file. A small red dot on Files means a picked or ★ build has changed and your last backup is 7 or more days old; it goes away when you back up. Nothing pops up. Import file opens any backup. Pictures from the pack aren't included, so import the pack again on a new phone."],
       ]],
     ];
@@ -5286,7 +5300,7 @@
     const all = viewBlocks(Infinity);
     const slider = $("view3dLayer");
     view.cut = "top"; view.cutAt = {};
-    document.querySelectorAll("#view3dCut button").forEach(b => b.classList.toggle("on", b.dataset.cut === "top"));
+    $("view3dCutPick").value = "top";
     slider.min = all.minY; slider.max = all.maxY; slider.value = all.maxY;
     // With progress ticked, open at the layer you're on
     const here = hereLayer();
@@ -5606,26 +5620,25 @@
   // ↺ takes every cut off and shows the whole build again
   $("view3dCutReset").onclick = () => {
     view.cutAt = {}; view.cut = "top";
-    document.querySelectorAll("#view3dCut button[data-cut]").forEach(b => b.classList.toggle("on", b.dataset.cut === "top"));
+    $("view3dCutPick").value = "top";
     const [low, high, start] = cutRange("top"), slider = $("view3dLayer");
     slider.min = low; slider.max = high; slider.value = start;
     view.yaw = 0.6; view.pitch = 0.5;
     viewRebuild();
   };
   // Pick a cut; the view turns to face the side being cut
-  document.querySelectorAll("#view3dCut button[data-cut]").forEach(button => button.onclick = () => {
-    const cut = button.dataset.cut, slider = $("view3dLayer");
+  $("view3dCutPick").onchange = () => {
+    const cut = $("view3dCutPick").value, slider = $("view3dLayer");
     view.cutAt = view.cutAt || {};
     view.cutAt[view.cut || "top"] = Number(slider.value);
     view.cut = cut;
-    document.querySelectorAll("#view3dCut button[data-cut]").forEach(b => b.classList.toggle("on", b === button));
     const [low, high, start] = cutRange(cut);
     slider.min = low; slider.max = high;
     slider.value = view.cutAt[cut] !== undefined ? view.cutAt[cut] : start;
     view.yaw = cut === "north" || cut === "west" ? 0.6 + Math.PI : 0.6;
     view.pitch = cut === "bottom" ? -0.5 : 0.5;
     viewRebuild();
-  });
+  };
   // Pins: up to 5 layers you can jump back to. Tap a pin to go there, hold it to take it off.
   function drawPins() {
     const list = $("view3dPinList");
