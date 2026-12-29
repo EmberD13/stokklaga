@@ -411,7 +411,11 @@
       storeDb = null;   // no database (some private windows): carry on with local storage
     }
   }
-  loadStore().then(() => {
+  // Wait until the whole page has arrived: on a slow first load the app's code is still downloading
+  // when the database is ready, and running half of it fails.
+  const pageReady = new Promise(done => document.readyState === "loading"
+    ? document.addEventListener("DOMContentLoaded", done, { once: true }) : done());
+  Promise.all([loadStore(), pageReady]).then(() => {
     const main = document.createElement("script");
     main.text = document.getElementById("mainCode").textContent;
     document.body.append(main);
@@ -2622,8 +2626,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.9.0 beta";
+  const APP_VERSION = "0.9.1 beta";
   const WHATS_NEW = [
+    "0.9.1: fixed an error on the very first, slow load.",
     "More room for the grid: Size shows the size row, and layer tools open by holding a layer (or ⋯ Tools).",
     "List groups Materials, Phases, Trips and Villagers as tabs.",
     "Files holds everything that goes in or out, including the two official old village packs.",
