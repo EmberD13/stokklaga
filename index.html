@@ -2765,8 +2765,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.10.9 beta";
+  const APP_VERSION = "0.10.10 beta";
   const WHATS_NEW = [
+    "0.10.10: 3D chests have their front, side and lid pictures and a latch that stands out; double chests share one latch on the seam.",
     "0.10.9: Lectern (with book) in the palette (hold the lectern square's list or search \"lectern\"); the book is kept in Bedrock and Java files.",
     "0.10.8: 3D shows real shapes for lecterns, anvils, grindstones, bells (standing and hanging), campfires, stonecutters, enchanting tables, end portal frames, daylight detectors, hoppers and cakes.",
     "0.10.7: Fixes for game files: pistons, bells and decorated pots face the right way; levers, unlit campfires, sweet berry growth, lilac and peony, podzol, mushroom blocks, infested blocks, tripwire hooks, moss carpets and double stone slabs come in and go out correctly.",
@@ -5727,7 +5728,24 @@
         out.boxes.push(turnFaces(turnBox({ ...b, uv: { top: [0, 5, 12, 9.5], side: [0, 0, 3, 5], bottom: [0, 0, 3, 5] } }, k), k));
       }
       if (/^campfire_log_lit$|^soul_campfire_log_lit$/.test(base)) out.crosses.push({ tex: base === "campfire_log_lit" ? "campfire" : "soul_campfire", cx: 0.5, cz: 0.5, y0: 1 / 16, h: 1 });
-    } else if (isChest(plain)) out.boxes.push(box(1 / 16, 0, 1 / 16, 15 / 16, 14 / 16, 15 / 16, faces));
+    } else if (isChest(plain)) {
+      // A chest: a body a little smaller than a block, its front toward the grid bottom at @0, and the latch
+      // standing out of the front. Two of the same kind side by side, facing the same way, make one double chest
+      // with a single latch on the seam.
+      const kind = base.replace(/_front$/, ""), has = n => !!textures[n];
+      const top = has(kind + "_top") ? kind + "_top" : "chest_top", side = has(kind + "_side") ? kind + "_side" : "chest_side";
+      const k = turn & 3;
+      const rot = (dx, dz) => { for (let n = 0; n < k; n++) [dx, dz] = [-dz, dx]; return [dx, dz]; };
+      const same = (dx, dz) => { const o = at(...rot(dx, dz)); return !!o && o.split("@")[0] === plain && ((Number(o.split("@")[1]) || 0) & 3) === k; };
+      const pairs = !/ender/.test(base);
+      const seam = pairs && same(1, 0) ? 1 : pairs && same(-1, 0) ? -1 : 0;
+      const x0 = seam === -1 ? 0 : 1, x1 = seam === 1 ? 16 : 15;
+      const bodyTex = { top, side, bottom: top, s: seam ? side : base };
+      const latch = seam === 1 ? [15, 16] : seam === -1 ? [0, 1] : [7, 9];
+      const parts = [[x0, 0, 1, x1, 14, 15, bodyTex, null], [latch[0], 7, 15, latch[1], 11, 16, { top: base, side: base, bottom: base }, { side: [7, 5, 9, 9], top: [7, 5, 9, 6], bottom: [7, 8, 9, 9] }]];
+      for (const [a0, b0, c0, a1, b1, c1, t, uv] of parts)
+        out.boxes.push(turnFaces(turnBox({ ...box(a0 / 16, b0 / 16, c0 / 16, a1 / 16, b1 / 16, c1 / 16, t), ...(uv ? { uv } : {}) }, k), k));
+    }
     else if (/^bed/.test(base)) out.boxes.push(box(0, 0, 0, 1, 9 / 16, 1, faces));
     else if (/^farmland|^grass_path/.test(base)) out.boxes.push(box(0, 0, 0, 1, 15 / 16, 1, faces));
     else if (LIQUID.test(base)) out.boxes.push({ ...box(0, 0, 0, 1, 14 / 16, 1, faces), liquid: true });
