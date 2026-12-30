@@ -88,7 +88,8 @@
       <label class="dim"><input id="view3dDim" type="checkbox" checked> Dim the rest</label>
     </div>
     <div id="view3dPinList"></div>
-    <label class="sliderRow"><span id="view3dLayerName"></span><input id="view3dLayer" type="range" step="1"></label>
+    <div class="sliderHead"><span id="view3dLayerName"></span><label class="dim"><input id="view3dGround" type="checkbox" checked> Ground</label></div>
+    <label class="sliderRow"><input id="view3dLayer" type="range" step="1"></label>
     <div class="bar" id="view3dSteps">
       <button data-step="first" aria-label="First layer">⇤</button>
       <button data-step="-5">−5</button>
@@ -98,7 +99,7 @@
       <button data-step="5">+5</button>
       <button data-step="last" aria-label="Last layer">⇥</button>
     </div>
-    <small>Drag to turn. Two fingers: pinch to zoom, slide to move. Tap a block to see what it is. Green plane = ground (top of layer 0).</small>
+    <small>Drag to turn. Two fingers: pinch to zoom, slide to move. Tap a block to see what it is. Green plane = ground (top of layer 0); untick Ground to hide it.</small>
   </div>
 </div>
 
@@ -372,6 +373,8 @@
   #crash[hidden] { display: none; }
   #crash p { margin: 4px 0 6px; font-size: 14px; }
   #crash textarea { width: 100%; height: 7em; font-size: 12px; font-family: monospace; }
+  .sliderHead { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
+  .sliderHead .dim { white-space: nowrap; }
 </style>
 
 <!-- ===== 3a. START-UP: storage and the error catcher ===== -->
@@ -2751,8 +2754,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.10.5 beta";
+  const APP_VERSION = "0.10.6 beta";
   const WHATS_NEW = [
+    "0.10.6: 3D ground no longer flickers through layer 0; a Ground tick box hides it.",
     "0.10.5: New villages packs updated: every bell faces the right way, including the hanging ones. Adding an official pack again now updates its builds instead of making copies (your stars and ticks stay).",
     "0.10.4: Hanging bells (hold a bell square in the palette list: Bell (hanging)); flowing and falling water import as flowing water.",
     "0.10.3: 3D draws trapdoors as boards: flat at the bottom or top when closed, standing against the hinge side when open.",
@@ -5594,11 +5598,16 @@
     // The ground: a see-through plane at the top of layer 0, with a line along every block edge
     const w = build.columns, d = build.rows, m = 2, white = [uvOf("", 0.5, 0.5)];
     const g = (px, pz) => [px, 0, pz];
-    const groundQuad = [g(-m, -m), g(w + m, -m), g(w + m, d + m), g(-m, d + m)];
     const gq = (p, alpha) => { const t = white[0]; [p[0], p[1], p[2], p[0], p[2], p[3]].forEach(q => clear.unshift(...q, t[0], t[1], 0.45, 0.7, 0.35, alpha)); };
-    gq(groundQuad, 0.45);
-    for (let i = -m; i <= w + m; i++) lines.push(i, 0.002, -m, ...white[0], 0.2, 0.35, 0.15, 0.6, i, 0.002, d + m, ...white[0], 0.2, 0.35, 0.15, 0.6);
-    for (let k = -m; k <= d + m; k++) lines.push(-m, 0.002, k, ...white[0], 0.2, 0.35, 0.15, 0.6, w + m, 0.002, k, ...white[0], 0.2, 0.35, 0.15, 0.6);
+    if (blocks.noGround) return { solid: new Float32Array(solid), clear: new Float32Array(clear), lines: new Float32Array(lines) };
+    // One square per block, left out wherever a layer-0 block's top already sits at ground height,
+    // so the plane never fights with that top (the flicker you saw)
+    const topped = new Set();
+    for (const [x, y, z, s] of parts) if (y === 0 && s.boxes.some(b => b.y1 >= 0.999)) topped.add(`${x},${z}`);
+    for (let i = -m; i < w + m; i++) for (let k = -m; k < d + m; k++)
+      if (!topped.has(`${i},${k}`)) gq([g(i, k), g(i + 1, k), g(i + 1, k + 1), g(i, k + 1)], 0.45);
+    for (let i = -m; i <= w + m; i++) lines.push(i, 0.01, -m, ...white[0], 0.2, 0.35, 0.15, 0.6, i, 0.01, d + m, ...white[0], 0.2, 0.35, 0.15, 0.6);
+    for (let k = -m; k <= d + m; k++) lines.push(-m, 0.01, k, ...white[0], 0.2, 0.35, 0.15, 0.6, w + m, 0.01, k, ...white[0], 0.2, 0.35, 0.15, 0.6);
     return { solid: new Float32Array(solid), clear: new Float32Array(clear), lines: new Float32Array(lines) };
   }
 
@@ -5706,6 +5715,7 @@
       colMax: has("east") ? at.east : Infinity, colMin: has("west") ? at.west : 1,
       rowMax: has("south") ? at.south : Infinity, rowMin: has("north") ? at.north : 1,
     });
+    blocks.noGround = !$("view3dGround").checked;
     if ($("view3dDim").checked) {
       const away = { top: (x, y) => y < now, bottom: (x, y) => y > now, south: (x, y, z) => z + 1 < now,
         north: (x, y, z) => z + 1 > now, east: x => x + 1 < now, west: x => x + 1 > now }[cut];
@@ -6072,6 +6082,7 @@
   });
   $("view3dNumber").onchange = () => { if ($("view3dNumber").value !== "") goToLayer(Number($("view3dNumber").value)); };
   $("view3dDim").onchange = () => viewRebuild();
+  $("view3dGround").onchange = () => viewRebuild();
   // ↺ takes every cut off and shows the whole build again
   $("view3dCutReset").onclick = () => {
     view.cutAt = {}; view.cut = "top";
