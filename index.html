@@ -2765,8 +2765,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.10.10 beta";
+  const APP_VERSION = "0.10.11 beta";
   const WHATS_NEW = [
+    "0.10.11: Game files keep the turn of glazed terracotta and the lie of bone blocks; damaged anvils and light gray glazed terracotta come in.",
     "0.10.10: 3D chests have their front, side and lid pictures and a latch that stands out; double chests share one latch on the seam.",
     "0.10.9: Lectern (with book) in the palette (hold the lectern square's list or search \"lectern\"); the book is kept in Bedrock and Java files.",
     "0.10.8: 3D shows real shapes for lecterns, anvils, grindstones, bells (standing and hanging), campfires, stonecutters, enchanting tables, end portal frames, daylight detectors, hoppers and cakes.",
@@ -4147,6 +4148,7 @@
     // Bells and pots count direction from north (0 north, 1 east, 2 south, 3 west); the rest from south, like the app
     if (turnable(id) && (FRONT_TURN.test(plainId(id)) || plainId(id) === "bell_side~hanging") && has("direction"))
       set("direction", /^(bell|decorated_pot)$/.test(game) ? [2, 3, 0, 1][turn & 3] : turn & 3);
+    if (/glazed_terracotta/.test(game) && has("facing_direction")) set("facing_direction", [3, 4, 2, 5][turn & 3]);
     if (has("extinguished")) set("extinguished", !/_lit$/.test(plainId(id).split("~")[0]));
     if (game === "sweet_berry_bush") { const m = /stage(\d)/.exec(id); set("growth", m ? Number(m[1]) : 3); }
     if (/^(red|brown)_mushroom_block$/.test(game)) set("huge_mushroom_bits", /inside/.test(id) ? 0 : /stem/.test(id) ? 15 : 14);
@@ -4499,6 +4501,11 @@
       if (game === "bell" && s.attachment === "hanging" && ours.has("bell_side~hanging")) return "bell_side~hanging";
       if (game === "lava" && have("lava_still")) return "lava_still";
       if (game === "podzol" && have("dirt_podzol_top")) return "dirt_podzol_top";
+      if (/^(chipped|damaged)_anvil$/.test(game) && ours.has("anvil_base")) return "anvil_base";
+      if (game === "bone_block" && have("bone_block_side")) {   // like logs: the end picture standing up, the bark lying down
+        const axis = s.pillar_axis || "y";
+        return axis === "y" && have("bone_block_top") ? "bone_block_top" : axis === "x" ? "bone_block_side~sidelog@1" : "bone_block_side~sidelog";
+      }
       if (/^(red|brown)_mushroom_block$/.test(game)) {
         const bits = s.huge_mushroom_bits ?? 14, color = game.split("_")[0];
         const want = bits === 0 ? "mushroom_block_inside" : bits === 10 || bits === 15 ? "mushroom_block_skin_stem" : `mushroom_block_skin_${color}`;
@@ -4618,6 +4625,10 @@
         const turn = ["south", "west", "north", "east"].indexOf(s["minecraft:cardinal_direction"]);
         return turn > 0 ? `${id}@${turn}` : id;
       }
+      if (/glazed_terracotta/.test(game) && "facing_direction" in s) {   // 3 south (the picture as it is), then 4 west, 2 north, 5 east
+        const t = Math.max(0, [3, 4, 2, 5].indexOf(s.facing_direction));
+        return t ? `${plainId(id)}@${t}` : plainId(id);
+      }
       if ("direction" in s && (FRONT_TURN.test(base) || base === "trip_wire_source")) {
         const t = /^(bell|decorated_pot)$/.test(game) ? [2, 3, 0, 1][s.direction & 3] : s.direction & 3;
         return t ? `${id}@${t}` : id;
@@ -4670,7 +4681,7 @@
   // Bedrock's, then into our blocks the same way as a .mcstructure.
   const JAVA_TO_BEDROCK = {
     chain: "iron_chain",
-    tripwire: "trip_wire",
+    tripwire: "trip_wire", light_gray_glazed_terracotta: "silver_glazed_terracotta",
     oak_door: "wooden_door", oak_pressure_plate: "wooden_pressure_plate", oak_button: "wooden_button", oak_fence_gate: "fence_gate",
     oak_trapdoor: "trapdoor", cobblestone_stairs: "stone_stairs", stone_stairs: "normal_stone_stairs", stone_slab: "normal_stone_slab",
     wall_torch: "torch", soul_wall_torch: "soul_torch", redstone_wall_torch: "redstone_torch", copper_wall_torch: "copper_torch",
