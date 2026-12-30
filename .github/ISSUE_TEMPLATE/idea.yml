@@ -1,0 +1,17 @@
+name: Suggest an idea
+description: A feature, a block, a pack or anything else that would make StokkLaga better
+title: "Idea: "
+labels: ["idea"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: What should StokkLaga do?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why would it help?
+      description: What are you building or trying to do when you miss it?

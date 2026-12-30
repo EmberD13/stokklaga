@@ -386,7 +386,7 @@
   <b>Something went wrong.</b>
   <p>Your builds are safe. Copy this report and send it in, then close this box and carry on.</p>
   <textarea id="crashText" readonly></textarea>
-  <div class="bar"><button id="crashCopy">Copy report</button><button id="crashClose">Close</button></div>
+  <div class="bar"><button id="crashCopy">Copy report</button><button id="crashMail">Email report</button><button id="crashClose">Close</button></div>
 </div>
 <script>
   // ----- Error catcher -----
@@ -406,6 +406,10 @@
   });
   window.addEventListener("unhandledrejection", e => showCrash(String(e.reason && e.reason.message || e.reason), e.reason && e.reason.stack));
   document.getElementById("crashClose").onclick = () => { document.getElementById("crash").hidden = true; };
+  document.getElementById("crashMail").onclick = () => {
+    const text = document.getElementById("crashText").value.slice(0, 1500);
+    location.href = "mailto:emberd13.stokklaga@gmail.com?subject=" + encodeURIComponent("StokkLaga crash report") + "&body=" + encodeURIComponent(text);
+  };
   document.getElementById("crashCopy").onclick = async () => {
     const box = document.getElementById("crashText");
     try { await navigator.clipboard.writeText(box.value); }
@@ -2814,8 +2818,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.11.20 beta";
+  const APP_VERSION = "0.11.21 beta";
   const WHATS_NEW = [
+    "0.11.21: How to use opens when StokkLaga starts, with a box to stop it; Help → Report a bug or suggest an idea (GitHub forms or email); the crash box can email its report.",
     "0.11.20: new official pack: Ancient city (53 builds).",
     "0.11.19: single candles draw as small candles in 3D too.",
     "0.11.18: 3D draws candles, repeaters, comparators, sculk sensors and fire with the game's shapes; heads are solid cubes that turn; redstone dust lies flat; sideways pistons and polished basalt show the right sides; grass blocks have dirt sides.",
@@ -3577,8 +3582,19 @@
     make("button", "", backup, "Import from text").onclick = showPasteBox;
   }
 
+  const FEEDBACK_EMAIL = "emberd13.stokklaga@gmail.com", ISSUES = "https://github.com/EmberD13/stokklaga/issues/new";
+  function feedbackMail(kind) {
+    const about = `\n\n---\nStokkLaga ${APP_VERSION}\n${navigator.userAgent}`;
+    return `mailto:${FEEDBACK_EMAIL}?subject=${encodeURIComponent("StokkLaga " + kind)}&body=${encodeURIComponent(about)}`;
+  }
   function showHelp() {
     const body = openScreen("How to use");
+    // The welcome: this screen opens by itself when StokkLaga starts, until you tick the box
+    const welcome = make("label", "", body);
+    welcome.style.cssText = "display:flex;gap:8px;align-items:center;margin:0 0 10px;padding:8px 10px;background:#eef6ff;border-radius:8px";
+    const skip = make("input", "", welcome); skip.type = "checkbox"; skip.checked = !!read("hideWelcome", false);
+    make("span", "", welcome, "Don't show this when StokkLaga opens");
+    skip.onchange = () => write("hideWelcome", skip.checked);
     const brand = make("div", "", "");
     brand.style.cssText = "display:flex;align-items:center;gap:12px;margin:4px 0 12px";
     const logo = make("img");
@@ -3686,6 +3702,18 @@
       make("summary", "", part, group);
       tips.forEach(([title, text]) => { make("h4", "", part, title); make("div", "", part, text); });
     });
+    // Bugs and ideas: a GitHub form (free account needed) or plain email
+    const talk = make("details", "helpPart", body);
+    make("summary", "", talk, "Report a bug or suggest an idea");
+    make("div", "", talk, "Found something wrong, or have an idea? Tell us. The GitHub forms need a free GitHub account; email doesn't. Your version and phone type are added to the email for you, so we can find the problem.");
+    const links = make("div", "", talk);
+    links.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin-top:8px";
+    for (const [text, url] of [["🐞 Report a bug (GitHub)", ISSUES + "?template=bug.yml"], ["💡 Suggest an idea (GitHub)", ISSUES + "?template=idea.yml"],
+      ["✉️ Email a bug", feedbackMail("bug")], ["✉️ Email an idea", feedbackMail("idea")]]) {
+      const a = make("a", "", links, text); a.href = url; if (/^https/.test(url)) { a.target = "_blank"; a.rel = "noopener"; }
+      a.style.cssText = "padding:8px 10px;border:1px solid #c9d1d9;border-radius:8px;text-decoration:none;color:inherit";
+    }
+    make("div", "", talk, "Email: " + FEEDBACK_EMAIL).style.cssText = "margin-top:8px;color:#57606a;font-size:13px";
     const about = make("details", "helpPart", body);
     make("summary", "", about, `What's new in ${APP_VERSION}`);
     WHATS_NEW.forEach(line => make("div", "", about, "• " + line));
@@ -6675,6 +6703,7 @@
     drawPins();
   };
   $("helpButton").onclick = showHelp;
+  if (!read("hideWelcome", false)) showHelp();   // the welcome, until "Don't show this" is ticked
   $("paletteButton").onclick = showCatalog;
   $("closeButton").onclick = () => { $("screen").hidden = true; showNoteStrip(); };
 

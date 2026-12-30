@@ -11,3 +11,9 @@ StokkLaga is a free blueprint app for your own Minecraft builds. Draw each layer
 - Block pictures come from a resource pack you load on your own device. No Minecraft textures are included or hosted here.
 
 NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.
+
+## Bugs and ideas
+
+- Report a bug: https://github.com/EmberD13/stokklaga/issues/new?template=bug.yml
+- Suggest an idea: https://github.com/EmberD13/stokklaga/issues/new?template=idea.yml
+- No GitHub account? Email emberd13.stokklaga@gmail.com

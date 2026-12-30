@@ -1,0 +1,33 @@
+name: Report a bug
+description: Something in StokkLaga doesn't work the way it should
+title: "Bug: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What went wrong?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen again?
+      placeholder: "1. Open My builds\n2. Tap ...\n3. ..."
+  - type: input
+    id: version
+    attributes:
+      label: StokkLaga version
+      description: Shown at the bottom of How to use (the ? button).
+      placeholder: "0.11.21 beta"
+  - type: input
+    id: device
+    attributes:
+      label: Phone or computer, and browser
+      placeholder: "Samsung Galaxy, Chrome"
+  - type: textarea
+    id: report
+    attributes:
+      label: Crash report or pictures
+      description: If a "Something went wrong" box appeared, paste its report here. Screenshots help too.
