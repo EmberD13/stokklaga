@@ -17,3 +17,7 @@ NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR 
 - Report a bug: https://github.com/EmberD13/stokklaga/issues/new?template=bug.yml
 - Suggest an idea: https://github.com/EmberD13/stokklaga/issues/new?template=idea.yml
 - No GitHub account? Email emberd13.stokklaga@gmail.com
+
+## Support
+
+StokkLaga is free, with every feature for everyone, and always will be. If it helps you build, you can say thanks on Ko-fi: https://ko-fi.com/emberd13. Donations are a thank-you only and unlock nothing.

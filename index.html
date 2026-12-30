@@ -219,6 +219,8 @@
   .book .byline { margin: 0 0 8px; font-weight: 600; }
   .book .coverPicture { display: block; max-width: 100%; max-height: 360px; margin: 8px 0; border-radius: 6px; }
   .book .myNotes { white-space: pre-wrap; }
+  .supportBox { margin: 12px 0; padding: 10px 12px; background: #fff4f6; border: 1px solid #f3c1cc; border-radius: 8px; line-height: 1.4; }
+  .supportBox a { display: inline-block; margin-top: 8px; padding: 8px 12px; border-radius: 8px; background: #e8508f; color: #fff; text-decoration: none; font-weight: 600; }
   .bookOptions textarea { width: 100%; box-sizing: border-box; }
   .bookOptions .shapeForm input:not([type]) { flex: 1; min-width: 0; max-width: 230px; }
   .book .tagline { color: #555; font-style: italic; margin: 0 0 10px; }
@@ -2834,8 +2836,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.2 beta";
+  const APP_VERSION = "0.12.3 beta";
   const WHATS_NEW = [
+    "0.12.3: Help has a ❤️ Support StokkLaga box with a Ko-fi link. It's a thank-you only; StokkLaga stays free with every feature for everyone.",
     "0.12.2: Axiom blueprints (.bp): import and export in Files → Java. Build book → Make it yours: your own title, byline, cover picture, heading color, notes page, and what goes in.",
     "0.12.1: ✏️ → Roofs, trees, gradients…: gable and hip roofs of stairs, simple trees, gradient rows (pasted where you tap), and a Random mix tool for paths and worn floors.",
     "0.12.0: drawing tools (✏️ at the bottom-left of the grid): line, box, circle, fill, erase, copy and paste, and mirror while drawing; 3D shapes (sphere, dome, cylinder, cone, pyramid, arch); picture to blocks (pixel and map art); builds up to 256 × 256, saved in pieces when the game can't load them in one go; Help says StokkLaga is only a blueprint.",
@@ -3726,6 +3729,11 @@
       make("summary", "", part, group);
       tips.forEach(([title, text]) => { make("h4", "", part, title); make("div", "", part, text); });
     });
+    // Support: a thank-you only, never a perk (Mojang's rules, and StokkLaga stays free for everyone)
+    const support = make("div", "supportBox", body);
+    make("b", "", support, "❤️ Support StokkLaga");
+    make("div", "", support, "StokkLaga is free and always will be. If it helps you build, you can say thanks with a donation. It's a thank-you only: everyone gets every feature either way.");
+    const kofi = make("a", "", support, "☕ Support on Ko-fi"); kofi.href = "https://ko-fi.com/emberd13"; kofi.target = "_blank"; kofi.rel = "noopener";
     // Bugs and ideas: a GitHub form (free account needed) or plain email
     const talk = make("details", "helpPart", body);
     make("summary", "", talk, "Report a bug or suggest an idea");
