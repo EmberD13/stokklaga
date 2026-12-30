@@ -2743,8 +2743,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.10.2 beta";
+  const APP_VERSION = "0.10.3 beta";
   const WHATS_NEW = [
+    "0.10.3: 3D draws trapdoors as boards: flat at the bottom or top when closed, standing against the hinge side when open.",
     "0.10.2: bells turn; the New villages packs face looms, lecterns, grindstones, stonecutters and campfires the way the game does (add them again to update); grass, paths, still water and lava, iron bars and the top halves of tall plants import as the right pictures.",
     "0.10.1: standing signs, banners and heads turn in 16 steps like the game (hold turns one step); Bedrock and Java files keep it (heads: Java only).",
     "0.10.0: more blocks turn: leaf litter, wildflowers and pink petals (hold: one more piece or turn), carved pumpkins, jack o'lanterns, anvils, lecterns, looms, beehives, bee nests, campfires, chiseled bookshelves, decorated pots, end portal frames, shelves, stonecutters, vaults, calibrated sculk sensors and grindstones; the direction and number of pieces go into Bedrock and Java files.",
@@ -5393,7 +5394,14 @@
     const faces = viewFaces(base);
     const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]];   // north, east, south, west
     const out = { boxes: [], crosses: [] };
-    if (shape === "slab") out.boxes.push(box(0, 0, 0, 1, 0.5, 1, faces));
+    if (!shape && isTrapdoor(base)) {
+      // A trapdoor is a 3-pixel board. Closed: flat at the bottom (or top) of its block.
+      // Open: standing up against its hinge edge, which is north at @0 and turns clockwise.
+      const t = 3 / 16, tex = { top: base, bottom: base, side: base };
+      if (turn & 8) out.boxes.push(turnBox(box(0, 0, 0, 1, 1, t, tex), turn & 3));
+      else out.boxes.push(turn & 4 ? box(0, 1 - t, 0, 1, 1, 1, tex) : box(0, 0, 0, 1, t, 1, tex));
+    }
+    else if (shape === "slab") out.boxes.push(box(0, 0, 0, 1, 0.5, 1, faces));
     else if (shape === "topslab") out.boxes.push(box(0, 0.5, 0, 1, 1, 1, faces));
     else if (shape === "stairs" || shape === "stairsflip") {
       const up = shape === "stairs", y0 = up ? 0.5 : 0, y1 = up ? 1 : 0.5;
