@@ -2814,8 +2814,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.11.11 beta";
+  const APP_VERSION = "0.11.12 beta";
   const WHATS_NEW = [
+    "0.11.12: Bedrock is a full block in 3D again (it was drawn bed-height).",
     "0.11.11: Bastion remnant pack updated (62 builds). Add it again in Files → Official packs.",
     "0.11.10: End portal and End gateway now show the game's starry black face (from the pack's star sheet and portal colors; load your pack again once to get it). New Official pack: The End.",
     "0.11.9: Dragon head, heads on walls (all heads; hold to turn), End gateway. Purpur pillars keep their direction from game files. End stone bricks named like the game.",
@@ -5940,7 +5941,7 @@
       for (const [a0, b0, c0, a1, b1, c1, t, uv] of parts)
         out.boxes.push(turnFaces(turnBox({ ...box(a0 / 16, b0 / 16, c0 / 16, a1 / 16, b1 / 16, c1 / 16, t), ...(uv ? { uv } : {}) }, k), k));
     }
-    else if (/^bed/.test(base)) out.boxes.push(box(0, 0, 0, 1, 9 / 16, 1, faces));
+    else if (/^bed(_|$)/.test(base)) out.boxes.push(box(0, 0, 0, 1, 9 / 16, 1, faces));   // beds (not bedrock)
     else if (/^farmland|^grass_path/.test(base)) out.boxes.push(box(0, 0, 0, 1, 15 / 16, 1, faces));
     else if (LIQUID.test(base)) out.boxes.push({ ...box(0, 0, 0, 1, 14 / 16, 1, faces), liquid: true });
     else if (CROSS.test(base) || (!isSolid(plain) && !shape)) out.crosses.push({ tex: base, cx: 0.5, cz: 0.5, y0: 0, h: 1 });
