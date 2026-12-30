@@ -295,6 +295,14 @@
   .tripItems { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; font-size: 14px; }
   textarea.shareCode { height: 80px; font-size: 12px; word-break: break-all; }
   .buildSearch { width: 100%; height: 40px; font-size: 16px; margin-bottom: 8px; box-sizing: border-box; padding: 0 10px; }
+  .packHelp { margin: 6px 0 10px; font-size: 14px; }
+  .packHelp summary { color: #163a5f; font-weight: bold; cursor: pointer; padding: 4px 0; }
+  .packHelp ol { margin: 4px 0 0; padding-left: 22px; }
+  .packHelp li { margin-bottom: 4px; }
+  .buildRow input[type=checkbox] { width: 22px; height: 22px; margin: 0; flex: none; }
+  .buildGroup .groupPick { margin-left: 10px; height: 30px; padding: 0 10px; font-size: 13px; font-weight: normal; }
+  #deleteBar { position: sticky; bottom: 0; background: #e7eef4; padding: 8px 0; }
+  #deleteBar .danger { color: #fff; background: #b3261e; border-color: #b3261e; }
   .buildRow .star { font-size: 20px; color: #b0b8c0; padding: 0 4px; }
   .buildRow .star.on { color: #e0a800; }
   .buildWords { display: flex; flex-direction: column; }
@@ -2690,8 +2698,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.9.6 beta";
+  const APP_VERSION = "0.9.7 beta";
   const WHATS_NEW = [
+    "0.9.7: My builds → Select to delete… removes many builds at once (tick builds or whole groups); Change palette explains where to download Mojang's sample pack.",
     "0.9.6: doors and wall torches now face the right way in Bedrock files (they were a quarter turn off, and torches fell off); a progress bar while pictures load and packs are read or made; works in landscape on phones and tablets.",
     "0.9.5: Java beds keep every color, and potted plants, stems, wall banners and the stonecutter come in right; sideways pistons, barrels and other facing blocks export the way they look.",
     "0.9.4: Java 26.3+ structure files read and save correctly; beds, trapdoors, repeaters, comparators, barrels and pistons keep their settings in Bedrock and Java files; wall signs keep their side; Java banners and beds keep their color; new Snow layer and Pumpkin blocks.",
@@ -2781,6 +2790,24 @@
     return all;
   }
 
+  // Where the block pictures come from: Mojang's own sample pack. We only link to it; StokkLaga never hosts it.
+  function packHelp(parent, open) {
+    const box = make("details", "packHelp", parent);
+    box.open = open;
+    make("summary", "", box, "Where do I get the pack?");
+    const p = make("p", "", box, "The pictures come from Mojang's free Bedrock sample pack on GitHub: ");
+    const link = make("a", "", p, "Mojang/bedrock-samples releases");
+    link.href = "https://github.com/Mojang/bedrock-samples/releases";
+    link.target = "_blank"; link.rel = "noopener";
+    const steps = make("ol", "", box);
+    for (const step of [
+      "Open the link and find the release marked Latest (skip the ones marked Pre-release).",
+      "Under Assets, download the file that ends in -full.zip (about 160 MB; the -min one has no pictures).",
+      "Come back here, tap Import pack (.zip) or pictures and pick that file. No need to unzip it.",
+      "Wait for the bar at the top to finish. The pictures stay on this phone, so you only do this once (or again for a newer version)."])
+      make("li", "", steps, step);
+  }
+
   // "slot" is a number when you tapped a + to fill that one spot
   function showCatalog(slot) {
     const single = typeof slot === "number";
@@ -2789,6 +2816,7 @@
     count();
     make("p", "", body, single ? "Tap a block to put it in that slot." : "Tap a block to add or remove it.");
     make("button", "", body, "Import pack (.zip) or pictures").onclick = () => $("filePicker").click();
+    packHelp(body, Object.keys(textures).length < 200);
     const search = make("input", "search", body);
     search.placeholder = "Search blocks";
 
@@ -3206,8 +3234,11 @@
     search.placeholder = "Search names and tags…";
     search.value = buildSearch;
     const list = make("div", "", body);
+    const picked = new Set();          // builds ticked for deleting
+    let selecting = false;
     const drawList = () => {
       list.innerHTML = "";
+      drawDeleteBar();
       const words = buildSearch.toLowerCase().split(/\s+/).filter(Boolean);
       // ★ favorites first, then A to Z, ignoring capitals, with numbers in number order (2 before 10)
       const names = Object.keys(builds)
@@ -3223,7 +3254,15 @@
         if (!inGroup.length) continue;
         const box = make("details", "buildGroup", list);
         box.open = words.length > 0 || !shut.includes(group) || inGroup.includes(name);
-        make("summary", "", box, `${group} (${inGroup.length})`);
+        const summary = make("summary", "", box, `${group} (${inGroup.length})`);
+        if (selecting) {
+          const all = inGroup.every(other => picked.has(other));
+          make("button", "groupPick", summary, all ? "Untick group" : "Tick group").onclick = event => {
+            event.preventDefault();
+            inGroup.forEach(other => all ? picked.delete(other) : picked.add(other));
+            drawList();
+          };
+        }
         box.ontoggle = () => {
           const now = read("shutGroups", []).filter(g => g !== group);
           if (!box.open) now.push(group);
@@ -3231,6 +3270,12 @@
         };
         inGroup.forEach(other => {
           const row = make("button", "row buildRow" + (other === name ? " picked" : ""), box);
+          if (selecting) {
+            const tick = make("input", "", row);
+            tick.type = "checkbox";
+            tick.checked = picked.has(other);
+            tick.onclick = event => event.preventDefault();      // the row's tap does the ticking
+          }
           const star = make("span", "star" + (builds[other].fav ? " on" : ""), row, builds[other].fav ? "★" : "☆");
           star.setAttribute("aria-label", "Favorite");
           star.onclick = event => {
@@ -3242,12 +3287,39 @@
           const text = make("span", "buildWords", row);
           make("span", "", text, other);
           if ((builds[other].tags || []).length) make("small", "tags", text, builds[other].tags.join(" · "));
-          row.onclick = () => openBuild(other);
+          row.onclick = () => {
+            if (!selecting) return openBuild(other);
+            if (picked.has(other)) picked.delete(other); else picked.add(other);
+            drawList();
+          };
         });
       }
     };
+    // Select mode: tick builds (or whole groups), then delete them all at once
+    const deleteBar = make("div", "bar", body);
+    deleteBar.id = "deleteBar";
+    function drawDeleteBar() {
+      deleteBar.innerHTML = "";
+      deleteBar.hidden = !selecting;
+      if (!selecting) return;
+      const go = make("button", "danger", deleteBar, `Delete ${picked.size} selected`);
+      go.disabled = !picked.size;
+      go.onclick = async () => {
+        const count = picked.size;
+        if (!await popup(`Delete ${count} build${count > 1 ? "s" : ""} for good? Back up first if you might want ${count > 1 ? "them" : "it"} again.`, "Delete", "Keep them")) return;
+        const wasOpen = picked.has(name);
+        picked.forEach(other => delete builds[other]);
+        picked.clear(); selecting = false;
+        if (!Object.keys(builds).length) builds["New build"] = blankBuild();
+        if (wasOpen) { openBuild(Object.keys(builds).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))[0]); showBuilds(); }
+        else { write("builds", builds); drawList(); }
+        selectButton.textContent = "Select to delete…";
+        tell(`Deleted ${count} build${count > 1 ? "s" : ""}.`);
+      };
+      make("button", "", deleteBar, "Tick all shown").onclick = () => { list.querySelectorAll(".buildRow .buildWords > span:first-child").forEach(e => picked.add(e.textContent)); drawList(); };
+      make("button", "", deleteBar, "Untick all").onclick = () => { picked.clear(); drawList(); };
+    }
     search.oninput = () => { buildSearch = search.value; drawList(); };
-    drawList();
     const tools = make("div", "bar", body);
     make("button", "", tools, "+ New build").onclick = async () => {
       const newName = await askName("New build");
@@ -3271,6 +3343,13 @@
       drawAll();
       showBuilds();
     };
+    const selectButton = make("button", "", tools, "Select to delete…");
+    selectButton.onclick = () => {
+      selecting = !selecting; picked.clear();
+      selectButton.textContent = selecting ? "Cancel selecting" : "Select to delete…";
+      drawList();
+      if (selecting) deleteBar.scrollIntoView({ block: "end" });
+    };
     make("button", "", tools, "Delete current").onclick = async () => {
       if (!await popup(`Delete "${name}" for good?`, "Delete", "Keep it")) return;
       delete builds[name];
@@ -3281,6 +3360,7 @@
     const moves = make("div", "bar", body);
     make("button", "", moves, "Turn current ↻").onclick = () => { reshapeBuild("turn"); tell("Turned a quarter clockwise."); };
     make("button", "", moves, "Mirror current ⇆").onclick = () => { reshapeBuild("mirror"); tell("Mirrored left to right."); };
+    drawList();
 
   }
 
