@@ -296,6 +296,13 @@
     #layerSheet #layerTools { max-width: 420px; }
   }
   #screen { position: fixed; inset: 0; background: #e7eef4; overflow: auto; padding: 10px; z-index: 5; }
+  /* the button that finishes a long list stays in reach at the bottom of the screen */
+  .stickyBar { position: sticky; bottom: -10px; z-index: 3; background: #e7eef4; padding: 8px 0 12px; margin: 0; box-shadow: 0 -6px 8px -6px rgba(0,0,0,0.3); }
+  .structName button { margin-left: 4px; }
+  #stairMenu > div { max-height: 85vh; overflow: auto; }
+  .packInUse { background: white; border-radius: 8px; padding: 6px 10px; margin: 8px 0; }
+  .packInUse p { margin: 4px 0; } .packInUse .small { font-size: 0.85em; color: #546e7a; }
+  .subGroup { margin: 8px 0 2px 4px; font-size: 0.85em; color: #455a64; text-transform: none; }
   #screenTitle { flex: 1; font-size: 19px; }
   canvas.qr { display: block; margin: 8px auto; width: min(300px, 80vw); height: auto; image-rendering: pixelated; border: 1px solid #ccd; }
   video.scanVideo { display: block; width: 100%; max-height: 60vh; background: #000; border-radius: 8px; object-fit: cover; }
@@ -2165,6 +2172,8 @@
         if (++got % 100 === 0 && total) showProgress("Loading pictures:", got, total);
         cursor.continue();
       } else {
+        // The pictures were saved before but are gone now: the phone or browser cleared them
+        if (!got && read("picturePack", null)) setTimeout(() => tell(`The block pictures saved on this phone are gone (${read("picturePack").file}). Phones clear website data when space runs low or when browsing data is cleared. Load the pack again: Change palette → Import pack. To keep them next time, install StokkLaga to your home screen and tap "Keep pictures safe" in Change palette.`), 1500);
         await prepareTextures();
         hideProgress();
         await buildLectern().catch(() => {});
@@ -2295,7 +2304,12 @@
       const transaction = db.transaction("textures", "readwrite");
       loaded.forEach(([id, data]) => transaction.objectStore("textures").put(data, id));
       transaction.onabort = () => tell("The pictures work now but could not be saved.");
-      await new Promise(done => { transaction.oncomplete = done; transaction.onerror = done; transaction.onabort = done; });
+      let kept = false;
+      await new Promise(done => { transaction.oncomplete = () => { kept = true; done(); }; transaction.onerror = done; transaction.onabort = done; });
+      // Remember which pack this was, and ask the phone not to clear it when space runs low
+      const zip = [...files].find(f => /\.zip$/i.test(f.name));
+      if (kept && zip) write("picturePack", { file: zip.name, version: (/v?(\d+(?:\.\d+){2,3})/.exec(zip.name) || [])[1] || "", count: loaded.length, time: Date.now() });
+      if (navigator.storage && navigator.storage.persist) await navigator.storage.persist().catch(() => {});
     } catch (e) { tell("The pictures work now but could not be saved."); }
     hideProgress();
     drawAll();
@@ -2902,8 +2916,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.4 beta";
+  const APP_VERSION = "0.12.5 beta";
   const WHATS_NEW = [
+    "0.12.5: Change palette shows which picture pack you use, can ask the phone to keep it safe, warns if the phone cleared it, and checks for a newer pack. Each build can have its own short structure block name (Files → Change, or ✎ in Export pack). Save buttons stay at the bottom of long lists. Pack builds named \"Structure, Category, Piece\" sit under their category in My builds, and renamed pack builds keep your stars, ticks and pins.",
     "0.12.4: leaf litter, wildflowers, pink petals, candles, turtle eggs, snow and bells are one palette entry each. Hold a placed one to pick how many pieces, candles or layers (and turn petals and litter), like stairs. Hold a bell to make it stand or hang and to pick the way it faces; a yellow pointer on the grid shows that side. Top slabs, sideways and downward pistons, observers, dispensers, droppers and barrels, wall signs, wall heads, lying logs and repeater delays are also chosen by holding the placed block instead of separate palette entries.",
     "0.12.3: Help has a ❤️ Support StokkLaga box with a Ko-fi link. It's a thank-you only; StokkLaga stays free with every feature for everyone.",
     "0.12.2: Axiom blueprints (.bp): import and export in Files → Java. Build book → Make it yours: your own title, byline, cover picture, heading color, notes page, and what goes in.",
@@ -3052,6 +3067,34 @@
   }
 
   // Where the block pictures come from: Mojang's own sample pack. We only link to it; StokkLaga never hosts it.
+  // What the builder's pictures came from, whether the phone keeps them, and whether Mojang has a newer pack
+  function packInUse(parent) {
+    const box = make("div", "packInUse", parent);
+    const info = read("picturePack", null), count = Object.keys(textures).length;
+    make("p", "", box, info ? `Pictures in use: ${info.file} (${info.count} pictures, loaded ${new Date(info.time).toLocaleDateString()}). They stay on this phone; you don't load them again unless the phone clears them or you want a newer version.`
+      : count > 200 ? `Pictures in use: ${count} pictures saved on this phone.` : "No pack loaded yet: blocks show as letters until you import one.");
+    make("p", "small", box, "Each address keeps its own pictures: the website, the home screen app and a saved copy of the page each need the pack once. Using a different browser also needs it again.");
+    const keep = make("p", "", box);
+    if (navigator.storage && navigator.storage.persisted) navigator.storage.persisted().then(safe => {
+      if (safe) { keep.textContent = "✓ This phone keeps the pictures safe (it won't clear them to free space)."; return; }
+      keep.textContent = "This phone may clear the pictures when space runs low. ";
+      make("button", "", keep, "Keep pictures safe").onclick = async () => {
+        const ok = await navigator.storage.persist().catch(() => false);
+        keep.textContent = ok ? "✓ This phone keeps the pictures safe now." : "The phone said no. Installing StokkLaga to the home screen (browser menu → Add to Home screen or Install app) usually lets it keep them.";
+      };
+    }).catch(() => {});
+    const check = make("button", "", box, "Check for a newer pack");
+    check.onclick = async () => {
+      check.disabled = true; check.textContent = "Checking…";
+      try {
+        const r = await fetch("https://api.github.com/repos/Mojang/bedrock-samples/releases/latest");
+        const tag = ((await r.json()).tag_name || "").replace(/^v/, "");
+        const mine = info && info.version;
+        const newer = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false; };
+        check.textContent = !tag ? "Couldn't tell. Try again later." : !mine ? `Mojang's newest pack is ${tag}.` : newer(tag, mine) ? `A newer pack is out: ${tag} (you have ${mine}). Download it with the steps below.` : `You have the newest pack (${mine}).`;
+      } catch (e) { check.textContent = "Couldn't reach GitHub. Try again later."; }
+    };
+  }
   function packHelp(parent, open) {
     const box = make("details", "packHelp", parent);
     box.open = open;
@@ -3077,6 +3120,7 @@
     count();
     make("p", "", body, single ? "Tap a block to put it in that slot." : "Tap a block to add or remove it.");
     make("button", "", body, "Import pack (.zip) or pictures").onclick = () => $("filePicker").click();
+    packInUse(body);
     packHelp(body, Object.keys(textures).length < 200);
     const search = make("input", "search", body);
     search.placeholder = "Search blocks";
@@ -3535,7 +3579,15 @@
           if (!box.open) now.push(group);
           write("shutGroups", now);
         };
+        // "Trial Chambers, Room, Pedestal": in a pack's group, builds sit under their category (Room), in the pack's order of categories
+        const catOf = other => group === "★ Favorites" ? "" : (other.replace(/ \([^)]*\)$/, "").split(", ")[1] || "");
+        if (inGroup.some(catOf)) {
+          const cats = [...new Set(inGroup.map(catOf))].sort((a, b) => (!a - !b) || a.localeCompare(b, undefined, { sensitivity: "base", numeric: true }));
+          inGroup.sort((a, b) => cats.indexOf(catOf(a)) - cats.indexOf(catOf(b)));
+        }
+        let lastCat = null;
         inGroup.forEach(other => {
+          if (inGroup.some(catOf) && catOf(other) !== lastCat) { lastCat = catOf(other); make("h5", "subGroup", box, lastCat || "Other"); }
           const row = make("button", "row buildRow" + (other === name ? " picked" : ""), box);
           if (selecting) {
             const tick = make("input", "", row);
@@ -3564,7 +3616,7 @@
     };
     // Select mode: tick builds (or whole groups), then delete them all at once
     const deleteBar = make("div", "bar", body);
-    deleteBar.id = "deleteBar";
+    deleteBar.id = "deleteBar"; deleteBar.classList.add("stickyBar");
     function drawDeleteBar() {
       deleteBar.innerHTML = "";
       deleteBar.hidden = !selecting;
@@ -3644,6 +3696,9 @@
     make("button", "", files, "Add shared code").onclick = showCodeBox;
     make("button", "", files, "Save this build to a folder").onclick = exportThisBuild;
     make("button", "", files, "Build book (print)").onclick = showBook;
+    const sn = make("p", "structName", body);
+    const drawSn = () => { sn.innerHTML = ""; make("span", "", sn, "Structure block name: "); make("b", "", sn, "stokklaga:" + structureName(name) + " "); make("button", "", sn, "Change").onclick = () => renameStructure(name, drawSn); };
+    drawSn();
     make("h4", "", body, "Bedrock structure files");
     const mc = make("div", "bar", body);
     make("button", "", mc, "Export .mcstructure").onclick = exportMcstructure;
@@ -3743,7 +3798,8 @@
         ["Palette", "Holds 18 blocks (two rows of 9, or three rows of 6 in survey mode). Double tap a slot to empty it, then tap its + to pick another."],
         ["Drawing tools", "The round ✏️ button at the bottom-left of the grid picks a tool: pen (the usual tap), line, box, filled box, circle, filled circle, fill area, erase area, and copy and paste. Two-tap tools mark the first square in pink. Mirror while drawing copies every block to the other side of the grid (left and right, top and bottom, or both), turned to match. 3D shapes… adds a sphere, dome, cylinder, cone, pyramid or arch as new layers. Roofs, trees, gradients… adds a gable or hip roof of stairs over the grid, a simple tree, a gradient row (pasted where you tap), or sets up the Random mix tool for paths and worn floors. Picture to blocks… turns a picture into pixel art, lying flat (map art) or standing up, in wool, concrete, terracotta or any full blocks."],
         ["Big builds", "Builds can be up to 256 × 256 squares. The game loads only so much at once (Bedrock 64 × 384 × 64, Java 48 × 48 × 48, Java before 1.16 32 × 32 × 32), so bigger builds are saved in pieces: a Bedrock pack names each piece with x, y and z (how many blocks east, up and south of the build's north-west bottom corner it goes), and Java pieces come in a .zip with a list. .schem and .litematic files have no limit and are saved whole. Very big grids can be slow on a phone."],
-        ["Change palette", "Every block, sorted into groups and A to Z. Type in the search box for one A to Z list. Import pack loads the resource pack .zip (no need to unzip); do it again after a game update."],
+        ["Change palette", "Every block, sorted into groups and A to Z. Type in the search box for one A to Z list. Import pack loads the resource pack .zip (no need to unzip). The pictures stay on this phone: the box under Import pack says which pack you use, can ask the phone to keep it safe, and checks whether Mojang has a newer one."],
+        ["Structure block names", "Files shows the name a structure block loads for the build you're on (stokklaga:<name>). Tap Change to make it shorter. Pack builds use the game's own short names. In Export pack, tap a name to change it."],
         ["Notes", "Write about the whole build, like the wiki's text under a blueprint, and a note for each layer. A layer's note shows in a yellow strip under the grid, two lines at a time; tap the strip to read all of it, and use Notes to edit."],
         ["Replace", "Swap one block for another on this layer or in the whole build. Each item is listed on its own, like Materials, and stairs stay stairs. Way of facing and other settings are kept. Undo puts it all back."],
       ]],
@@ -3910,7 +3966,8 @@
     make("button", "", bar, "All").onclick = () => boxes.forEach(b => b.checked = true);
     make("button", "", bar, "None").onclick = () => boxes.forEach(b => b.checked = false);
     make("button", "", bar, "★ only").onclick = () => boxes.forEach(b => b.checked = !!builds[b.value].fav);
-    const go = make("button", "", bar, "Save backup file");
+    const goBar = make("div", "bar stickyBar", body);
+    const go = make("button", "", goBar, "Save backup file");
     go.onclick = () => {
       const chosen = boxes.filter(b => b.checked).map(b => b.value);
       if (!chosen.length) return tell("Tick at least one build.");
@@ -3937,12 +3994,15 @@
     let added = 0, updated = 0;
     // An official pack that renamed a build to "<title> (start)": move your old copy to the new name first,
     // so it gets updated (stars, ticks and pins kept) instead of staying behind as an extra build
-    if (official && data.pack && data.pack.name) for (const title of Object.keys(data.builds)) {
-      const old = title.replace(/ \(start\)$/, "");
-      if (old === title || Object.hasOwn(builds, title) || !Object.hasOwn(builds, old) || Object.hasOwn(data.builds, old)) continue;
-      if (builds[old].pack !== data.pack.name && !(builds[old].pack && !BUILT_IN_PACKS.some(p => p.name === builds[old].pack))) continue;
-      builds[title] = builds[old]; delete builds[old];
-      if (name === old) name = title;
+    // A build can also list its older titles under "was" (the pack renamed it): same move, for each of them.
+    if (official && data.pack && data.pack.name) for (const [title, incoming] of Object.entries(data.builds)) {
+      const olds = [title.replace(/ \(start\)$/, ""), ...(Array.isArray(incoming && incoming.was) ? incoming.was.filter(t => typeof t === "string") : [])];
+      for (const old of olds) {
+        if (old === title || Object.hasOwn(builds, title) || !Object.hasOwn(builds, old) || Object.hasOwn(data.builds, old)) continue;
+        if (builds[old].pack !== data.pack.name && !(builds[old].pack && !BUILT_IN_PACKS.some(p => p.name === builds[old].pack))) continue;
+        builds[title] = builds[old]; delete builds[old];
+        if (name === old) name = title;
+      }
     }
     for (const [title, incoming] of Object.entries(data.builds)) {
       if (!goodBuild(incoming)) continue;
@@ -3952,7 +4012,7 @@
       if (official && data.pack && data.pack.name && Object.hasOwn(builds, title) && (builds[title].pack === data.pack.name || olderCopy(title))) {
         incoming.pack = data.pack.name;
         const keep = builds[title];
-        for (const k of ["fav", "gathered", "pins", "phases"]) if (keep[k] !== undefined) incoming[k] = keep[k];
+        for (const k of ["fav", "gathered", "pins", "phases", "structure", "book"]) if (keep[k] !== undefined) incoming[k] = keep[k];
         if (JSON.stringify(keep) !== JSON.stringify(incoming)) { builds[title] = incoming; updated++; }
         continue;
       }
@@ -4692,7 +4752,24 @@
 
   // A behavior pack (.mcpack) holding the builds you pick. Open it on the phone and Minecraft imports it;
   // turn it on for a world and load each build with a structure block as stokklaga:<name>.
-  const structureName = title => title.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "build";
+  const cleanName = text => String(text).toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "build";
+  // The name a structure block loads: the build's own short name (set in Files, or the game's file name from a pack), else made from the title.
+  // A piece of a big build ("<title> x0 y0 z0") gets that name with _x0_y0_z0 on the end.
+  function structureName(title) {
+    const piece = /^(.*) (x\d+) (y\d+) (z\d+)$/.exec(title);
+    if (piece && Object.hasOwn(builds, piece[1])) return `${structureName(piece[1])}_${piece[2]}_${piece[3]}_${piece[4]}`;
+    const b = Object.hasOwn(builds, title) ? builds[title] : null;
+    const own = b && (b.structure || (Array.isArray(b.structures) && b.structures[0]));
+    return cleanName(own || title);
+  }
+  async function renameStructure(title, after) {
+    const b = builds[title]; if (!b) return;
+    const answer = await popup(`Structure name for "${title}" (what you type in a structure block after stokklaga:). Letters, numbers and _ only. Leave it empty to go back to the name made from the title.`, "Save", "Cancel", structureName(title));
+    if (answer === null || answer === undefined) return;
+    const clean = String(answer).trim() ? cleanName(answer) : "";
+    if (clean && clean !== cleanName(title)) b.structure = clean; else delete b.structure;
+    save(); if (after) after();
+  }
   const CRC_TABLE = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t.push(c >>> 0); } return t; })();
   const crc32 = bytes => { let c = 0xffffffff; for (const b of bytes) c = CRC_TABLE[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
   // A plain zip (files stored, not squeezed): it's what an .mcpack is
@@ -4781,9 +4858,10 @@
       box.type = "checkbox"; box.value = title; box.checked = title === name;
       boxes.push(box);
       make("span", "", row, (builds[title].fav ? "★ " : "") + title);
-      make("small", "", row, "stokklaga:" + structureName(title));
+      const small = make("small", "", row, "stokklaga:" + structureName(title) + " ✎");
+      small.onclick = event => { event.preventDefault(); renameStructure(title, () => small.textContent = "stokklaga:" + structureName(title) + " ✎"); };
     }
-    make("button", "", make("div", "bar", body), "Save pack").onclick = () => {
+    make("button", "", make("div", "bar stickyBar", body), "Save pack").onclick = () => {
       const picked = boxes.filter(b => b.checked).map(b => b.value);
       if (!picked.length) return tell("Pick at least one build.");
       const names = picked.map(structureName);
