@@ -754,6 +754,7 @@
     if (REDSTONE_SETTINGS[id]) return REDSTONE_SETTINGS[id].map(shape => `${id}~${shape}`);
     if (AMOUNT_PLANTS.test(id)) return [1, 2, 3, 4].map(n => `${id}~amount${n}`);
     if (id === "bell_side") return ["bell_side~hanging"];   // a bell hanging from the block above
+    if (id === "moss_block" || id === "pale_moss_block") return [...packShapes(id).filter(x => !/~carpet$/.test(x)), `${id}~carpet`];
     if (POTTABLE.test(id)) return [`${id}~potted`];
     if (FACING[id]) return [`${id}~facingdown`, `${id}~sideways`];
     if (/_sign$/.test(id) && !/hanging/.test(id) && NEW_ITEMS[id]) return [`${id}~wallsign`];
@@ -1084,7 +1085,7 @@
   const isTrapdoor = id => /trapdoor$/.test(plainId(id));
   // Blocks whose front or pieces face a way (hold turns them). Their picture's top points away from the front,
   // so unturned the front faces the bottom of the grid (south), like furnaces.
-  const FRONT_TURN = /^(pumpkin_face_(off|on)|anvil_base|lectern|loom_front|(beehive|bee_nest)_front(_honey)?|(soul_)?campfire_log(_lit)?|chiseled_bookshelf_\w+|decorated_pot_side|endframe_eye|endframe_top|\w+_shelf|stonecutter2_side|vault_front_off|calibrated_sculk_sensor_input_side|grindstone_side|bell_side)$/;
+  const FRONT_TURN = /^(trip_wire_source|pumpkin_face_(off|on)|anvil_base|lectern|loom_front|(beehive|bee_nest)_front(_honey)?|(soul_)?campfire_log(_lit)?|chiseled_bookshelf_\w+|decorated_pot_side|endframe_eye|endframe_top|\w+_shelf|stonecutter2_side|vault_front_off|calibrated_sculk_sensor_input_side|grindstone_side|bell_side)$/;
   // Standing signs, banners and heads on the floor turn in 16 steps, like the game: @0 faces south,
   // @4 west, @8 north, @12 east (each step is 22.5 degrees clockwise)
   const SIXTEEN = id => { const p = plainId(id); return !p.includes("~") && (/_sign$/.test(p) && !/hanging/.test(p) && !!NEW_ITEMS[p] || /_banner$/.test(p) || !!HEADS[p]); };
@@ -2754,8 +2755,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.10.6 beta";
+  const APP_VERSION = "0.10.7 beta";
   const WHATS_NEW = [
+    "0.10.7: Fixes for game files: pistons, bells and decorated pots face the right way; levers, unlit campfires, sweet berry growth, lilac and peony, podzol, mushroom blocks, infested blocks, tripwire hooks, moss carpets and double stone slabs come in and go out correctly.",
     "0.10.6: 3D ground no longer flickers through layer 0; a Ground tick box hides it.",
     "0.10.5: New villages packs updated: every bell faces the right way, including the hanging ones. Adding an official pack again now updates its builds instead of making copies (your stars and ticks stay).",
     "0.10.4: Hanging bells (hold a bell square in the palette list: Bell (hanging)); flowing and falling water import as flowing water.",
@@ -4044,6 +4046,8 @@
     [/^pointed_dripstone_up_tip$/, "pointed_dripstone"], [/^sulfur_spike_up_tip$/, "sulfur_spike"], [/^icicle_tip$/, "icicle"], [/^respawn_anchor_top$/, "respawn_anchor"],
     [/^seagrass_doubletall_bottom_a$/, "seagrass"], [/^shelf_mushroom_(large|small)$/, "shelf_mushroom"], [/^sniffer_egg_\w+$/, "sniffer_egg"],
     [/^trial_spawner_side$/, "trial_spawner"], [/^weeping_vines_plant$/, "weeping_vines"], [/^bee_nest_front_honey$/, "bee_nest"], [/^beehive_front_honey$/, "beehive"],
+    [/^double_plant_syringa_(bottom|top)$/, "lilac"], [/^double_plant_paeonia_(bottom|top)$/, "peony"], [/^double_plant_sunflower_\w+$/, "sunflower"],
+    [/^dirt_podzol_top$/, "podzol"], [/^mushroom_block_skin_brown$/, "brown_mushroom_block"], [/^trip_wire_source$/, "tripwire_hook"],
     [/^polished_calcite_slab_side$/, "polished_calcite_double_slab"], [/^pumpkin_side$/, "pumpkin"], [/^glowing_obsidian$/, "glowing_obsidian"],
   ];
   // Bedrock counts a door's direction one quarter turn clockwise from Java's facing, and a wall torch
@@ -4055,6 +4059,8 @@
     let [base, shape] = plainId(id).split("~");
     if (base === "snow" && (shape === "carpet" || /^layers\d$/.test(shape))) return "snow_layer";
     if (base === "bell_side" && shape === "hanging") return "bell";
+    if (shape === "carpet" && base === "moss_block") return "moss_carpet";
+    if (shape === "carpet" && base === "pale_moss_block") return "pale_moss_carpet";
     if (/_banner$/.test(base) && !shape) return "standing_banner";
     if (/_sign$/.test(base) && !/hanging/.test(base) && NEW_ITEMS[base]) {
       const wood = base.replace(/_sign$/, "").replace(/^dark_oak$/, "darkoak");
@@ -4115,7 +4121,7 @@
     if (shape === "slab" || shape === "topslab") set("minecraft:vertical_half", shape === "topslab" ? "top" : "bottom");
     if (hangs(id) && has("torch_facing_direction")) set("torch_facing_direction", ["top", "north", "east", "south", "west"][turn] || "top");   // the side its wall is on
     if (has("pillar_axis")) set("pillar_axis", shape === "sidelog" || shape === "sideways" ? (turn & 1 ? "x" : "z") : "y");
-    if (has("growth")) set("growth", game === "sweet_berry_bush" ? 3 : 7);
+    if (has("growth") && game !== "sweet_berry_bush") set("growth", 7);
     if (SIXTEEN(id)) {
       set("ground_sign_direction", turn & 15);
       set("facing_direction", 1);                                   // a head on the floor (its turn is kept in the block's extra data)
@@ -4123,7 +4129,16 @@
     }
     const petals = /~amount(\d)$/.exec(plainId(id));
     if (petals && /^(leaf_litter|wildflowers|pink_petals)$/.test(game)) set("growth", Number(petals[1]) - 1);   // 0 = one piece
-    if (turnable(id) && (FRONT_TURN.test(plainId(id)) || plainId(id) === "bell_side~hanging") && has("direction")) set("direction", turn & 3);
+    // Bells and pots count direction from north (0 north, 1 east, 2 south, 3 west); the rest from south, like the app
+    if (turnable(id) && (FRONT_TURN.test(plainId(id)) || plainId(id) === "bell_side~hanging") && has("direction"))
+      set("direction", /^(bell|decorated_pot)$/.test(game) ? [2, 3, 0, 1][turn & 3] : turn & 3);
+    if (has("extinguished")) set("extinguished", !/_lit$/.test(plainId(id).split("~")[0]));
+    if (game === "sweet_berry_bush") { const m = /stage(\d)/.exec(id); set("growth", m ? Number(m[1]) : 3); }
+    if (/^(red|brown)_mushroom_block$/.test(game)) set("huge_mushroom_bits", /inside/.test(id) ? 0 : /stem/.test(id) ? 15 : 14);
+    if (game === "lever" && has("lever_direction")) {
+      // the middle is a lever on the floor; on a wall, Bedrock names the way it points (away from its wall)
+      set("lever_direction", turn >= 1 && turn <= 4 ? OPPOSITE[["north", "east", "south", "west"][turn - 1]] : "up_north_south");
+    }
     if (plainId(id) === "bell_side~hanging") set("attachment", "hanging");   // 0 south, 1 west, 2 north, 3 east
     if (has("moisturized_amount") && /wet/.test(id)) set("moisturized_amount", 7);
     if (has("upper_block_bit")) {
@@ -4161,7 +4176,8 @@
     if (shape === "wallsign") set("facing_direction", [3, 4, 2, 5][turn & 3]);
     // Blocks that face any way: up is the plain picture, then down, then sideways (front toward the grid bottom at code 0)
     if (FACING[plainBase] && (has("facing_direction") || has("minecraft:facing_direction"))) {
-      const n = shape === "facingdown" ? 0 : shape === "sideways" ? [2, 5, 3, 4][turn & 3] : 1;   // the face is drawn on the top (north) edge at @0, then turns clockwise
+      let n = shape === "facingdown" ? 0 : shape === "sideways" ? [2, 5, 3, 4][turn & 3] : 1;   // the face is drawn on the top (north) edge at @0, then turns clockwise
+      if (/piston/.test(game) && n > 1) n ^= 1;   // pistons: Bedrock's sideways numbers are swapped (Java west = 5)
       set("facing_direction", n);
       set("minecraft:facing_direction", ["down", "up", "north", "south", "west", "east"][n]);
     }
@@ -4240,6 +4256,7 @@
     const AIR = 0;
     palette.push({ name: "minecraft:air", states: {} }); keys.set("air", 0);
     const blocks = new Int32Array(w * h * d).fill(AIR);
+    const pots = [];   // flower pots keep their plant in the block's extra data
     stack.forEach((layer, y) => layer.cells.forEach((id, i) => {
       if (id === "none") return;
       const game = bedrockName(id);
@@ -4249,6 +4266,9 @@
       if (!keys.has(key)) { keys.set(key, palette.length); palette.push({ name: "minecraft:" + game, states }); }
       const x = i % w, z = Math.floor(i / w);
       blocks[(x * h + y) * d + z] = keys.get(key);       // x outermost, then y, then z
+      const [base, shape] = plainId(id).split("~");
+      const plantGame = shape === "potted" ? bedrockName(base) : null;
+      if (plantGame) pots.push({ at: (x * h + y) * d + z, x, y, z, name: "minecraft:" + plantGame, states: bedrockStates(plantGame, base, layer, i, w) });
     }));
     const n = nbtWriter();
     n.tag(10, "");
@@ -4274,7 +4294,28 @@
             n.tag(3, "version"); n.int(BEDROCK_VERSION);
             n.byte(0);
           }
-          n.tag(10, "block_position_data"); n.byte(0);
+          n.tag(10, "block_position_data");
+          for (const pot of pots) {
+            n.tag(10, String(pot.at));
+              n.tag(10, "block_entity_data");
+                n.tag(8, "id"); n.string("FlowerPot");
+                n.tag(1, "isMovable"); n.byte(1);
+                n.tag(10, "PlantBlock");
+                  n.tag(8, "name"); n.string(pot.name);
+                  n.tag(10, "states");
+                  for (const [name, { type, value }] of Object.entries(pot.states)) {
+                    if (type === "s") { n.tag(8, name); n.string(String(value)); }
+                    else if (type === "b") { n.tag(1, name); n.byte(value ? 1 : 0); }
+                    else { n.tag(3, name); n.int(Number(value)); }
+                  }
+                  n.byte(0);
+                  n.tag(3, "version"); n.int(BEDROCK_VERSION);
+                n.byte(0);
+                n.tag(3, "x"); n.int(pot.x); n.tag(3, "y"); n.int(pot.y); n.tag(3, "z"); n.int(pot.z);
+              n.byte(0);
+            n.byte(0);
+          }
+          n.byte(0);
         n.byte(0);
       n.byte(0);
     n.byte(0);
@@ -4374,9 +4415,21 @@
     try { data = nbtRead(await file.arrayBuffer()); } catch (e) { return tell("That isn't a structure file."); }
     const [w, h, d] = data.size || [];
     if (!w || !h || !d) return tell("That isn't a structure file.");
-    const indices = data.structure.block_indices[0];
+    const indices = [...data.structure.block_indices[0]];
+    const list = [...data.structure.palette.default.block_palette];
+    // A flower pot keeps its plant in the block's extra data, so each potted plant gets its own entry
+    const extra = (data.structure.palette.default.block_position_data) || {};
+    for (const [at, info] of Object.entries(extra)) {
+      const plant = info && info.block_entity_data && info.block_entity_data.PlantBlock;
+      const i = Number(at), base = list[indices[i]];
+      if (!plant || !plant.name || !base || !/flower_pot$/.test(base.name)) continue;
+      const states = { ...(base.states || {}) };
+      Object.defineProperty(states, "stokklaga_plant", { value: { name: plant.name, states: plant.states || {} }, enumerable: false });
+      list.push({ name: base.name, states });
+      indices[i] = list.length - 1;
+    }
     blocksToBuild(file.name.replace(/\.mcstructure$/i, ""), "Imported .mcstructure", w, h, d,
-      data.structure.palette.default.block_palette, (x, y, z) => indices[(x * h + y) * d + z]);
+      list, (x, y, z) => indices[(x * h + y) * d + z]);
   }
 
   // The game's name and settings -> one of our blocks, built from every block the app knows
@@ -4405,6 +4458,25 @@
       if (game === "water" && have("water_still")) return "water_still";
       if (game === "bell" && s.attachment === "hanging" && ours.has("bell_side~hanging")) return "bell_side~hanging";
       if (game === "lava" && have("lava_still")) return "lava_still";
+      if (game === "podzol" && have("dirt_podzol_top")) return "dirt_podzol_top";
+      if (/^(red|brown)_mushroom_block$/.test(game)) {
+        const bits = s.huge_mushroom_bits ?? 14, color = game.split("_")[0];
+        const want = bits === 0 ? "mushroom_block_inside" : bits === 10 || bits === 15 ? "mushroom_block_skin_stem" : `mushroom_block_skin_${color}`;
+        if (have(want)) return want;
+      }
+      if (game === "mushroom_stem" && have("mushroom_block_skin_stem")) return "mushroom_block_skin_stem";
+      // Infested blocks look exactly like the plain ones (they export as the plain block)
+      const infested = { infested_stone: "stone", infested_cobblestone: "cobblestone", infested_stone_bricks: "stonebrick", infested_mossy_stone_bricks: "stonebrick_mossy",
+        infested_cracked_stone_bricks: "stonebrick_cracked", infested_chiseled_stone_bricks: "stonebrick_carved", infested_deepslate: "deepslate" }[game];
+      if (infested) return have(infested) ? infested : known.get(infested.replace(/^stonebrick$/, "stone_bricks")) || null;
+      if (game === "tripwire_hook" && have("trip_wire_source")) return "trip_wire_source";
+      if (game === "moss_carpet" && have("moss_block")) return "moss_block~carpet";
+      if (game === "pale_moss_carpet" && have("pale_moss_block")) return "pale_moss_block~carpet";
+      if (game === "sweet_berry_bush") { const n = Math.min(3, s.growth ?? 3); if (have(`sweet_berry_bush_stage${n}`)) return `sweet_berry_bush_stage${n}`; }
+      if (/^(soul_)?campfire$/.test(game) && s.extinguished && have("campfire_log")) return "campfire_log";
+      if (game === "lilac" && have("double_plant_syringa_bottom")) return s.upper_block_bit ? "double_plant_syringa_top" : "double_plant_syringa_bottom";
+      if (game === "peony" && have("double_plant_paeonia_bottom")) return s.upper_block_bit ? "double_plant_paeonia_top" : "double_plant_paeonia_bottom";
+      if (game === "sunflower" && have("double_plant_sunflower_bottom")) return s.upper_block_bit ? "double_plant_sunflower_top" : "double_plant_sunflower_bottom";
       if (game === "iron_bars" && ours.has("iron_bars~pane")) return "iron_bars~pane";
       // Two-tall plants: the lower half is the _bottom picture, the upper half _top
       if (/^(tall_grass|large_fern|double_plant|tall_dry_grass)$/.test(game) || /^(sunflower|lilac|rose_bush|peony)$/.test(game)) {
@@ -4466,7 +4538,7 @@
       if (id && FACING[plainId(id)] && facing >= 0 && game !== "ladder") {
         if (facing === 1) return plainId(id);
         if (facing === 0) return `${plainId(id)}~facingdown`;
-        const turn = [2, 5, 3, 4].indexOf(facing);
+        const turn = [2, 5, 3, 4].indexOf(/piston/.test(game) ? facing ^ 1 : facing);
         return turn > 0 ? `${plainId(id)}~sideways@${turn}` : `${plainId(id)}~sideways`;
       }
       if (!id) { missing.add(game.replace(/_/g, " ")); return "none"; }
@@ -4476,7 +4548,7 @@
         return `${base}~${shape}@${[2, 0, 3, 1][s.weirdo_direction] ?? 0}`;
       }
       if (shape === "slab" || shape === "topslab") return `${base}~${s["minecraft:vertical_half"] === "top" ? "topslab" : "slab"}`;
-      if ("growth" in s && /_stage_?\d+$/.test(base)) {
+      if ("growth" in s && /_stage_?\d+$/.test(base) && game !== "sweet_berry_bush") {
         // Crops: pick the picture for how far it has grown
         const stem = base.replace(/\d+$/, ""), stages = [];
         for (let k = 0; k < 16; k++) if (textures[stem + k]) stages.push(stem + k);
@@ -4506,7 +4578,15 @@
         const turn = ["south", "west", "north", "east"].indexOf(s["minecraft:cardinal_direction"]);
         return turn > 0 ? `${id}@${turn}` : id;
       }
-      if ("direction" in s && FRONT_TURN.test(base)) return s.direction ? `${id}@${s.direction & 3}` : id;
+      if ("direction" in s && (FRONT_TURN.test(base) || base === "trip_wire_source")) {
+        const t = /^(bell|decorated_pot)$/.test(game) ? [2, 3, 0, 1][s.direction & 3] : s.direction & 3;
+        return t ? `${id}@${t}` : id;
+      }
+      if (game === "lever" && s.lever_direction) {
+        const d = s.lever_direction;
+        const turn = /^(up|down)_/.test(d) ? 0 : ["north", "east", "south", "west"].indexOf(OPPOSITE[d]) + 1;   // its wall is behind the way it points
+        return turn > 0 ? `${id}@${turn}` : id;
+      }
       return id;
     };
     return { pick, missing };
@@ -4550,6 +4630,7 @@
   // Bedrock's, then into our blocks the same way as a .mcstructure.
   const JAVA_TO_BEDROCK = {
     chain: "iron_chain",
+    tripwire: "trip_wire",
     oak_door: "wooden_door", oak_pressure_plate: "wooden_pressure_plate", oak_button: "wooden_button", oak_fence_gate: "fence_gate",
     oak_trapdoor: "trapdoor", cobblestone_stairs: "stone_stairs", stone_stairs: "normal_stone_stairs", stone_slab: "normal_stone_slab",
     wall_torch: "torch", soul_wall_torch: "soul_torch", redstone_wall_torch: "redstone_torch", copper_wall_torch: "copper_torch",
@@ -4570,14 +4651,15 @@
     if (p.lit === "true" && /^(furnace|smoker|blast_furnace|redstone_lamp|redstone_ore|deepslate_redstone_ore)$/.test(name)) name = "lit_" + name;
     if (/_sign$/.test(name) && !/wall|hanging/.test(name) && name !== "oak_sign") name = name.replace(/_sign$/, "_standing_sign");
     if (p.type === "double" && /_slab$/.test(name)) {
-      const dbl = name.replace(/_slab$/, "_double_slab");
-      name = BEDROCK.has(dbl) ? dbl : name.replace(/_slab$/, "_planks");
+      const single = JAVA_TO_BEDROCK[name] || name;
+      const dbl = [single.replace(/_slab$/, "_double_slab"), name.replace(/_slab$/, "_double_slab")].find(n => BEDROCK.has(n)) || "";
+      name = dbl || name.replace(/_slab$/, "_planks");
     }
     if (JAVA_TO_BEDROCK[name]) name = JAVA_TO_BEDROCK[name];
     const javaColor = (name.match(/^(\w+?)_(bed|banner)$/) || [])[1];
     if (/_banner$/.test(name)) Object.defineProperty(states, "stokklaga_id", { value: name.replace(/_wall_banner$/, "_banner"), enumerable: false });
     if (/^potted_/.test(name)) Object.defineProperty(states, "stokklaga_plant", { value: javaToBedrock(name.replace(/^potted_/, "")), enumerable: false });
-    if (/_bed$/.test(name)) {
+    if (/_bed$/.test(name) && name !== "straw_bed") {
       Object.defineProperty(states, "stokklaga_id", { value: `${p.part === "head" ? "bed_head" : "bed_foot"}_${javaColor}`, enumerable: false });
       name = "bed";
       states.head_piece_bit = p.part === "head";
@@ -4600,11 +4682,18 @@
     if (/^(leaf_litter|wildflowers|pink_petals)$/.test(name)) states.growth = Number(p.segment_amount || p.flower_amount || 1) - 1;
     if (name === "bell" && p.attachment) states.attachment = { floor: "standing", ceiling: "hanging", single_wall: "side", double_wall: "multiple" }[p.attachment] || "standing";
     if (/^(door$|.*_door$)/.test(name) === false && (p.half === "upper" || p.half === "lower") && !/trapdoor|stairs/.test(name)) states.upper_block_bit = p.half === "upper";
-    if (/^(beehive|bee_nest|chiseled_bookshelf|decorated_pot|loom|grindstone|bell)$/.test(name) && p.facing) states.direction = Math.max(0, ["south", "west", "north", "east"].indexOf(p.facing));
+    if (/^(beehive|bee_nest|chiseled_bookshelf|loom|grindstone|tripwire_hook)$/.test(name) && p.facing) states.direction = Math.max(0, ["south", "west", "north", "east"].indexOf(p.facing));
+    if (/^(decorated_pot|bell)$/.test(name) && p.facing) states.direction = Math.max(0, ["north", "east", "south", "west"].indexOf(p.facing));
+    if (/campfire$/.test(name) && p.lit) states.extinguished = p.lit === "false";
+    if (name === "sweet_berry_bush" && p.age !== undefined) states.growth = Number(p.age);
+    if (name === "lever" && p.face) states.lever_direction = p.face === "wall" ? p.facing || "north"
+      : (p.face === "ceiling" ? "down_" : "up_") + (/east|west/.test(p.facing) ? "east_west" : "north_south");
     if (/comparator$/.test(name) && p.mode) states.output_subtract_bit = p.mode === "subtract";
     if (name === "barrel" && p.open) states.open_bit = p.open === "true";
-    if (/^(piston|sticky_piston|dispenser|dropper|observer|barrel)$/.test(name) && p.facing)
+    if (/^(piston|sticky_piston|dispenser|dropper|observer|barrel)$/.test(name) && p.facing) {
       states.facing_direction = ["down", "up", "north", "south", "west", "east"].indexOf(p.facing);
+      if (/piston$/.test(name) && states.facing_direction > 1) states.facing_direction ^= 1;   // Bedrock's pistons count sideways the other way
+    }
     if (/_stairs$/.test(name)) {
       states.weirdo_direction = { east: 0, west: 1, south: 2, north: 3 }[p.facing] ?? 0;
       states.upside_down_bit = p.half === "top";
@@ -4622,7 +4711,7 @@
     if (p.moisture !== undefined) states.moisturized_amount = Number(p.moisture);
     if (p.level !== undefined && /^(water|lava)$/.test(name)) states.liquid_depth = Number(p.level);
     if (name === "ladder" && p.facing) states.facing_direction = SIDES[p.facing];
-    if (p.facing && !states.weirdo_direction && !/door$|torch$|ladder|wall_sign$|^bed$|trapdoor$|^(piston|sticky_piston|dispenser|dropper|observer|barrel)$/.test(name)) states["minecraft:cardinal_direction"] = p.facing;
+    if (p.facing && !states.weirdo_direction && !/door$|torch$|ladder|wall_sign$|^bed$|trapdoor$|^(piston|sticky_piston|dispenser|dropper|observer|barrel|lever)$/.test(name)) states["minecraft:cardinal_direction"] = p.facing;
     return { name: "minecraft:" + name, states };
   }
   // "minecraft:oak_stairs[facing=east,half=bottom]" -> name and settings (how .schem writes them)
@@ -4798,14 +4887,24 @@
       props.shape = v("minecraft:corner") && v("minecraft:corner") !== "none" ? v("minecraft:corner") : "straight";
     }
     if (/_slab$/.test(name)) props.type = double ? "double" : v("minecraft:vertical_half") === "top" ? "top" : "bottom";
-    if ("upper_block_bit" in s) {
+    if ("upper_block_bit" in s && !/door$/.test(name)) {
+      if (!/carpet$/.test(name)) props.half = v("upper_block_bit") ? "upper" : "lower";   // two-tall plants
+    } else if ("upper_block_bit" in s) {
       props.facing = DOOR_TO_JAVA[v("minecraft:cardinal_direction")] || "north";
       props.half = v("upper_block_bit") ? "upper" : "lower";
       props.hinge = v("door_hinge_bit") ? "right" : "left";
       props.open = "false";
     } else if ("minecraft:cardinal_direction" in s) props.facing = v("minecraft:cardinal_direction");
     if (name === "bell") props.attachment = { standing: "floor", hanging: "ceiling", side: "single_wall", multiple: "double_wall" }[v("attachment")] || "floor";
-    if (/^(beehive|bee_nest|chiseled_bookshelf|decorated_pot|loom|grindstone|bell)$/.test(name) && "direction" in s) props.facing = ["south", "west", "north", "east"][v("direction") & 3];
+    if (/^(beehive|bee_nest|chiseled_bookshelf|loom|grindstone|tripwire_hook)$/.test(name) && "direction" in s) props.facing = ["south", "west", "north", "east"][v("direction") & 3];
+    if (/^(decorated_pot|bell)$/.test(name) && "direction" in s) props.facing = ["north", "east", "south", "west"][v("direction") & 3];
+    if ("extinguished" in s) props.lit = String(!v("extinguished"));
+    if (name === "sweet_berry_bush" && "growth" in s) props.age = String(Math.min(3, v("growth")));
+    if (name === "lever" && "lever_direction" in s) {
+      const d = v("lever_direction");
+      if (/^(up|down)_/.test(d)) { props.face = d.startsWith("up") ? "floor" : "ceiling"; props.facing = /east_west/.test(d) ? "east" : "north"; }
+      else { props.face = "wall"; props.facing = d; }
+    }
     if ("javaRotation" in s && /_sign$|_banner$|_head$|_skull$/.test(name) && !/wall/.test(name)) props.rotation = String(s.javaRotation);
     if (/^(leaf_litter|wildflowers|pink_petals)$/.test(name)) props[name === "leaf_litter" ? "segment_amount" : "flower_amount"] = String(Math.min(4, (v("growth") || 0) + 1));
     if ("torch_facing_direction" in s) {
@@ -4827,8 +4926,11 @@
     if (name === "comparator") props.mode = v("output_subtract_bit") ? "subtract" : "compare";
     if (name === "barrel") props.open = String(!!v("open_bit"));
     if ("facing_direction" in s && /_wall_sign$/.test(name)) props.facing = ["down", "up", "north", "south", "west", "east"][v("facing_direction")] || "south";
-    else if ("facing_direction" in s && name !== "ladder" && !/trapdoor$|_head$|_skull$/.test(name))
-      props.facing = ["down", "up", "north", "south", "west", "east"][v("facing_direction")] || "up";
+    else if ("facing_direction" in s && name !== "ladder" && !/trapdoor$|_head$|_skull$/.test(name)) {
+      let f = v("facing_direction");
+      if (/piston$/.test(name) && f > 1) f ^= 1;   // Bedrock's pistons count sideways the other way
+      props.facing = ["down", "up", "north", "south", "west", "east"][f] || "up";
+    }
     if (name === "snow") props.layers = String((v("height") || 0) + 1);
     if ("pillar_axis" in s) props.axis = v("pillar_axis");
     if ("growth" in s && !/^(leaf_litter|wildflowers|pink_petals|shelf_mushroom)$/.test(name)) {
@@ -4864,8 +4966,14 @@
       if (id === "none") return;
       const game = bedrockName(id);
       if (!game) { missing.add(shopName(plainId(id))); return; }
-      const java = bedrockToJava(game, bedrockStates(game, id, layer, i, w));
+      let java = bedrockToJava(game, bedrockStates(game, id, layer, i, w));
       if (!java) { missing.add(shopName(plainId(id))); return; }
+      // Java has a block for each potted plant: potted_<plant>
+      const [base, shape] = plainId(id).split("~");
+      if (shape === "potted" && bedrockName(base)) {
+        const plant = bedrockToJava(bedrockName(base), bedrockStates(bedrockName(base), base, layer, i, w));
+        if (plant) java = { name: "minecraft:potted_" + plant.name.replace(/^minecraft:/, ""), props: {} };
+      }
       const key = javaStateText(java);
       if (!keys.has(key)) { keys.set(key, states.length); states.push(java); }
       cells[(y * d + Math.floor(i / w)) * w + (i % w)] = keys.get(key);
