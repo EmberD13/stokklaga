@@ -2778,8 +2778,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.11.5 beta";
+  const APP_VERSION = "0.11.6 beta";
   const WHATS_NEW = [
+    "0.11.6: Basalt and polished basalt keep their direction from game files, and Nether wart keeps its growth.",
     "0.11.5: New Official pack: Nether fortress.",
     "0.11.4: New Official pack: Stronghold.",
     "0.11.3: The loading note shows the structure block size of the build you're on, to save the area first and load it back if you goof. End portal frames without an eye now go into game files and come back from them; door names fixed.",
@@ -4252,6 +4253,7 @@
     if (/_banner$/.test(plainBase) && game === "standing_banner") Object.defineProperty(states, "javaName", { value: plainBase, enumerable: false });
     if (/^cocoa_stage_(\d)/.test(plainBase)) set("age", Number(/(\d)$/.exec(plainBase)[1]));
     if (/^sweet_berry_bush_stage(\d)/.test(plainBase)) set("growth", Number(/(\d)$/.exec(plainBase)[1]));
+    if (/^nether_wart_stage_(\d)/.test(plainBase)) set("age", [0, 1, 3][Number(/(\d)$/.exec(plainBase)[1])] ?? 3);
     if (game === "ladder" && has("facing_direction")) {
       // A ladder hangs on the solid block next to it, and faces away from it
       const solid = n => n >= 0 && n < layer.cells.length && isSolid(layer.cells[n]);
@@ -4558,10 +4560,14 @@
       if (game === "podzol" && have("dirt_podzol_top")) return "dirt_podzol_top";
       if (game === "cauldron" && ours.has("cauldron_inner")) return s.fill_level > 0 && /^(water|lava|powder_snow)$/.test(s.cauldron_liquid || "water") ? `cauldron_inner~${s.cauldron_liquid || "water"}` : "cauldron_inner";
       if (/^(chipped|damaged)_anvil$/.test(game) && ours.has("anvil_base")) return "anvil_base";
-      if (game === "bone_block" && have("bone_block_side")) {   // like logs: the end picture standing up, the bark lying down
+      // Pillar blocks with an end picture and a side picture (bone block, basalt, polished basalt...): like logs,
+      // the end picture standing up, the side lying down
+      const pillar = /^(bone_block|basalt|polished_basalt)$/.test(game) ? game : null;
+      if (pillar && have(pillar + "_side")) {
         const axis = s.pillar_axis || "y";
-        return axis === "y" && have("bone_block_top") ? "bone_block_top" : axis === "x" ? "bone_block_side~sidelog@1" : "bone_block_side~sidelog";
+        return axis === "y" && have(pillar + "_top") ? pillar + "_top" : axis === "x" ? pillar + "_side~sidelog@1" : pillar + "_side~sidelog";
       }
+      if (game === "nether_wart") { const a = s.age ?? 0, n = a === 0 ? 0 : a < 3 ? 1 : 2; if (have(`nether_wart_stage_${n}`)) return `nether_wart_stage_${n}`; }
       if (/^(red|brown)_mushroom_block$/.test(game)) {
         const bits = s.huge_mushroom_bits ?? 14, color = game.split("_")[0];
         const want = bits === 0 ? "mushroom_block_inside" : bits === 10 || bits === 15 ? "mushroom_block_skin_stem" : `mushroom_block_skin_${color}`;
@@ -4799,6 +4805,7 @@
     }
     if (name === "lectern" && p.has_book === "true") Object.defineProperty(states, "stokklaga_book", { value: true, enumerable: false });
     if (name === "sweet_berry_bush" && p.age !== undefined) states.growth = Number(p.age);
+    if (name === "nether_wart" && p.age !== undefined) states.age = Number(p.age);
     if (name === "lever" && p.face) states.lever_direction = p.face === "wall" ? p.facing || "north"
       : (p.face === "ceiling" ? "down_" : "up_") + (/east|west/.test(p.facing) ? "east_west" : "north_south");
     if (/comparator$/.test(name) && p.mode) states.output_subtract_bit = p.mode === "subtract";
@@ -5014,6 +5021,7 @@
     if (/^(decorated_pot|bell)$/.test(name) && "direction" in s) props.facing = ["north", "east", "south", "west"][v("direction") & 3];
     if ("extinguished" in s) props.lit = String(!v("extinguished"));
     if (name === "sweet_berry_bush" && "growth" in s) props.age = String(Math.min(3, v("growth")));
+    if (name === "nether_wart" && "age" in s) props.age = String(Math.min(3, v("age")));
     if (name === "cauldron" && v("fill_level") > 0) {
       const liquid = v("cauldron_liquid") || "water";
       name = liquid + "_cauldron";
