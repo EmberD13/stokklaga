@@ -777,8 +777,8 @@
   function shapesFor(id) {
     if (id.includes("~")) return [];
     if (REDSTONE_SETTINGS[id]) return REDSTONE_SETTINGS[id].map(shape => `${id}~${shape}`);
-    if (AMOUNT_PLANTS.test(id)) return [1, 2, 3, 4].map(n => `${id}~amount${n}`);
-    if (id === "bell_side") return ["bell_side~hanging"];   // a bell hanging from the block above
+    if (AMOUNT_PLANTS.test(id)) return [`${id}~amount1`];   // one entry: hold a placed one to set how many pieces
+    if (id === "bell_side") return [];   // one bell in the palette: hold a placed one to make it hang and to turn it
     if (id === "lectern") return ["lectern~book"];          // a lectern with a book on it
     if (id === "cauldron_inner") return ["cauldron_inner~water", "cauldron_inner~lava", "cauldron_inner~powder_snow"];   // full cauldrons
     if (id === "moss_block" || id === "pale_moss_block") return [...packShapes(id).filter(x => !/~carpet$/.test(x)), `${id}~carpet`];
@@ -787,8 +787,8 @@
     if (/_sign$/.test(id) && !/hanging/.test(id) && NEW_ITEMS[id]) return [`${id}~wallsign`];
     if (HEADS[id]) return [`${id}~wallhead`];   // a head on a wall
     if (isLogSide(id)) return [`${id}~sidelog`, `${id}~wood`];
-    // Snow on the ground: snow~carpet is 1 layer, snow~layers2 to snow~layers8 are 2 to 8 layers (hold adds one)
-    if (id === "snow") return [...packShapes(id), "snow~carpet", ...[2, 3, 4, 5, 6, 7, 8].map(n => `snow~layers${n}`)];
+    // Snow on the ground: snow~carpet is 1 layer, snow~layers2 to snow~layers8 are 2 to 8 layers (hold a placed one to pick)
+    if (id === "snow") return [...packShapes(id), "snow~carpet"];
     return packShapes(id);
   }
   // Blocks that can face any way. The plain picture is the block facing up (you see its face from
@@ -1161,10 +1161,13 @@
       pen.fillStyle = "#efe3c4"; pen.fillRect(3.8 * u, 1.6 * u, 4 * u, 5.8 * u); pen.fillRect(8.2 * u, 1.6 * u, 4 * u, 5.8 * u);
       pen.fillStyle = "#b9a982"; for (let r = 2.6; r < 7; r += 1.2) { pen.fillRect(4.4 * u, r * u, 2.8 * u, 0.4 * u); pen.fillRect(8.8 * u, r * u, 2.8 * u, 0.4 * u); }
     });
-    if (base === "bell_side" && shape === "hanging") return paintWithArt(element, plainId(id), "bell_side", (pen, size) => {
-      pen.fillStyle = "rgba(40, 40, 40, 0.85)";          // the bar it hangs from, along the top
-      pen.fillRect(size * 0.1, 0, size * 0.8, size * 0.08);
-      pen.fillRect(size * 0.46, 0, size * 0.08, size * 0.22);
+    if (base === "bell_side") return paintWithArt(element, plainId(id), "bell_side", (pen, size) => {
+      // Seen from the top: the beam it hangs from, and a pointer on the side it faces (turned with the picture)
+      pen.fillStyle = "rgba(40, 30, 20, 0.85)";
+      if (shape === "hanging") pen.fillRect(size * 0.42, size * 0.42, size * 0.16, size * 0.16);   // short bar to the block above
+      else { pen.fillRect(size * 0.08, size * 0.4, size * 0.84, size * 0.2); pen.fillRect(size * 0.04, size * 0.3, size * 0.14, size * 0.4); pen.fillRect(size * 0.82, size * 0.3, size * 0.14, size * 0.4); }
+      pen.fillStyle = "#ffd84a"; pen.strokeStyle = "rgba(0, 0, 0, 0.8)"; pen.lineWidth = Math.max(1, size / 24);
+      pen.beginPath(); pen.moveTo(size * 0.32, size * 0.74); pen.lineTo(size * 0.68, size * 0.74); pen.lineTo(size * 0.5, size * 0.96); pen.closePath(); pen.fill(); pen.stroke();
     });
     if (base === "snow" && (shape === "carpet" || /^layers\d$/.test(shape))) return paintWithArt(element, id, "snow", (pen, size) => {
       // The number of layers, big in the middle, and a dark band showing how high it reaches
@@ -1680,7 +1683,7 @@
     if (CHEST_NAMES[base] && !shape) return CHEST_NAMES[base];
     if (isDoor(id) || isDoorTop(id)) return doorName(id);
     if (shape === "stairsflip") return `${niceName(base + "~stairs")} (upside down)`;
-    if (shape && shape.startsWith("amount")) return `${niceName(base)} (${shape.slice(6)})`;
+    if (shape && shape.startsWith("amount")) return shape === "amount1" ? niceName(base) : `${niceName(base)} (${shape.slice(6)})`;
     if (shape === "facingdown" || shape === "sideways") return niceName(base).replace(" (facing up)", shape === "sideways" ? " (sideways)" : " (facing down)");
     if (shape === "wood") return niceName(base).replace(/ log$/, " wood").replace(/ stem$/, " hyphae");
     if (shape === "sidelog") return `${niceName(base)} (sideways)`;
@@ -2440,7 +2443,10 @@
     if (isDoor(plain) && !quiet) return doorMenu(i);
     if (isDoorTop(plain)) { flipDoor(layer, i); return turned(); }
     if (isTrapdoor(plain) && !quiet) return trapdoorMenu(i);
-    if (PETALS.test(plain) && !quiet) return petalMenu(i);
+    if ((PETALS.test(plain) || /~amount\d$/.test(plain)) && !quiet) return petalMenu(i);
+    if ((plain === "snow~carpet" || /^snow~layers\d$/.test(plain)) && !quiet) return snowMenu(i);
+    if (/^bell_side(~hanging)?$/.test(plain) && !quiet) return bellMenu(i);
+    if (!quiet && placements(plain)) return placementMenu(i);
     if (SIXTEEN(plain)) {   // one step of 16 (22.5 degrees) clockwise
       const next = ((Number(turn) || 0) + 1) % 16;
       layer.cells[i] = next ? `${plain}@${next}` : plain;
@@ -2497,21 +2503,81 @@
   const withBits = (id, bits) => bits ? `${plainId(id)}@${bits}` : plainId(id);
   // Trapdoors: turn, top or bottom half, open or closed. Code: half then open.
   // Leaf litter, wildflowers and pink petals: how many pieces, and which way they start (pieces go clockwise)
+  // Hold a block that comes in pieces (leaf litter, petals, wildflowers, candles, turtle eggs): pick how many, and turn it
   function petalMenu(i) {
     const parts = id => /^(.+)~amount(\d)(?:@(\d))?$/.exec(id);
+    const turns = PETALS.test(plainId(build.layers[current].cells[i]));
+    const word = /candle/.test(build.layers[current].cells[i]) ? "candle" : /turtle_egg/.test(build.layers[current].cells[i]) ? "egg" : "piece";
     blockMenu(i, id => {
       const [, base, n, t] = parts(id);
-      return `${niceName(base + "~amount" + n)}: ${n} piece${n > 1 ? "s" : ""}, facing ${["south", "west", "north", "east"][Number(t) || 0]}.`;
+      return `${niceName(base + "~amount1")}: ${n} ${word}${n > 1 ? "s" : ""}` + (turns ? `, facing ${["south", "west", "north", "east"][Number(t) || 0]}.` : ".");
     }, [
-      [{ text: "+ One more piece", apply: (layer, at) => {
-        const [, base, n, t] = parts(layer.cells[at]);
-        layer.cells[at] = `${base}~amount${Number(n) % 4 + 1}${Number(t) ? "@" + t : ""}`;
-      } }],
-      [{ text: "↻ Turn", apply: (layer, at) => {
+      [1, 2, 3, 4].map(k => ({ text: String(k), on: id => parts(id) && parts(id)[2] === String(k), apply: (layer, at) => {
+        const [, base, , t] = parts(layer.cells[at]);
+        layer.cells[at] = `${base}~amount${k}${Number(t) ? "@" + t : ""}`;
+      } })),
+      ...(turns ? [[{ text: "↻ Turn", apply: (layer, at) => {
         const [, base, n, t] = parts(layer.cells[at]);
         const next = ((Number(t) || 0) + 1) % 4;
         layer.cells[at] = `${base}~amount${n}${next ? "@" + next : ""}`;
-      } }],
+      } }]] : []),
+    ]);
+  }
+  // Ways to place one block (top or bottom slab, a sign on a wall, a log lying down, a repeater's delay...):
+  // one palette entry each, and holding a placed one picks the way. Saved ids stay the same as before.
+  const PLACEMENT_HIDDEN = /~(topslab|facingdown|sideways|wallsign|wallhead|sidelog|delay[234]|subtract)$/;
+  function placements(id) {
+    const [b, sh = ""] = plainId(id).split("~");
+    if (sh === "slab" || sh === "topslab") return [["slab", "Bottom half"], ["topslab", "Top half"]];
+    if (FACING[b] && ["", "facingdown", "sideways"].includes(sh)) return [["", "Facing up"], ["facingdown", "Facing down"], ["sideways", "Sideways"]];
+    if (/_sign$/.test(b) && !/hanging/.test(b) && NEW_ITEMS[b] && (sh === "" || sh === "wallsign")) return [["", "Standing"], ["wallsign", "On a wall"]];
+    if (HEADS[b] && (sh === "" || sh === "wallhead")) return [["", "On the floor"], ["wallhead", "On a wall"]];
+    if (isLogSide(b) && (sh === "" || sh === "sidelog")) return [["", "Upright"], ["sidelog", "Lying down"]];
+    if (REDSTONE_SETTINGS[b] && REDSTONE_SETTINGS[b].includes(sh)) return REDSTONE_SETTINGS[b].map(x => [x, /^delay/.test(x) ? "Delay " + x.slice(5) : x[0].toUpperCase() + x.slice(1)]);
+    return null;
+  }
+  function placementMenu(i) {
+    const turnOf = id => Number(id.split("@")[1]) || 0;
+    const baseOf = id => plainId(id).split("~")[0];
+    const shapeOf = id => plainId(id).split("~")[1] || "";
+    const put = (base, shape, t) => {
+      const id = shape ? `${base}~${shape}` : base;
+      return turnable(id) && t ? `${id}@${t}` : id;
+    };
+    blockMenu(i, id => {
+      const list = placements(id) || [], pick = list.find(([x]) => x === shapeOf(id));
+      const name = niceName(list[0] && list[0][0] ? `${baseOf(id)}~${list[0][0]}` : baseOf(id)).replace(/ \((facing up|on|\d+|\d ticks?|compare)\)$/i, "");
+      return `${name}: ${pick ? pick[1].toLowerCase() : ""}.` + (turnable(plainId(id)) ? " ↻ Turn points it; the grid shows the way." : "");
+    }, [
+      placements(build.layers[current].cells[i]).map(([shape, text]) => ({ text, on: id => shapeOf(id) === shape, apply: (layer, at) => {
+        const old = layer.cells[at], t = turnOf(old), was16 = SIXTEEN(plainId(old));
+        let next = put(baseOf(old), shape, 0);
+        const is16 = SIXTEEN(plainId(next));
+        const nt = was16 === is16 ? t : is16 ? (t & 3) * 4 : Math.round(t / 4) & 3;
+        layer.cells[at] = put(baseOf(old), shape, nt);
+      } })),
+      [{ text: "↻ Turn", apply: (layer, at) => { if (turnable(plainId(layer.cells[at]))) rotate(at, true); } }],
+    ]);
+  }
+  // Hold a bell: standing on the floor or hanging from the block above, and which way it faces
+  function bellMenu(i) {
+    const turnOf = id => Number(id.split("@")[1]) || 0;
+    const hanging = id => plainId(id) === "bell_side~hanging";
+    const put = (hang, t) => (hang ? "bell_side~hanging" : "bell_side") + (t ? "@" + t : "");
+    const sides = ["south", "west", "north", "east"];
+    blockMenu(i, id => `Bell, ${hanging(id) ? "hanging from the block above" : "standing on the floor"}, facing ${sides[turnOf(id) & 3]}. The yellow pointer shows the side it faces.`, [
+      [{ text: "Standing", on: id => !hanging(id), apply: (layer, at) => { layer.cells[at] = put(false, turnOf(layer.cells[at])); } },
+       { text: "Hanging", on: hanging, apply: (layer, at) => { layer.cells[at] = put(true, turnOf(layer.cells[at])); } }],
+      sides.map((side, t) => ({ text: side[0].toUpperCase() + side.slice(1), on: id => (turnOf(id) & 3) === t, apply: (layer, at) => { layer.cells[at] = put(hanging(layer.cells[at]), t); } })),
+    ]);
+  }
+  // Hold snow on the ground: pick 1 to 8 layers
+  function snowMenu(i) {
+    const count = id => id === "snow~carpet" ? 1 : Number((/^snow~layers(\d)$/.exec(id) || [])[1] || 1);
+    const set = k => (layer, at) => { layer.cells[at] = k === 1 ? "snow~carpet" : `snow~layers${k}`; };
+    blockMenu(i, id => `Snow: ${count(id)} layer${count(id) > 1 ? "s" : ""} (${count(id) * 2} of 16 pixels tall).`, [
+      [1, 2, 3, 4].map(k => ({ text: String(k), on: id => count(id) === k, apply: set(k) })),
+      [5, 6, 7, 8].map(k => ({ text: String(k), on: id => count(id) === k, apply: set(k) })),
     ]);
   }
   function trapdoorMenu(i) {
@@ -2836,8 +2902,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.3 beta";
+  const APP_VERSION = "0.12.4 beta";
   const WHATS_NEW = [
+    "0.12.4: leaf litter, wildflowers, pink petals, candles, turtle eggs, snow and bells are one palette entry each. Hold a placed one to pick how many pieces, candles or layers (and turn petals and litter), like stairs. Hold a bell to make it stand or hang and to pick the way it faces; a yellow pointer on the grid shows that side. Top slabs, sideways and downward pistons, observers, dispensers, droppers and barrels, wall signs, wall heads, lying logs and repeater delays are also chosen by holding the placed block instead of separate palette entries.",
     "0.12.3: Help has a ❤️ Support StokkLaga box with a Ko-fi link. It's a thank-you only; StokkLaga stays free with every feature for everyone.",
     "0.12.2: Axiom blueprints (.bp): import and export in Files → Java. Build book → Make it yours: your own title, byline, cover picture, heading color, notes page, and what goes in.",
     "0.12.1: ✏️ → Roofs, trees, gradients…: gable and hip roofs of stairs, simple trees, gradient rows (pasted where you tap), and a Random mix tool for paths and worn floors.",
@@ -2980,7 +3047,7 @@
         !(PLANT_HIDDEN.test(id) && textures[PLANT_SWAP[id.replace(/_(bottom|top)$/, "")]]))];   // grass and ferns: the wiki's pictures stand in
     const shaped = plain.flatMap(shapesFor);
     // the bamboo fence pictures already show up as the fence and gate made from them
-    const all = [...new Set([...plain, ...shaped, ...palette.filter(Boolean)])].filter(id => !/^bamboo_fence(_gate)?$|^(repeater|comparator)_(on|off)$|^(leaf_litter|wildflowers|pink_petals)(_stem)?$/.test(id) && !AMOUNT_PLANTS.test(id) && !isLogSide(id)).sort();
+    const all = [...new Set([...plain, ...shaped.filter(id => !PLACEMENT_HIDDEN.test(id)), ...palette.filter(Boolean)])].filter(id => !/^bamboo_fence(_gate)?$|^(repeater|comparator)_(on|off)$|^(leaf_litter|wildflowers|pink_petals)(_stem)?$/.test(id) && !AMOUNT_PLANTS.test(id) && !isLogSide(id)).sort();
     return all;
   }
 
@@ -3705,12 +3772,13 @@
       ]],
       ["Other blocks that turn or change", [
         ["Torches, levers, buttons", "They hang on a block beside them by themselves, starting with the wall furthest counterclockwise in a corner. Holding moves them clockwise through the walls that have a block, then the middle (floor, or ceiling for levers and buttons)."],
+        ["Signs and heads", "One palette entry each. Hold a placed one to stand it on the floor or put it on a wall, and ↻ Turn to point it."],
         ["Chests", "Hold to turn. Two of the same kind side by side, facing the same way, join into a double chest. Materials counts each chest."],
         ["Beds", "Tap the head square, then a square beside it for the foot. Hold to swap the ends. Tap either end to remove it."],
         ["Pistons and more", "Pistons, observers, dispensers, droppers and barrels come facing up, facing down (a small face in the middle) or sideways (hold to turn). Hoppers come facing down or sideways."],
         ["Logs", "Upright shows the cut end. Sideways shows bark with thin cut ends; hold to turn. Wood has bark all round."],
         ["Slabs", "Bottom or top half, each its own palette block."],
-        ["Leaf litter, flowers, candles, eggs", "Leaf litter, wildflowers, pink petals, candles and turtle eggs come in 1 to 4. Hold to add one. Materials counts each piece."],
+        ["Leaf litter, flowers, candles, eggs", "Leaf litter, wildflowers, pink petals, candles and turtle eggs have one palette entry each. Place one, then hold it to pick 1 to 4 (leaf litter, petals and wildflowers can turn there too). Snow works the same way: hold it to pick 1 to 8 layers. Bells too: hold one to make it stand or hang and pick the way it faces (the yellow pointer). Materials counts each piece."],
         ["Joining blocks", "Panes, fences and walls join their neighbors, and walls get posts like in the game. Gates line up with the fence or wall beside them. Carpets side by side make one rug. Redstone dust and rails join and curve."],
         ["Repeaters and comparators", "Pick the delay or mode from the palette. Hold to turn."],
       ]],
