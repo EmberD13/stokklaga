@@ -750,6 +750,7 @@
     if (id.includes("~")) return [];
     if (REDSTONE_SETTINGS[id]) return REDSTONE_SETTINGS[id].map(shape => `${id}~${shape}`);
     if (AMOUNT_PLANTS.test(id)) return [1, 2, 3, 4].map(n => `${id}~amount${n}`);
+    if (id === "bell_side") return ["bell_side~hanging"];   // a bell hanging from the block above
     if (POTTABLE.test(id)) return [`${id}~potted`];
     if (FACING[id]) return [`${id}~facingdown`, `${id}~sideways`];
     if (/_sign$/.test(id) && !/hanging/.test(id) && NEW_ITEMS[id]) return [`${id}~wallsign`];
@@ -1085,7 +1086,7 @@
   // @4 west, @8 north, @12 east (each step is 22.5 degrees clockwise)
   const SIXTEEN = id => { const p = plainId(id); return !p.includes("~") && (/_sign$/.test(p) && !/hanging/.test(p) && !!NEW_ITEMS[p] || /_banner$/.test(p) || !!HEADS[p]); };
   const PETALS = /^(leaf_litter|wildflowers|pink_petals)~amount\d$/;
-  const turnable = id => SIXTEEN(id) || FRONT_TURN.test(plainId(id)) || PETALS.test(plainId(id)) || /glazed_terracotta|~stairs(flip)?$|~sideways$|~sidelog$|~wallsign$|^hopper_sideways$|^(furnace|smoker|blast_furnace)_front_(on|off)$|^crafter_(north|south|east|west)$|^(repeater|comparator)_on~/.test(id) || hangs(id) || isTrapdoor(id) || isChest(id);
+  const turnable = id => SIXTEEN(id) || plainId(id) === "bell_side~hanging" || FRONT_TURN.test(plainId(id)) || PETALS.test(plainId(id)) || /glazed_terracotta|~stairs(flip)?$|~sideways$|~sidelog$|~wallsign$|^hopper_sideways$|^(furnace|smoker|blast_furnace)_front_(on|off)$|^crafter_(north|south|east|west)$|^(repeater|comparator)_on~/.test(id) || hangs(id) || isTrapdoor(id) || isChest(id);
   // For a torch, lever or button the number is the wall it hangs on: 1 top, 2 right, 3 bottom, 4 left. None means floor.
   const WALL_TURN = [0, 180, 270, 0, 90];
 
@@ -1110,6 +1111,11 @@
     element.dataset.block = key;
     if (id === "none") { element.style.backgroundImage = "none"; return; }
     const built = BEDS.includes(base);
+    if (base === "bell_side" && shape === "hanging") return paintWithArt(element, plainId(id), "bell_side", (pen, size) => {
+      pen.fillStyle = "rgba(40, 40, 40, 0.85)";          // the bar it hangs from, along the top
+      pen.fillRect(size * 0.1, 0, size * 0.8, size * 0.08);
+      pen.fillRect(size * 0.46, 0, size * 0.08, size * 0.22);
+    });
     if (base === "snow" && (shape === "carpet" || /^layers\d$/.test(shape))) return paintWithArt(element, id, "snow", (pen, size) => {
       // The number of layers, big in the middle, and a dark band showing how high it reaches
       const n = shape === "carpet" ? 1 : Number(shape.slice(6));
@@ -1639,6 +1645,7 @@
       return shape === "slab" ? "Smooth stone slab" : shape === "topslab" ? "Smooth stone top slab" : "Smooth stone double slab";
     }
     if (id === "snow~carpet") return "Snow layer";
+    if (id === "bell_side~hanging") return "Bell (hanging)";
     if (base === "snow" && /^layers\d$/.test(shape)) return `Snow layers (${shape.slice(6)})`;
     if (shape === "carpet") {
       const color = base.replace(/^wool_colored_|_wool$/g, "").replace("silver", "light gray").replace(/_/g, " ");
@@ -1699,6 +1706,7 @@
     if (isTallPlant(id)) return "Nature";
     if (/~pane$/.test(id)) return "Glass";
     if (id === "snow~carpet" || /^snow~layers\d$/.test(id)) return "Nature";
+    if (id === "bell_side~hanging") return category("bell_side");
     if (/~carpet$/.test(id)) return "Color";
     if (/~(fence|wall|gate)$/.test(id)) return "Fences and walls";
     if (/~(plate|button)$/.test(id)) return "Plates and buttons";
@@ -2743,8 +2751,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.10.3 beta";
+  const APP_VERSION = "0.10.4 beta";
   const WHATS_NEW = [
+    "0.10.4: Hanging bells (hold a bell square in the palette list: Bell (hanging)); flowing and falling water import as flowing water.",
     "0.10.3: 3D draws trapdoors as boards: flat at the bottom or top when closed, standing against the hinge side when open.",
     "0.10.2: bells turn; the New villages packs face looms, lecterns, grindstones, stonecutters and campfires the way the game does (add them again to update); grass, paths, still water and lava, iron bars and the top halves of tall plants import as the right pictures.",
     "0.10.1: standing signs, banners and heads turn in 16 steps like the game (hold turns one step); Bedrock and Java files keep it (heads: Java only).",
@@ -3061,6 +3070,7 @@
     if (shape === "stairsflip") return shopName(base + "~stairs");   // upside down, it's the same item
     if (shape && shape.startsWith("amount")) return niceName(base).replace(" (lit)", "");
     if (base === "snow" && (shape === "carpet" || /^layers\d$/.test(shape))) return "Snow layer";   // one item per layer
+    if (base === "bell_side") return "Bell";
     if (shape === "potted") return base === "bamboo_sapling" ? "Bamboo" : shopName(base);
     if (shape && /^(repeater|comparator)_on$/.test(base)) return base === "repeater_on" ? "Repeater" : "Comparator";
     if (shape) {
@@ -4031,6 +4041,7 @@
   function bedrockName(id) {
     let [base, shape] = plainId(id).split("~");
     if (base === "snow" && (shape === "carpet" || /^layers\d$/.test(shape))) return "snow_layer";
+    if (base === "bell_side" && shape === "hanging") return "bell";
     if (/_banner$/.test(base) && !shape) return "standing_banner";
     if (/_sign$/.test(base) && !/hanging/.test(base) && NEW_ITEMS[base]) {
       const wood = base.replace(/_sign$/, "").replace(/^dark_oak$/, "darkoak");
@@ -4099,7 +4110,8 @@
     }
     const petals = /~amount(\d)$/.exec(plainId(id));
     if (petals && /^(leaf_litter|wildflowers|pink_petals)$/.test(game)) set("growth", Number(petals[1]) - 1);   // 0 = one piece
-    if (turnable(id) && FRONT_TURN.test(plainId(id)) && has("direction")) set("direction", turn & 3);   // 0 south, 1 west, 2 north, 3 east
+    if (turnable(id) && (FRONT_TURN.test(plainId(id)) || plainId(id) === "bell_side~hanging") && has("direction")) set("direction", turn & 3);
+    if (plainId(id) === "bell_side~hanging") set("attachment", "hanging");   // 0 south, 1 west, 2 north, 3 east
     if (has("moisturized_amount") && /wet/.test(id)) set("moisturized_amount", 7);
     if (has("upper_block_bit")) {
       const upper = /_upper|_top/.test(plainId(id));
@@ -4376,7 +4388,9 @@
       // Blueprints look down from the top: grass and paths show their top picture
       if (game === "grass_block" && have("grass_top")) return "grass_top";
       if ((game === "grass_path" || game === "dirt_path") && have("grass_path_top")) return "grass_path_top";
+      if (game === "water" && s.liquid_depth > 0 && have("water_flow")) return "water_flow";   // flowing or falling
       if (game === "water" && have("water_still")) return "water_still";
+      if (game === "bell" && s.attachment === "hanging" && ours.has("bell_side~hanging")) return "bell_side~hanging";
       if (game === "lava" && have("lava_still")) return "lava_still";
       if (game === "iron_bars" && ours.has("iron_bars~pane")) return "iron_bars~pane";
       // Two-tall plants: the lower half is the _bottom picture, the upper half _top
