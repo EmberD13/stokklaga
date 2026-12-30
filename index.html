@@ -754,6 +754,7 @@
     if (REDSTONE_SETTINGS[id]) return REDSTONE_SETTINGS[id].map(shape => `${id}~${shape}`);
     if (AMOUNT_PLANTS.test(id)) return [1, 2, 3, 4].map(n => `${id}~amount${n}`);
     if (id === "bell_side") return ["bell_side~hanging"];   // a bell hanging from the block above
+    if (id === "lectern") return ["lectern~book"];          // a lectern with a book on it
     if (id === "moss_block" || id === "pale_moss_block") return [...packShapes(id).filter(x => !/~carpet$/.test(x)), `${id}~carpet`];
     if (POTTABLE.test(id)) return [`${id}~potted`];
     if (FACING[id]) return [`${id}~facingdown`, `${id}~sideways`];
@@ -1085,7 +1086,7 @@
   const isTrapdoor = id => /trapdoor$/.test(plainId(id));
   // Blocks whose front or pieces face a way (hold turns them). Their picture's top points away from the front,
   // so unturned the front faces the bottom of the grid (south), like furnaces.
-  const FRONT_TURN = /^(trip_wire_source|pumpkin_face_(off|on)|anvil_base|lectern|loom_front|(beehive|bee_nest)_front(_honey)?|(soul_)?campfire_log(_lit)?|chiseled_bookshelf_\w+|decorated_pot_side|endframe_eye|endframe_top|\w+_shelf|stonecutter2_side|vault_front_off|calibrated_sculk_sensor_input_side|grindstone_side|bell_side)$/;
+  const FRONT_TURN = /^(lectern~book|trip_wire_source|pumpkin_face_(off|on)|anvil_base|lectern|loom_front|(beehive|bee_nest)_front(_honey)?|(soul_)?campfire_log(_lit)?|chiseled_bookshelf_\w+|decorated_pot_side|endframe_eye|endframe_top|\w+_shelf|stonecutter2_side|vault_front_off|calibrated_sculk_sensor_input_side|grindstone_side|bell_side)$/;
   // Standing signs, banners and heads on the floor turn in 16 steps, like the game: @0 faces south,
   // @4 west, @8 north, @12 east (each step is 22.5 degrees clockwise)
   const SIXTEEN = id => { const p = plainId(id); return !p.includes("~") && (/_sign$/.test(p) && !/hanging/.test(p) && !!NEW_ITEMS[p] || /_banner$/.test(p) || !!HEADS[p]); };
@@ -1115,6 +1116,13 @@
     element.dataset.block = key;
     if (id === "none") { element.style.backgroundImage = "none"; return; }
     const built = BEDS.includes(base);
+    if (base === "lectern" && shape === "book") return paintWithArt(element, plainId(id), "lectern", (pen, size) => {
+      // an open book on top: two cream pages with a brown cover round them
+      const u = size / 16;
+      pen.fillStyle = "#6b3f1d"; pen.fillRect(3 * u, 1 * u, 10 * u, 7 * u);
+      pen.fillStyle = "#efe3c4"; pen.fillRect(3.8 * u, 1.6 * u, 4 * u, 5.8 * u); pen.fillRect(8.2 * u, 1.6 * u, 4 * u, 5.8 * u);
+      pen.fillStyle = "#b9a982"; for (let r = 2.6; r < 7; r += 1.2) { pen.fillRect(4.4 * u, r * u, 2.8 * u, 0.4 * u); pen.fillRect(8.8 * u, r * u, 2.8 * u, 0.4 * u); }
+    });
     if (base === "bell_side" && shape === "hanging") return paintWithArt(element, plainId(id), "bell_side", (pen, size) => {
       pen.fillStyle = "rgba(40, 40, 40, 0.85)";          // the bar it hangs from, along the top
       pen.fillRect(size * 0.1, 0, size * 0.8, size * 0.08);
@@ -1650,6 +1658,7 @@
     }
     if (id === "snow~carpet") return "Snow layer";
     if (id === "bell_side~hanging") return "Bell (hanging)";
+    if (id === "lectern~book") return "Lectern (with book)";
     if (base === "snow" && /^layers\d$/.test(shape)) return `Snow layers (${shape.slice(6)})`;
     if (shape === "carpet") {
       const color = base.replace(/^wool_colored_|_wool$/g, "").replace("silver", "light gray").replace(/_/g, " ");
@@ -1711,6 +1720,7 @@
     if (/~pane$/.test(id)) return "Glass";
     if (id === "snow~carpet" || /^snow~layers\d$/.test(id)) return "Nature";
     if (id === "bell_side~hanging") return category("bell_side");
+    if (id === "lectern~book") return category("lectern");
     if (/~carpet$/.test(id)) return "Color";
     if (/~(fence|wall|gate)$/.test(id)) return "Fences and walls";
     if (/~(plate|button)$/.test(id)) return "Plates and buttons";
@@ -2755,8 +2765,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.10.8 beta";
+  const APP_VERSION = "0.10.9 beta";
   const WHATS_NEW = [
+    "0.10.9: Lectern (with book) in the palette (hold the lectern square's list or search \"lectern\"); the book is kept in Bedrock and Java files.",
     "0.10.8: 3D shows real shapes for lecterns, anvils, grindstones, bells (standing and hanging), campfires, stonecutters, enchanting tables, end portal frames, daylight detectors, hoppers and cakes.",
     "0.10.7: Fixes for game files: pistons, bells and decorated pots face the right way; levers, unlit campfires, sweet berry growth, lilac and peony, podzol, mushroom blocks, infested blocks, tripwire hooks, moss carpets and double stone slabs come in and go out correctly.",
     "0.10.6: 3D ground no longer flickers through layer 0; a Ground tick box hides it.",
@@ -3079,6 +3090,7 @@
     if (shape && shape.startsWith("amount")) return niceName(base).replace(" (lit)", "");
     if (base === "snow" && (shape === "carpet" || /^layers\d$/.test(shape))) return "Snow layer";   // one item per layer
     if (base === "bell_side") return "Bell";
+    if (base === "lectern") return "Lectern";
     if (shape === "potted") return base === "bamboo_sapling" ? "Bamboo" : shopName(base);
     if (shape && /^(repeater|comparator)_on$/.test(base)) return base === "repeater_on" ? "Repeater" : "Comparator";
     if (shape) {
@@ -4060,6 +4072,7 @@
     let [base, shape] = plainId(id).split("~");
     if (base === "snow" && (shape === "carpet" || /^layers\d$/.test(shape))) return "snow_layer";
     if (base === "bell_side" && shape === "hanging") return "bell";
+    if (base === "lectern" && shape === "book") return "lectern";
     if (shape === "carpet" && base === "moss_block") return "moss_carpet";
     if (shape === "carpet" && base === "pale_moss_block") return "pale_moss_carpet";
     if (/_banner$/.test(base) && !shape) return "standing_banner";
@@ -4257,7 +4270,7 @@
     const AIR = 0;
     palette.push({ name: "minecraft:air", states: {} }); keys.set("air", 0);
     const blocks = new Int32Array(w * h * d).fill(AIR);
-    const pots = [];   // flower pots keep their plant in the block's extra data
+    const pots = [], lecterns = [];   // flower pots keep their plant, and lecterns their book, in the block's extra data
     stack.forEach((layer, y) => layer.cells.forEach((id, i) => {
       if (id === "none") return;
       const game = bedrockName(id);
@@ -4270,6 +4283,7 @@
       const [base, shape] = plainId(id).split("~");
       const plantGame = shape === "potted" ? bedrockName(base) : null;
       if (plantGame) pots.push({ at: (x * h + y) * d + z, x, y, z, name: "minecraft:" + plantGame, states: bedrockStates(plantGame, base, layer, i, w) });
+      if (base === "lectern" && shape === "book") lecterns.push({ at: (x * h + y) * d + z, x, y, z });
     }));
     const n = nbtWriter();
     n.tag(10, "");
@@ -4296,6 +4310,24 @@
             n.byte(0);
           }
           n.tag(10, "block_position_data");
+          for (const lec of lecterns) {
+            n.tag(10, String(lec.at));
+              n.tag(10, "block_entity_data");
+                n.tag(8, "id"); n.string("Lectern");
+                n.tag(1, "isMovable"); n.byte(1);
+                n.tag(1, "hasBook"); n.byte(1);
+                n.tag(10, "book");
+                  n.tag(1, "Count"); n.byte(1);
+                  n.tag(2, "Damage"); n.short(0);
+                  n.tag(8, "Name"); n.string("minecraft:writable_book");
+                  n.tag(1, "WasPickedUp"); n.byte(0);
+                n.byte(0);
+                n.tag(3, "page"); n.int(0);
+                n.tag(3, "totalPages"); n.int(1);
+                n.tag(3, "x"); n.int(lec.x); n.tag(3, "y"); n.int(lec.y); n.tag(3, "z"); n.int(lec.z);
+              n.byte(0);
+            n.byte(0);
+          }
           for (const pot of pots) {
             n.tag(10, String(pot.at));
               n.tag(10, "block_entity_data");
@@ -4423,6 +4455,12 @@
     for (const [at, info] of Object.entries(extra)) {
       const plant = info && info.block_entity_data && info.block_entity_data.PlantBlock;
       const i = Number(at), base = list[indices[i]];
+      if (base && /lectern$/.test(base.name) && info.block_entity_data && info.block_entity_data.hasBook) {
+        const states = { ...(base.states || {}) };
+        Object.defineProperty(states, "stokklaga_book", { value: true, enumerable: false });
+        list.push({ name: base.name, states }); indices[i] = list.length - 1;
+        continue;
+      }
       if (!plant || !plant.name || !base || !/flower_pot$/.test(base.name)) continue;
       const states = { ...(base.states || {}) };
       Object.defineProperty(states, "stokklaga_plant", { value: { name: plant.name, states: plant.states || {} }, enumerable: false });
@@ -4451,7 +4489,7 @@
         if (inner && inner !== "none" && POTTABLE.test(plainId(inner))) return `${plainId(inner)}~potted`;
       }
       if (game === "stonecutter_block" && have("stonecutter2_side")) return "stonecutter2_side";
-      if (game === "lectern" && ours.has("lectern")) return "lectern";
+      if (game === "lectern" && ours.has("lectern")) return s.stokklaga_book || s.has_book ? "lectern~book" : "lectern";
       // Blueprints look down from the top: grass and paths show their top picture
       if (game === "grass_block" && have("grass_top")) return "grass_top";
       if ((game === "grass_path" || game === "dirt_path") && have("grass_path_top")) return "grass_path_top";
@@ -4686,6 +4724,7 @@
     if (/^(beehive|bee_nest|chiseled_bookshelf|loom|grindstone|tripwire_hook)$/.test(name) && p.facing) states.direction = Math.max(0, ["south", "west", "north", "east"].indexOf(p.facing));
     if (/^(decorated_pot|bell)$/.test(name) && p.facing) states.direction = Math.max(0, ["north", "east", "south", "west"].indexOf(p.facing));
     if (/campfire$/.test(name) && p.lit) states.extinguished = p.lit === "false";
+    if (name === "lectern" && p.has_book === "true") Object.defineProperty(states, "stokklaga_book", { value: true, enumerable: false });
     if (name === "sweet_berry_bush" && p.age !== undefined) states.growth = Number(p.age);
     if (name === "lever" && p.face) states.lever_direction = p.face === "wall" ? p.facing || "north"
       : (p.face === "ceiling" ? "down_" : "up_") + (/east|west/.test(p.facing) ? "east_west" : "north_south");
@@ -4969,6 +5008,7 @@
       if (!game) { missing.add(shopName(plainId(id))); return; }
       let java = bedrockToJava(game, bedrockStates(game, id, layer, i, w));
       if (!java) { missing.add(shopName(plainId(id))); return; }
+      if (plainId(id) === "lectern~book") java = { ...java, props: { ...java.props, has_book: "true" } };
       // Java has a block for each potted plant: potted_<plant>
       const [base, shape] = plainId(id).split("~");
       if (shape === "potted" && bedrockName(base)) {
@@ -5676,12 +5716,16 @@
     } else if (base === "bell_side" && shape === "hanging") {
       const bar = tx("log_big_oak" in textures ? "log_big_oak" : "planks_big_oak", "log_big_oak" in textures ? "log_big_oak" : "planks_big_oak"), bell = tx("bell_top", "bell_side", "bell_bottom");
       for (const [x0, y0, z0, x1, y1, z1, t] of [[7, 13, 7, 9, 16, 9, bar], [5, 6, 5, 11, 13, 11, bell], [4, 4, 4, 12, 6, 12, bell]]) out.boxes.push(box(x0 / 16, y0 / 16, z0 / 16, x1 / 16, y1 / 16, z1 / 16, t));
-    } else if (!shape && MODEL_SHAPES[base]) {
+    } else if ((!shape || plain === "lectern~book") && MODEL_SHAPES[base]) {
       // Blocks with a real shape, made of boxes like the game's own models (sizes in sixteenths),
       // drawn facing south (the grid bottom) and turned with the block
       const k = MODEL_TURNS.test(base) ? turn & 3 : 0;
       for (const [x0, y0, z0, x1, y1, z1, tex, uv] of MODEL_SHAPES[base]())
         out.boxes.push(turnFaces(turnBox({ ...box(x0 / 16, y0 / 16, z0 / 16, x1 / 16, y1 / 16, z1 / 16, tex), ...(uv ? { uv } : {}) }, k), k));
+      if (shape === "book") {   // the open book lying on the top (pictures from the enchanting table's book)
+        const b = box(3 / 16, 1, 4 / 16, 13 / 16, 17 / 16, 12 / 16, tx("entity_enchanting_book", "entity_enchanting_book"));
+        out.boxes.push(turnFaces(turnBox({ ...b, uv: { top: [0, 5, 12, 9.5], side: [0, 0, 3, 5], bottom: [0, 0, 3, 5] } }, k), k));
+      }
       if (/^campfire_log_lit$|^soul_campfire_log_lit$/.test(base)) out.crosses.push({ tex: base === "campfire_log_lit" ? "campfire" : "soul_campfire", cx: 0.5, cz: 0.5, y0: 1 / 16, h: 1 });
     } else if (isChest(plain)) out.boxes.push(box(1 / 16, 0, 1 / 16, 15 / 16, 14 / 16, 15 / 16, faces));
     else if (/^bed/.test(base)) out.boxes.push(box(0, 0, 0, 1, 9 / 16, 1, faces));
