@@ -754,7 +754,8 @@
     if (FACING[id]) return [`${id}~facingdown`, `${id}~sideways`];
     if (/_sign$/.test(id) && !/hanging/.test(id) && NEW_ITEMS[id]) return [`${id}~wallsign`];
     if (isLogSide(id)) return [`${id}~sidelog`, `${id}~wood`];
-    if (id === "snow") return [...packShapes(id), "snow~carpet"];   // a snow layer: one thin layer, drawn like a carpet
+    // Snow on the ground: snow~carpet is 1 layer, snow~layers2 to snow~layers8 are 2 to 8 layers (hold adds one)
+    if (id === "snow") return [...packShapes(id), "snow~carpet", ...[2, 3, 4, 5, 6, 7, 8].map(n => `snow~layers${n}`)];
     return packShapes(id);
   }
   // Blocks that can face any way. The plain picture is the block facing up (you see its face from
@@ -1102,6 +1103,13 @@
     element.dataset.block = key;
     if (id === "none") { element.style.backgroundImage = "none"; return; }
     const built = BEDS.includes(base);
+    if (base === "snow" && (shape === "carpet" || /^layers\d$/.test(shape))) return paintWithArt(element, id, "snow", (pen, size) => {
+      // The number of layers, big in the middle, and a dark band showing how high it reaches
+      const n = shape === "carpet" ? 1 : Number(shape.slice(6));
+      pen.fillStyle = "rgba(60, 80, 100, 0.35)";
+      pen.fillRect(0, size * (1 - n / 8), size * 0.12, size * n / 8);
+      writeCode(pen, String(n), size / 2, size * 0.68, size * 1.4);
+    });
     if (!shape && isTrapdoor(base)) return paintWithArt(element, `${base}|trap|${turn >> 2 & 3}`, base, (pen, size) => {
       // A split bar on the hinge edge (the top of the picture), and the code above the knob:
       // first digit 0 bottom half, 1 top half; second 0 closed, 1 open
@@ -1493,7 +1501,7 @@
   }
 
   // Things that aren't a full block: walls, fences and panes don't reach out to these
-  const NOT_FULL = /~potted|~amount|tallgrass|short_grass|tall_grass|dry_grass|double_plant|fern|seagrass|^flower_|_pot$|sapling|^mushroom_(red|brown)$|shelf_mushroom|^bush$|firefly_bush|deadbush|berry_bush|_stage|_crop|^reeds$|^kelp|coral_(fan|plant)|sea_pickle|^web$|(?<!sea_)lantern$|candle|^cake|^rail_|ladder|torch|chain\d|lightning_rod|end_rod|^bell|campfire|hopper|vines|^vine|waterlily|^(crimson|warped|hanging)_roots|sprouts|fungus|dripleaf|azalea_plant|petals|wildflowers|leaf_litter|eyeblossom|pitcher|torchflower|^cactus_|chorus_flower|bamboo_(leaf|singleleaf|small_leaf|stem|sapling)|^snow$|chest|trapdoor|sign|banner|lectern|brewing|anvil|enchanting|grindstone|stonecutter|water|lava|skull/;
+  const NOT_FULL = /~potted|~amount|^snow~layers[1-7]$|tallgrass|short_grass|tall_grass|dry_grass|double_plant|fern|seagrass|^flower_|_pot$|sapling|^mushroom_(red|brown)$|shelf_mushroom|^bush$|firefly_bush|deadbush|berry_bush|_stage|_crop|^reeds$|^kelp|coral_(fan|plant)|sea_pickle|^web$|(?<!sea_)lantern$|candle|^cake|^rail_|ladder|torch|chain\d|lightning_rod|end_rod|^bell|campfire|hopper|vines|^vine|waterlily|^(crimson|warped|hanging)_roots|sprouts|fungus|dripleaf|azalea_plant|petals|wildflowers|leaf_litter|eyeblossom|pitcher|torchflower|^cactus_|chorus_flower|bamboo_(leaf|singleleaf|small_leaf|stem|sapling)|^snow$|chest|trapdoor|sign|banner|lectern|brewing|anvil|enchanting|grindstone|stonecutter|water|lava|skull/;
   const connectable = id => isSolid(id) && !NOT_FULL.test(plainId(id));
   // ----- Stairs: the pack's picture, a bar on the back (the full side), and a two-digit code -----
   // The number after @ is how many quarter turns. Unturned, the back faces left, like the L picture's
@@ -1624,6 +1632,7 @@
       return shape === "slab" ? "Smooth stone slab" : shape === "topslab" ? "Smooth stone top slab" : "Smooth stone double slab";
     }
     if (id === "snow~carpet") return "Snow layer";
+    if (base === "snow" && /^layers\d$/.test(shape)) return `Snow layers (${shape.slice(6)})`;
     if (shape === "carpet") {
       const color = base.replace(/^wool_colored_|_wool$/g, "").replace("silver", "light gray").replace(/_/g, " ");
       return `${color.charAt(0).toUpperCase() + color.slice(1)} carpet`;
@@ -1682,7 +1691,7 @@
     if (BED_ITEMS.includes(id) || isChest(id) || /door(?!.*trap)/.test(id) && !/trapdoor/.test(id)) return "Beds, doors and chests";
     if (isTallPlant(id)) return "Nature";
     if (/~pane$/.test(id)) return "Glass";
-    if (id === "snow~carpet") return "Nature";
+    if (id === "snow~carpet" || /^snow~layers\d$/.test(id)) return "Nature";
     if (/~carpet$/.test(id)) return "Color";
     if (/~(fence|wall|gate)$/.test(id)) return "Fences and walls";
     if (/~(plate|button)$/.test(id)) return "Plates and buttons";
@@ -2333,6 +2342,11 @@
     if (isTrapdoor(plain) && !quiet) return trapdoorMenu(i);
     const amount = /^(.+)~amount(\d)$/.exec(plain);
     if (amount) { layer.cells[i] = `${amount[1]}~amount${amount[2] % 4 + 1}`; return turned(); }   // one more piece, 4 goes back to 1
+    if (plain === "snow~carpet" || /^snow~layers\d$/.test(plain)) {   // one more layer of snow, 8 goes back to 1
+      const n = plain === "snow~carpet" ? 1 : Number(plain.slice(11));
+      layer.cells[i] = n >= 8 ? "snow~carpet" : `snow~layers${n + 1}`;
+      return turned();
+    }
     if (!turnable(plain)) return;
     if (hangs(plain)) {   // only the walls that have a block, and the middle
       const spots = hangSpots(layer, i), at = spots.indexOf(Number(turn || 0));
@@ -2698,8 +2712,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.9.7 beta";
+  const APP_VERSION = "0.9.8 beta";
   const WHATS_NEW = [
+    "0.9.8: snow at every height, 1 to 8 layers (hold a snow layer to add one); Materials counts each layer, 3D shows the height, and Bedrock and Java files keep it.",
     "0.9.7: My builds → Select to delete… removes many builds at once (tick builds or whole groups); Change palette explains where to download Mojang's sample pack.",
     "0.9.6: doors and wall torches now face the right way in Bedrock files (they were a quarter turn off, and torches fell off); a progress bar while pictures load and packs are read or made; works in landscape on phones and tablets.",
     "0.9.5: Java beds keep every color, and potted plants, stems, wall banners and the stonecutter come in right; sideways pistons, barrels and other facing blocks export the way they look.",
@@ -3004,6 +3019,7 @@
     if (/^hopper(_sideways)?$/.test(id)) return "Hopper";   // lit or out, it's the same item
     if (shape === "stairsflip") return shopName(base + "~stairs");   // upside down, it's the same item
     if (shape && shape.startsWith("amount")) return niceName(base).replace(" (lit)", "");
+    if (base === "snow" && (shape === "carpet" || /^layers\d$/.test(shape))) return "Snow layer";   // one item per layer
     if (shape === "potted") return base === "bamboo_sapling" ? "Bamboo" : shopName(base);
     if (shape && /^(repeater|comparator)_on$/.test(base)) return base === "repeater_on" ? "Repeater" : "Comparator";
     if (shape) {
@@ -3089,7 +3105,7 @@
       let id = plainId(cell).replace(/~topslab$/, "~slab");   // top or bottom, it's the same item
       let amount = layer.repeat;
       if (id === "stone_slab_side") { id += "~slab"; amount *= 2; }   // one square, two slabs
-      const pieces = /~amount(\d)$/.exec(id);
+      const pieces = /~(?:amount|layers)(\d)$/.exec(id);
       if (pieces) amount *= Number(pieces[1]);                       // leaf litter and such: one item per piece
       // Beds and doors take two squares, so only count one half
       const secondHalf = isFoot(id) || isUpperHalf(id);
@@ -3971,7 +3987,7 @@
   const OPPOSITE = { north: "south", south: "north", east: "west", west: "east" };
   function bedrockName(id) {
     let [base, shape] = plainId(id).split("~");
-    if (base === "snow" && shape === "carpet") return "snow_layer";
+    if (base === "snow" && (shape === "carpet" || /^layers\d$/.test(shape))) return "snow_layer";
     if (/_banner$/.test(base) && !shape) return "standing_banner";
     if (/_sign$/.test(base) && !/hanging/.test(base) && NEW_ITEMS[base]) {
       const wood = base.replace(/_sign$/, "").replace(/^dark_oak$/, "darkoak");
@@ -4062,6 +4078,7 @@
       set("open_bit", !!(turn & 8));
     }
     if (shape && /^delay\d$/.test(shape)) set("repeater_delay", Number(shape.slice(5)) - 1);
+    if (plainId(id).startsWith("snow~layers") && has("height")) set("height", Number(plainId(id).slice(11)) - 1);   // 0 = one layer
     if (shape === "subtract") set("output_subtract_bit", true);
     if (/^barrel_top_open/.test(plainBase)) set("open_bit", true);
     // A wall sign hangs on the edge it sits against: the top edge (north) at code 0, so it faces south
@@ -4312,7 +4329,7 @@
         return (s.head_piece_bit ? "bed_head" : "bed_foot") + color;
       }
       if (game === "pumpkin" && have("pumpkin_side")) return "pumpkin_side";
-      if (game === "snow_layer" && have("snow")) return "snow~carpet";
+      if (game === "snow_layer" && have("snow")) return s.height > 0 ? `snow~layers${Math.min(8, s.height + 1)}` : "snow~carpet";
       if (/^(short_grass|tallgrass)$/.test(game) && have("tallgrass_carried")) return "tallgrass_carried";
       if (game === "fern" && have("fern_carried")) return "fern_carried";
       if (/^smooth_stone_(double_)?slab$/.test(game) && have("stone_slab_side"))
@@ -4473,6 +4490,7 @@
       states.open_bit = p.open === "true";
     }
     if (/repeater$/.test(name) && p.delay) states.repeater_delay = Number(p.delay) - 1;
+    if (name === "snow_layer" && p.layers) states.height = Number(p.layers) - 1;
     if (/comparator$/.test(name) && p.mode) states.output_subtract_bit = p.mode === "subtract";
     if (name === "barrel" && p.open) states.open_bit = p.open === "true";
     if (/^(piston|sticky_piston|dispenser|dropper|observer|barrel)$/.test(name) && p.facing)
@@ -4697,7 +4715,7 @@
     if ("facing_direction" in s && /_wall_sign$/.test(name)) props.facing = ["down", "up", "north", "south", "west", "east"][v("facing_direction")] || "south";
     else if ("facing_direction" in s && name !== "ladder" && !/trapdoor$/.test(name))
       props.facing = ["down", "up", "north", "south", "west", "east"][v("facing_direction")] || "up";
-    if (name === "snow") props.layers = "1";
+    if (name === "snow") props.layers = String((v("height") || 0) + 1);
     if ("pillar_axis" in s) props.axis = v("pillar_axis");
     if ("growth" in s) {
       if (name === "beetroot") { name = "beetroots"; props.age = String(Math.round(v("growth") * 3 / 7)); }
@@ -5307,6 +5325,9 @@
       if (!corner) out.boxes.push(part(f));
       else if (corner[0] === "outer") out.boxes.push(part(f, corner[1]));
       else { out.boxes.push(part(f)); out.boxes.push(part(opposite(f), corner[1])); }
+    } else if (base === "snow" && (shape === "carpet" || /^layers\d$/.test(shape))) {
+      const n = shape === "carpet" ? 1 : Number(shape.slice(6));
+      out.boxes.push(box(0, 0, 0, 1, n / 8, 1, faces));
     } else if (shape === "carpet") out.boxes.push(box(0, 0, 0, 1, 1 / 16, 1, faces));
     else if (shape === "plate") out.boxes.push(box(1 / 16, 0, 1 / 16, 15 / 16, 1 / 16, 15 / 16, faces));
     else if (shape === "button") out.boxes.push(box(5 / 16, 0, 6 / 16, 11 / 16, 2 / 16, 10 / 16, faces));
