@@ -375,6 +375,9 @@
   #crash textarea { width: 100%; height: 7em; font-size: 12px; font-family: monospace; }
   .sliderHead { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
   .sliderHead .dim { white-space: nowrap; }
+  .loadWarn { margin: 8px 0; padding: 6px 10px; border: 1px solid #d9a400; background: #fff8dc; border-radius: 6px; }
+  .loadWarn summary { font-weight: bold; }
+  .loadWarn p { margin: 6px 0; }
 </style>
 
 <!-- ===== 3a. START-UP: storage and the error catcher ===== -->
@@ -2775,8 +2778,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.11.1 beta";
+  const APP_VERSION = "0.11.2 beta";
   const WHATS_NEW = [
+    "0.11.2: A \"Loading into a world can't be undone\" note under the game file exports and in Help: how to save the area first and how to put it back.",
     "0.11.1: Three new Official packs: Overworld above ground and Nether, Overworld underground, Overworld underwater. They replace an earlier copy of the combined pack instead of adding duplicates.",
     "0.11.0: 3D uses the game's own block models for lecterns (smooth slope), cauldrons, anvils, grindstones, stonecutters, bells, campfires, lanterns, hoppers, brewing stands, composters, cakes, end rods, lightning rods, end portal frames, daylight detectors and enchanting tables. Cauldrons with water, lava or powder snow in the palette.",
     "0.10.11: Game files keep the turn of glazed terracotta and the lie of bone blocks; damaged anvils and light gray glazed terracotta come in.",
@@ -3503,6 +3507,7 @@
     const old = make("div", "bar", body);
     make("button", "", old, "Export .schematic (1.7.10 to 1.12.2)").onclick = exportSchematic;
     make("button", "", old, "Export .nbt (1.10 to 1.12.2)").onclick = exportOldNbt;
+    loadWarning(body);
 
     make("h4", "", body, "Backup");
     const backup = make("div", "bar", body);
@@ -3538,6 +3543,7 @@
         ["Build book", "Files → Build book (print) makes a printable copy of the build you're on: a cover with its size, tags and notes, a materials list with tick boxes, then every layer with its grid, edge numbers, north and layer note. The faint layer below shows, like in the app. Print or save PDF opens the phone's print screen (pick Save as PDF there). Save book file saves the same book as a web page you can open and print anywhere."],
         ["Bedrock structure files", "Files → Export .mcstructure saves the build you're on as the file a structure block uses. Put it in a behavior pack's structures folder to load it with a structure block, or give it to HoloPrint to get an in-game hologram you can build along with. Layers that repeat are stacked that many times, optional layers are included, and alt layers are left out. It needs Bedrock 1.26.70 or newer. Door facing isn't on the grid, so a door between two blocks faces south and any other door faces east. Export pack (.mcpack) puts the builds you pick into one behavior pack: open it on your phone to import it, turn the pack on for a world (cheats on), get a structure block with /give @s structure_block, set it to Load and type stokklaga: and the name shown under each build. Import .mcstructure turns a structure file (up to 64 × 64 across) into a new build; layers that are the same are joined into one repeated layer. Blocks with no match are left empty, and the app tells you which."],
         ["Java files", "Files → Import .litematic, .schem or .nbt reads Java build files: Litematica schematics, WorldEdit and Sponge .schem files, and structure block .nbt files. Java block names and settings (stair facing, slabs, doors, torches, logs, crops) are turned into the app's blocks. Up to 64 × 64 across; blocks with no match are left empty and listed. Old .schematic files from before 1.13 aren't supported. Export .schem (WorldEdit and most tools), .litematic (Litematica, which shows it as a ghost build to follow) and .nbt (a structure block) save the build you're on, for the version picked under the buttons: Newest (26.4), 1.20.1 to 1.21.x, or 1.13 to 1.19.x (blocks newer than the version picked only show up in newer versions). Export .schematic saves it for old versions with old mods (Schematica, MCEdit, old WorldEdit on 1.7.10 to 1.12.2), and Export .nbt (1.10 to 1.12.2) saves a structure block file for those versions, no mods needed; blocks that didn't exist yet are left out and listed. All of these are made the same way as the Bedrock export: repeated layers stacked, alt layers left out."],
+        ["Loading into a world", "Loading a structure overwrites that area, and the game has no undo. Before loading, copy the world or save the same area: Bedrock /structure save before x1 y1 z1 x2 y2 z2 disk, or a Java structure block in Save mode. To undo, load \"before\" again (Bedrock /structure load before x y z) or restore the copy. /fill x1 y1 z1 x2 y2 z2 air only clears blocks (32,768 per command by default). Amulet (both editions) and MCA Selector (Java) can copy chunks back from an older save."],
         ["Survey mode", "Tap Survey (top) to copy a build you can see in your world. The extra rows of buttons hide, the squares and palette slots get big, and a bar at the bottom has ◀ (down a layer), ▶ (up a layer, or a new blank layer past the top) and + Copy up (a new layer above that starts as a copy of this one, handy for walls). The screen stays on while you work. Tap Done to go back."],
         ["Sharing", "Files → Share current… shows three ways to send the build you're on: Share file… opens your phone's share menu (Messages, Drive, email), the QR code can be scanned by another phone's camera, and the code is one line of text you can paste in any message. To add one, use Scan QR code (it opens the camera; Use a photo instead works too) or Add shared code. Nothing is sent anywhere unless you send it, and no textures go with it."],
         ["? (this screen)", "How everything works. Tap a heading to open it."],
@@ -4442,10 +4448,23 @@
     tell(`Pack saved with ${titles.length} build${titles.length > 1 ? "s" : ""}. In a structure block, load: ` +
       titles.map(t => "stokklaga:" + structureName(t)).join(", ") + (missing.size ? ". " + missingNote(missing) : "."));
   }
+  // Loading a structure into a world can't be undone, so the export spots carry this
+  function loadWarning(parent) {
+    const d = make("details", "loadWarn", parent);
+    make("summary", "", d, "⚠ Loading into a world can't be undone");
+    const tips = [
+      "Before: copy the world, or save the same area first so you can put it back. Bedrock: /structure save before x1 y1 z1 x2 y2 z2 disk (without disk it's forgotten when you leave the world; up to 64 × 384 × 64). Java: a structure block in Save mode (up to 48 × 48 × 48).",
+      "After a mistake: load that saved \"before\" area again (Bedrock: /structure load before x y z), or restore your world copy, realm backup or server backup.",
+      "Just clearing it: /fill x1 y1 z1 x2 y2 z2 air removes the blocks but doesn't bring back what was there. One /fill changes at most 32,768 blocks by default, so do big areas in parts.",
+      "Advanced: world editors such as Amulet (Java and Bedrock) or MCA Selector (Java only) can copy chunks back from an older save."];
+    for (const t of tips) make("p", "", d, t);
+    return d;
+  }
   function showPackPicker() {
     save();
     const body = openScreen("Export pack");
     make("p", "", body, "Pick the builds to put in one behavior pack (.mcpack). Open the file on your phone to import it into Minecraft, turn the pack on for a world, and load each build with a structure block. Each one's name to type is shown below it.");
+    loadWarning(body);
     const bar = make("div", "bar", body);
     const boxes = [];
     make("button", "", bar, "Select all").onclick = () => boxes.forEach(b => b.checked = true);
