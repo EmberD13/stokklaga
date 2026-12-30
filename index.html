@@ -2814,8 +2814,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.11.12 beta";
+  const APP_VERSION = "0.11.13 beta";
   const WHATS_NEW = [
+    "0.11.13: Banners keep their color in Bedrock files. Importing no longer turns every log sideways after a build with sideways logs.",
     "0.11.12: Bedrock is a full block in 3D again (it was drawn bed-height).",
     "0.11.11: Bastion remnant pack updated (62 builds). Add it again in Files → Official packs.",
     "0.11.10: End portal and End gateway now show the game's starry black face (from the pack's star sheet and portal colors; load your pack again once to get it). New Official pack: The End.",
@@ -4357,7 +4358,7 @@
     const AIR = 0;
     palette.push({ name: "minecraft:air", states: {} }); keys.set("air", 0);
     const blocks = new Int32Array(w * h * d).fill(AIR);
-    const pots = [], lecterns = [];   // flower pots keep their plant, and lecterns their book, in the block's extra data
+    const pots = [], lecterns = [], banners = [];   // flower pots keep their plant, and lecterns their book, in the block's extra data
     stack.forEach((layer, y) => layer.cells.forEach((id, i) => {
       if (id === "none") return;
       const game = bedrockName(id);
@@ -4371,6 +4372,9 @@
       const plantGame = shape === "potted" ? bedrockName(base) : null;
       if (plantGame) pots.push({ at: (x * h + y) * d + z, x, y, z, name: "minecraft:" + plantGame, states: bedrockStates(plantGame, base, layer, i, w) });
       if (base === "lectern" && shape === "book") lecterns.push({ at: (x * h + y) * d + z, x, y, z });
+      // Bedrock keeps a banner's color in its extra data: 0 black ... 15 white, the reverse of Java's order
+      const bannerColor = /_banner$/.test(base) && !shape ? BANNER_COLORS.indexOf(base.replace(/_banner$/, "")) : -1;
+      if (bannerColor >= 0) banners.push({ at: (x * h + y) * d + z, x, y, z, base: 15 - bannerColor });
     }));
     const n = nbtWriter();
     n.tag(10, "");
@@ -4412,6 +4416,17 @@
                 n.tag(3, "page"); n.int(0);
                 n.tag(3, "totalPages"); n.int(1);
                 n.tag(3, "x"); n.int(lec.x); n.tag(3, "y"); n.int(lec.y); n.tag(3, "z"); n.int(lec.z);
+              n.byte(0);
+            n.byte(0);
+          }
+          for (const b of banners) {
+            n.tag(10, String(b.at));
+              n.tag(10, "block_entity_data");
+                n.tag(8, "id"); n.string("Banner");
+                n.tag(1, "isMovable"); n.byte(1);
+                n.tag(3, "Base"); n.int(b.base);
+                n.tag(3, "Type"); n.int(0);
+                n.tag(3, "x"); n.int(b.x); n.tag(3, "y"); n.int(b.y); n.tag(3, "z"); n.int(b.z);
               n.byte(0);
             n.byte(0);
           }
@@ -4559,6 +4574,13 @@
     for (const [at, info] of Object.entries(extra)) {
       const plant = info && info.block_entity_data && info.block_entity_data.PlantBlock;
       const i = Number(at), base = list[indices[i]];
+      const banner = info && info.block_entity_data && info.block_entity_data.Base;
+      if (base && /(standing|wall)_banner$/.test(base.name) && banner !== undefined) {
+        const states = { ...(base.states || {}) };
+        Object.defineProperty(states, "stokklaga_banner", { value: BANNER_COLORS[15 - (Number(banner) & 15)], enumerable: false });
+        list.push({ name: base.name, states }); indices[i] = list.length - 1;
+        continue;
+      }
       if (base && /lectern$/.test(base.name) && info.block_entity_data && info.block_entity_data.hasBook) {
         const states = { ...(base.states || {}) };
         Object.defineProperty(states, "stokklaga_book", { value: true, enumerable: false });
@@ -4583,7 +4605,9 @@
     for (const id of ours) {
       const game = bedrockName(id);
       // Logs: the upright picture (the cut end) is the plain one
-      if (game && (!known.has(game) || /_top$/.test(id) && /_log$|_stem$/.test(game) && !known.get(game).includes("~"))) known.set(game, plainId(id));
+      // A plain block wins over a shaped one (a sideways log in the palette must not stand for every log of that kind)
+      const had = known.get(game);
+      if (game && (!had || had.includes("~") && !plainId(id).includes("~") || /_top$/.test(id) && /_log$|_stem$/.test(game) && !had.includes("~"))) known.set(game, plainId(id));
     }
     const missing = new Set();
     const have = id => !!(textures[id] || id.includes("~") && textures[id.split("~")[0]]);
@@ -4643,6 +4667,7 @@
       }   // the catalog's lectern, built from its parts   // the new stonecutter, as the catalog shows it
       if (/^(melon|pumpkin)_stem$/.test(game)) return have(`${game}_disconnected`) ? `${game}_disconnected` : null;
       if (s.stokklaga_id && (have(s.stokklaga_id) || BEDS.includes(s.stokklaga_id))) return s.stokklaga_id;
+      if ((game === "standing_banner" || game === "wall_banner") && s.stokklaga_banner && have(s.stokklaga_banner + "_banner")) return s.stokklaga_banner + "_banner";
       if ((game === "standing_banner" || game === "wall_banner") && have("white_banner")) return "white_banner";
       if (game === "bed") {
         const color = BEDS.includes("bed_head_red") ? "_red" : "";
