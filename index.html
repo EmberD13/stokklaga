@@ -2828,8 +2828,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.0 beta";
+  const APP_VERSION = "0.12.1 beta";
   const WHATS_NEW = [
+    "0.12.1: ✏️ → Roofs, trees, gradients…: gable and hip roofs of stairs, simple trees, gradient rows (pasted where you tap), and a Random mix tool for paths and worn floors.",
     "0.12.0: drawing tools (✏️ at the bottom-left of the grid): line, box, circle, fill, erase, copy and paste, and mirror while drawing; 3D shapes (sphere, dome, cylinder, cone, pyramid, arch); picture to blocks (pixel and map art); builds up to 256 × 256, saved in pieces when the game can't load them in one go; Help says StokkLaga is only a blueprint.",
     "0.11.23: plain waxed copper and unlit copper bulbs come in right from Bedrock files.",
     "0.11.22: Bedrock files keep bed colors both ways; waxed copper, lit copper bulbs and flowing water come in right; 3D draws beds in every color, flower pots, decorated pots, tripwire, tripwire hooks and sideways hoppers with real shapes.",
@@ -3662,7 +3663,7 @@
       ]],
       ["Along the bottom", [
         ["Palette", "Holds 18 blocks (two rows of 9, or three rows of 6 in survey mode). Double tap a slot to empty it, then tap its + to pick another."],
-        ["Drawing tools", "The round ✏️ button at the bottom-left of the grid picks a tool: pen (the usual tap), line, box, filled box, circle, filled circle, fill area, erase area, and copy and paste. Two-tap tools mark the first square in pink. Mirror while drawing copies every block to the other side of the grid (left and right, top and bottom, or both), turned to match. 3D shapes… adds a sphere, dome, cylinder, cone, pyramid or arch as new layers. Picture to blocks… turns a picture into pixel art, lying flat (map art) or standing up, in wool, concrete, terracotta or any full blocks."],
+        ["Drawing tools", "The round ✏️ button at the bottom-left of the grid picks a tool: pen (the usual tap), line, box, filled box, circle, filled circle, fill area, erase area, and copy and paste. Two-tap tools mark the first square in pink. Mirror while drawing copies every block to the other side of the grid (left and right, top and bottom, or both), turned to match. 3D shapes… adds a sphere, dome, cylinder, cone, pyramid or arch as new layers. Roofs, trees, gradients… adds a gable or hip roof of stairs over the grid, a simple tree, a gradient row (pasted where you tap), or sets up the Random mix tool for paths and worn floors. Picture to blocks… turns a picture into pixel art, lying flat (map art) or standing up, in wool, concrete, terracotta or any full blocks."],
         ["Big builds", "Builds can be up to 256 × 256 squares. The game loads only so much at once (Bedrock 64 × 384 × 64, Java 48 × 48 × 48, Java before 1.16 32 × 32 × 32), so bigger builds are saved in pieces: a Bedrock pack names each piece with x, y and z (how many blocks east, up and south of the build's north-west bottom corner it goes), and Java pieces come in a .zip with a list. .schem and .litematic files have no limit and are saved whole. Very big grids can be slow on a phone."],
         ["Change palette", "Every block, sorted into groups and A to Z. Type in the search box for one A to Z list. Import pack loads the resource pack .zip (no need to unzip); do it again after a game update."],
         ["Notes", "Write about the whole build, like the wiki's text under a blueprint, and a note for each layer. A layer's note shows in a yellow strip under the grid, two lines at a time; tap the strip to read all of it, and use Notes to edit."],
@@ -6556,6 +6557,7 @@
     ["erase", "🧽 Erase area", "Tap two corners: everything inside is cleared."],
     ["copy", "📋 Copy area", "Tap two corners to copy them."],
     ["paste", "📌 Paste", "Tap where the top-left corner of the copy goes. Empty squares in the copy are skipped."],
+    ["mix", "🎲 Random mix", "Tap two corners: each square gets one of the blocks ticked in Generators → Random mix."],
   ];
   let tool = "pen", toolStart = -1, clipboard = null, mirror = "";
   function showTool() {
@@ -6571,6 +6573,7 @@
       const b = make("button", "toolPick" + (id === tool ? " picked" : ""), body);
       make("b", "", b, label); make("small", "", b, help);
       if (id === "paste" && !clipboard) { b.disabled = true; b.querySelector("small").textContent = "Copy an area first."; }
+      if (id === "mix" && mixBlocks.length < 2) { b.disabled = true; b.querySelector("small").textContent = "Tick blocks in Roofs, trees, gradients… → Random mix first."; }
       b.onclick = () => { tool = id; toolStart = -1; $("screen").hidden = true; showTool(); };
     }
     make("h4", "", body, "Mirror while drawing");
@@ -6584,6 +6587,7 @@
     const more = make("div", "toolRow", body);
     make("button", "", more, "🔵 3D shapes…").onclick = showShapes;
     make("button", "", more, "🖼️ Picture to blocks…").onclick = () => $("pixelPicker").click();
+    make("button", "", more, "🏠 Roofs, trees, gradients…").onclick = showGenerators;
   }
   // The same spot on the other side of the grid, and a turned block turned to match
   function mirrorSpots(i) {
@@ -6640,7 +6644,7 @@
     const w = build.columns, layer = build.layers[current];
     const placed = isStair(selected) && stairUpsideDown ? selected.replace("~stairs", "~stairsflip") : selected;
     const id = isStair(placed) && stairTurn ? `${placed}@${stairTurn}` : placed;
-    if (tool !== "erase" && tool !== "copy" && tool !== "paste" && (BED_ITEMS.includes(selected) || isTwoTall(selected)))
+    if (tool !== "erase" && tool !== "copy" && tool !== "paste" && tool !== "mix" && (BED_ITEMS.includes(selected) || isTwoTall(selected)))
       return tell("Beds and doors take two squares, so place them with the pen (tap the tool button to switch back).");
     const xy = n => [n % w, Math.floor(n / w)];
     if (tool === "fill") {
@@ -6700,6 +6704,14 @@
       clipboard = { w: cw, h: ch, cells: list.map(n => layer.cells[n]) };
       tool = "paste"; showTool();
       return tell(`Copied ${cw} × ${ch}. Now tap where its top-left corner goes (any layer or build).`);
+    }
+    if (tool === "mix") {   // each square its own random pick (mirrored squares match)
+      const layerNow = build.layers[current];
+      for (const n of list) {
+        const v = mixBlocks[Math.floor(Math.random() * mixBlocks.length)];
+        for (const j of [n, ...mirrorSpots(n).map(([m]) => m)]) { if (BEDS.includes(plainId(layerNow.cells[j])) || isDoor(plainId(layerNow.cells[j]))) removeAt(layerNow, j); layerNow.cells[j] = v; }
+      }
+      save(); drawAll(); return;
     }
     putCells(list, tool === "erase" ? "none" : id);
   }
@@ -6794,7 +6806,7 @@
     ["concrete", "Concrete", id => /^concrete_(?!powder)\w+$/.test(id)],
     ["terracotta", "Terracotta", id => /^hardened_clay(_stained_\w+)?$/.test(id)],
     ["mix", "Wool, concrete and terracotta", id => /^wool_colored_\w+$|^concrete_(?!powder)\w+$|^hardened_clay(_stained_\w+)?$/.test(id)],
-    ["all", "Every full block", id => !id.includes("~") && isSolid(id) && !SEE_THROUGH.test(id) && !/_top$|_bottom$|^command_block|^structure_block|^jigsaw|^bedrock$|_ore$|^tnt|^barrier|^light_block|^reserved|^info_update/.test(id)],
+    ["all", "Every full block", id => !id.includes("~") && isSolid(id) && !SEE_THROUGH.test(id) && !/_top|_bottom$|_front|_side$|piston|observer|dispenser|dropper|coral|sponge|spawner|vault|trial|command_block|structure_block|jigsaw|^bedrock$|_ore$|^tnt|barrier|light_block|reserved|info_update|furnace|smoker|crafter|_still|_flow|magma|sculk_(sensor|shrieker|catalyst)|respawn|reinforced|budding|lodestone|beacon|conduit|glowstone|sea_lantern|shroomlight|froglight|_lamp|suspicious|infested/.test(id)],
   ];
   async function pictureToBlocks(file) {
     const url = URL.createObjectURL(file), im = new Image();
@@ -6899,6 +6911,146 @@
     } finally { build = keepBuild; name = keepName; pieceFiles = null; hideProgress(); }
     files.push(["pieces.txt", new TextEncoder().encode(`${keepName}: ${pieces.length} pieces\n` + list.join("\n") + "\n")]);
     await saveBlob(makeZip(files), structureName(keepName) + "_pieces.zip", "Zip file", { "application/zip": [".zip"] });
+  }
+
+  // ----- Generators: roofs, trees, gradients and random mixes -----
+  let mixBlocks = [];   // the blocks the random-mix tool picks from
+  function addLayersAbove(made) {   // puts new layers above the one you're on
+    let at = mainOf(current) + 1;
+    while (at < build.layers.length && build.layers[at].alt) at++;
+    build.layers.splice(at, 0, ...made);
+    current = at + made.length - 1;
+    lastCell = -1;
+    save();
+    $("screen").hidden = true;
+    buildGrid();
+  }
+  function showGenerators() {
+    const body = openScreen("Generators");
+    const form = (title, text) => { make("h4", "", body, title); make("small", "", body, text); const f = make("div", "shapeForm", body); return f; };
+    const field = (f, label, el) => { const l = make("label", "", f); make("span", "", l, label); l.append(el); return el; };
+    const num = (f, label, value, max = MAX_SIDE) => { const i = make("input"); i.type = "number"; i.min = 1; i.max = max; i.value = value; return field(f, label, i); };
+    const pickFrom = (f, label, ids, value) => { const s = make("select"); for (const id of ids) { const o = make("option", "", s, shopName(plainId(id))); o.value = id; } if (value) s.value = value; return field(f, label, s); };
+    const blocks = [...new Set(palette.filter(id => id !== "none" && !BED_ITEMS.includes(id) && !isTwoTall(id)))];
+
+    // Roof: stairs that climb toward the middle, one layer per step, over a rectangle
+    const rf = form("Roof", "Stairs of the block you pick, one layer per step, sitting on top of the layer you're on and covering the whole grid. Gable: two slopes meeting at a ridge running left to right. Hip: four slopes.");
+    const stairIds = catalogIds().filter(id => /~stairs$/.test(id));
+    const roofBlock = pickFrom(rf, "Stairs", stairIds, stairIds.find(id => id.startsWith(plainId(selected).split("~")[0] + "~")) || "planks_oak~stairs");
+    const roofKind = field(rf, "Style", make("select"));
+    for (const [v, t] of [["gable", "Gable (ridge left to right)"], ["gable2", "Gable (ridge top to bottom)"], ["hip", "Hip (four slopes)"]]) make("option", "", roofKind, t).value = v;
+    make("button", "primary", body, "Add the roof").onclick = () => {
+      const st = roofBlock.value, full = st.split("~")[0], w = build.columns, d = build.rows, made = [];
+      const stair = f => { const t = (f + 1) % 4; return t ? `${st}@${t}` : st; };   // f = the side the high step is on: 0 north, 1 east, 2 south, 3 west
+      for (let k = 0; ; k++) {
+        const layer = blankLayer(w * d), c = layer.cells;
+        let any = false;
+        const x0 = k, x1 = w - 1 - k, z0 = k, z1 = d - 1 - k;
+        if (roofKind.value === "gable") {
+          if (z0 > z1) break;
+          for (let x = 0; x < w; x++) {
+            if (z0 === z1) c[z0 * w + x] = full;
+            else { c[z0 * w + x] = stair(2); c[z1 * w + x] = stair(0); }
+          }
+          any = true;
+        } else if (roofKind.value === "gable2") {
+          if (x0 > x1) break;
+          for (let z = 0; z < d; z++) {
+            if (x0 === x1) c[z * w + x0] = full;
+            else { c[z * w + x0] = stair(1); c[z * w + x1] = stair(3); }
+          }
+          any = true;
+        } else {
+          if (x0 > x1 || z0 > z1) break;
+          for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
+            const edge = x === x0 || x === x1 || z === z0 || z === z1;
+            if (!edge) continue;
+            if (x0 === x1 || z0 === z1) c[z * w + x] = full;   // the ridge
+            else c[z * w + x] = z === z0 ? stair(2) : z === z1 ? stair(0) : x === x0 ? stair(1) : stair(3);
+          }
+          any = true;
+        }
+        if (!any) break;
+        made.push(layer);
+      }
+      addLayersAbove(made);
+      tell(`Added a roof of ${made.length} layer${made.length > 1 ? "s" : ""}. Corners join on their own, as in the game.`);
+    };
+
+    // Trees: a trunk and a crown of leaves, in the middle of the grid
+    const tf = form("Tree", "A simple tree in the middle of the grid, as new layers above the one you're on. Each tree comes out a little different.");
+    const kinds = { oak: ["log_oak_top", "leaves_oak", "round"], birch: ["log_birch_top", "leaves_birch", "round"], spruce: ["log_spruce_top", "leaves_spruce", "cone"],
+      jungle: ["log_jungle_top", "leaves_jungle", "round"], acacia: ["log_acacia_top", "leaves_acacia", "flat"], dark_oak: ["log_big_oak_top", "leaves_big_oak", "round"], cherry: ["cherry_log_top", "cherry_leaves", "flat"] };
+    const treeKind = field(tf, "Kind", make("select"));
+    for (const k of Object.keys(kinds)) make("option", "", treeKind, k.replace("_", " ")).value = k;
+    const treeTall = num(tf, "Trunk height", 5, 40);
+    make("button", "primary", body, "Add the tree").onclick = () => {
+      const [log0, leaf0, form] = kinds[treeKind.value];
+      const log = catalogIds().includes(log0) ? log0 : "log_oak_top", leaf = catalogIds().includes(leaf0) ? leaf0 : "leaves_oak";
+      const trunk = Math.max(2, Math.min(40, Math.floor(treeTall.value) || 5)), R = form === "cone" ? 3 : form === "flat" ? 3 : 2;
+      growGrid(2 * R + 3, 2 * R + 3);
+      const w = build.columns, cx = Math.floor(w / 2), cz = Math.floor(build.rows / 2), made = [];
+      const crownStart = form === "cone" ? 2 : form === "flat" ? trunk - 1 : trunk - 2, crownTall = form === "cone" ? trunk : form === "flat" ? 2 : 4;
+      for (let y = 0; y < Math.max(trunk, crownStart + crownTall); y++) {
+        const layer = blankLayer(w * build.rows);
+        const k = y - crownStart;
+        if (k >= 0 && k < crownTall) {
+          const r = form === "cone" ? Math.max(0.6, R * (1 - k / crownTall) + 0.5) : form === "flat" ? (k === 0 ? R + 0.5 : R - 0.5) : (k < 2 ? R + 0.5 : R - 0.5);
+          for (let z = -R - 1; z <= R + 1; z++) for (let x = -R - 1; x <= R + 1; x++) {
+            const dist = Math.hypot(x, z);
+            if (dist > r) continue;
+            if (dist > r - 0.8 && Math.random() < 0.25) continue;   // ragged edges, like real trees
+            const at = (cz + z) * w + cx + x;
+            if (at >= 0 && at < layer.cells.length) layer.cells[at] = leaf;
+          }
+        }
+        if (y < trunk) layer.cells[cz * w + cx] = log;
+        made.push(layer);
+      }
+      const top = blankLayer(w * build.rows); top.cells[cz * w + cx] = leaf; made.push(top);
+      addLayersAbove(made);
+      tell(`Added a ${treeKind.value.replace("_", " ")} tree, ${made.length} layers tall.`);
+    };
+
+    // Gradient: blocks that shade from one color to another, ready to paste
+    const gf = form("Gradient", "A row of blocks shading from one block's color to another's, made from every full block. It goes on the clipboard: then tap where it should start.");
+    const all = catalogIds().filter(PIXEL_SETS.find(p => p[0] === "all")[2]);
+    const fromB = pickFrom(gf, "From", blocks.length ? blocks : all, blocks[0]), toB = pickFrom(gf, "To", blocks.length ? blocks : all, blocks[1] || blocks[0]);
+    const steps = num(gf, "Length (blocks)", 8);
+    make("button", "primary", body, "Make the gradient").onclick = async () => {
+      const n = Math.max(2, Math.min(MAX_SIDE, Math.floor(steps.value) || 8));
+      const a = await colorOf(fromB.value), b = await colorOf(toB.value);
+      if (!a || !b) return tell("Those blocks have no solid color to shade between. Pick full blocks.");
+      showProgress("Reading block colors:", 0, all.length);
+      const choices = [];
+      for (const [k, id] of all.entries()) { const c = await colorOf(id); if (c) choices.push([id, c]); if (k % 40 === 0) { showProgress("Reading block colors:", k, all.length); await breathe(); } }
+      hideProgress();
+      const row = [];
+      for (let k = 0; k < n; k++) {
+        if (k === 0) { row.push(fromB.value); continue; }
+        if (k === n - 1) { row.push(toB.value); continue; }
+        const t = k / (n - 1), want = a.map((v, j) => v + (b[j] - v) * t);
+        let pick = choices[0][0], low = Infinity;
+        for (const [id, c] of choices) { const dd = c.reduce((s2, v, j) => s2 + (v - want[j]) ** 2, 0); if (dd < low) { low = dd; pick = id; } }
+        row.push(pick);
+      }
+      clipboard = { w: n, h: 1, cells: row };
+      tool = "paste"; $("screen").hidden = true; showTool();
+      tell("Gradient copied: " + row.map(id => shopName(id)).join(" → ") + ". Tap where it starts.");
+    };
+
+    // Random mix: for paths, worn floors and the like
+    const mf = form("Random mix", "Tick blocks from your palette, then use the Random mix tool: tap two corners and each square gets one of them at random. Good for paths (dirt path, gravel, coarse dirt) and worn floors.");
+    const ticks = make("div", "toolRow", mf);
+    for (const id of blocks) {
+      const l = make("label", "", ticks); const c = make("input", "", l); c.type = "checkbox"; c.checked = mixBlocks.includes(id);
+      make("span", "", l, " " + shopName(plainId(id)));
+      c.onchange = () => { mixBlocks = c.checked ? [...new Set([...mixBlocks, id])] : mixBlocks.filter(x => x !== id); };
+    }
+    make("button", "primary", body, "Use the Random mix tool").onclick = () => {
+      if (mixBlocks.length < 2) return tell("Tick at least two blocks.");
+      tool = "mix"; toolStart = -1; $("screen").hidden = true; showTool();
+    };
   }
 
   // ----- Hooking up the buttons -----
