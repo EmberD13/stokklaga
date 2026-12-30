@@ -2814,8 +2814,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.11.16 beta";
+  const APP_VERSION = "0.11.17 beta";
   const WHATS_NEW = [
+    "0.11.17: Redstone lamps come in lit or unlit as saved; heads on the floor keep their turn in Bedrock files.",
     "0.11.16: Old villages TU58-TU59: both wells end in \"(start)\" with full generation notes for that version.",
     "0.11.15: The build that holds each structure's generation notes now ends in \"(start)\" in ten more packs. Add a pack again to rename your copies (stars and ticks kept).",
     "0.11.14: New Official pack: Woodland mansion. When a pack renames a build to \"(start)\", adding the pack again renames your copy instead of leaving it behind.",
@@ -4163,6 +4164,8 @@
     if (base === "snow" && (shape === "carpet" || /^layers\d$/.test(shape))) return "snow_layer";
     if (base === "bell_side" && shape === "hanging") return "bell";
     if (base === "lectern" && shape === "book") return "lectern";
+    if (base === "redstone_lamp_on" && !shape) return "lit_redstone_lamp";
+    if (base === "redstone_lamp_off" && !shape) return "redstone_lamp";
     if (shape === "wallhead" && HEADS[base]) return bedrockName(base);
     if (/^endframe_(top|eye)$/.test(base)) return "end_portal_frame";
     if (base === "cauldron_inner" && /^(water|lava|powder_snow)$/.test(shape)) return "cauldron";
@@ -4331,6 +4334,7 @@
       byte(v) { room(1); bytes[at++] = v & 255; },
       short(v) { room(2); view().setInt16(at, v, true); at += 2; },
       int(v) { room(4); view().setInt32(at, v, true); at += 4; },
+      float(v) { room(4); view().setFloat32(at, v, true); at += 4; },
       string(s) { const b = new TextEncoder().encode(s); out.short(b.length); room(b.length); bytes.set(b, at); at += b.length; },
       tag(type, name) { out.byte(type); out.string(name); },
       done: () => bytes.slice(0, at)
@@ -4371,7 +4375,7 @@
     const AIR = 0;
     palette.push({ name: "minecraft:air", states: {} }); keys.set("air", 0);
     const blocks = new Int32Array(w * h * d).fill(AIR);
-    const pots = [], lecterns = [], banners = [];   // flower pots keep their plant, and lecterns their book, in the block's extra data
+    const pots = [], lecterns = [], banners = [], skulls = [];   // flower pots keep their plant, and lecterns their book, in the block's extra data
     stack.forEach((layer, y) => layer.cells.forEach((id, i) => {
       if (id === "none") return;
       const game = bedrockName(id);
@@ -4388,6 +4392,8 @@
       // Bedrock keeps a banner's color in its extra data: 0 black ... 15 white, the reverse of Java's order
       const bannerColor = /_banner$/.test(base) && !shape ? BANNER_COLORS.indexOf(base.replace(/_banner$/, "")) : -1;
       if (bannerColor >= 0) banners.push({ at: (x * h + y) * d + z, x, y, z, base: 15 - bannerColor });
+      // A head on the floor keeps its turn in its extra data, in degrees (22.5 a step, like Java's rotation)
+      if (HEADS[base] && !shape) { const t = Number((/@(\d+)$/.exec(id) || [])[1] || 0) & 15; skulls.push({ at: (x * h + y) * d + z, x, y, z, rot: t > 8 ? (t - 16) * 22.5 : t * 22.5 }); }
     }));
     const n = nbtWriter();
     n.tag(10, "");
@@ -4429,6 +4435,18 @@
                 n.tag(3, "page"); n.int(0);
                 n.tag(3, "totalPages"); n.int(1);
                 n.tag(3, "x"); n.int(lec.x); n.tag(3, "y"); n.int(lec.y); n.tag(3, "z"); n.int(lec.z);
+              n.byte(0);
+            n.byte(0);
+          }
+          for (const k of skulls) {
+            n.tag(10, String(k.at));
+              n.tag(10, "block_entity_data");
+                n.tag(8, "id"); n.string("Skull");
+                n.tag(1, "isMovable"); n.byte(1);
+                n.tag(5, "Rotation"); n.float(k.rot);
+                n.tag(1, "MouthMoving"); n.byte(0);
+                n.tag(3, "MouthTickCount"); n.int(0);
+                n.tag(3, "x"); n.int(k.x); n.tag(3, "y"); n.int(k.y); n.tag(3, "z"); n.int(k.z);
               n.byte(0);
             n.byte(0);
           }
@@ -4587,6 +4605,13 @@
     for (const [at, info] of Object.entries(extra)) {
       const plant = info && info.block_entity_data && info.block_entity_data.PlantBlock;
       const i = Number(at), base = list[indices[i]];
+      const rot = info && info.block_entity_data && info.block_entity_data.Rotation;
+      if (base && /_(head|skull)$/.test(base.name) && typeof rot === "number" && !((base.states || {}).facing_direction >= 2)) {
+        const states = { ...(base.states || {}) };
+        Object.defineProperty(states, "stokklaga_rotation", { value: Math.round((((rot % 360) + 360) % 360) / 22.5) & 15, enumerable: false });
+        list.push({ name: base.name, states }); indices[i] = list.length - 1;
+        continue;
+      }
       const banner = info && info.block_entity_data && info.block_entity_data.Base;
       if (base && /(standing|wall)_banner$/.test(base.name) && banner !== undefined) {
         const states = { ...(base.states || {}) };
@@ -4630,6 +4655,8 @@
         if (inner && inner !== "none" && POTTABLE.test(plainId(inner))) return `${plainId(inner)}~potted`;
       }
       if (game === "stonecutter_block" && have("stonecutter2_side")) return "stonecutter2_side";
+      if (game === "redstone_lamp" && have("redstone_lamp_off")) return "redstone_lamp_off";
+      if (game === "lit_redstone_lamp" && have("redstone_lamp_on")) return "redstone_lamp_on";
       if (game === "end_portal_frame" && have("endframe_top")) return s.end_portal_eye_bit ? "endframe_eye" : "endframe_top";
       if (game === "lectern" && ours.has("lectern")) return s.stokklaga_book || s.has_book ? "lectern~book" : "lectern";
       // Blueprints look down from the top: grass and paths show their top picture
