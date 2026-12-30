@@ -26,15 +26,15 @@
     <button id="filesButton">Files</button>
   </div>
   <div class="bar sizes" id="sizeBar" hidden>
-    <label>W <input id="width" type="number" min="1" max="64"></label>
-    <label>D <input id="depth" type="number" min="1" max="64"></label>
+    <label>W <input id="width" type="number" min="1" max="256"></label>
+    <label>D <input id="depth" type="number" min="1" max="256"></label>
     <label>Repeat <input id="repeat" type="number" min="1" max="256"></label>
     <button id="startButton">Start: layer 1</button>
   </div>
 </header>
 
 <main>
-  <div id="gridArea"><div id="focusChip" class="focusChip" hidden></div><div id="grid"></div></div>
+  <div id="gridArea"><div id="focusChip" class="focusChip" hidden></div><div id="grid"></div><button id="toolButton" aria-label="Drawing tools">✏️</button></div>
   <nav id="layerList"></nav>
 </main>
 
@@ -115,6 +115,7 @@
   </div>
 </div>
 <div id="printBook"></div>
+<input id="pixelPicker" type="file" accept="image/*" hidden>
 <input id="javaPicker" type="file" accept=".nbt,.schem,.litematic,application/octet-stream" hidden>
 <input id="mcPicker" type="file" accept=".mcstructure,application/octet-stream" hidden>
 <input id="qrPicker" type="file" accept="image/*" hidden>
@@ -190,7 +191,15 @@
   #view3dFocus { position: absolute; top: 58px; left: 8px; z-index: 1; }
   #view3dPick button { margin-left: 8px; height: 30px; }
   table.materials td.name { cursor: pointer; }
-  #gridArea { flex: 1; overflow: auto; padding: 6px; touch-action: pan-x pan-y; }  /* we do our own pinch */
+  #gridArea { flex: 1; overflow: auto; padding: 6px; touch-action: pan-x pan-y; position: relative; }  /* we do our own pinch */
+  #toolButton { position: sticky; float: left; left: 0; bottom: 8px; margin-top: -52px; z-index: 1; min-width: 46px; height: 46px; border-radius: 23px; font-size: 20px; box-shadow: 0 2px 6px #0004; background: #fff; }
+  .cell.mark { outline: 3px solid #e8508f; outline-offset: -3px; }
+  .toolPick { display: block; width: 100%; text-align: left; margin: 6px 0; padding: 8px 10px; }
+  .toolPick small { display: block; color: #57606a; font-weight: normal; }
+  .toolPick.picked, .toolRow .picked { outline: 3px solid #1f6feb; }
+  .toolRow { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+  .shapeForm label { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 8px 0; }
+  .shapeForm input[type=number] { width: 90px; } .shapeForm small { display: block; color: #57606a; }
   #grid { display: grid; width: max-content; user-select: none; -webkit-touch-callout: none; gap: 1px; background: #d5dfe8; border: 1px solid #d5dfe8; }
   .edge { background: #f6f8fa; color: #57606a; font-size: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
   .edge.corner { font-weight: bold; color: #b3261e; font-size: 9px; }
@@ -278,7 +287,7 @@
     #surveyBar button { height: 44px; }
     #layerSheet #layerTools { max-width: 420px; }
   }
-  #screen { position: fixed; inset: 0; background: #e7eef4; overflow: auto; padding: 10px; }
+  #screen { position: fixed; inset: 0; background: #e7eef4; overflow: auto; padding: 10px; z-index: 5; }
   #screenTitle { flex: 1; font-size: 19px; }
   canvas.qr { display: block; margin: 8px auto; width: min(300px, 80vw); height: auto; image-rendering: pixelated; border: 1px solid #ccd; }
   video.scanVideo { display: block; width: 100%; max-height: 60vh; background: #000; border-radius: 8px; object-fit: cover; }
@@ -527,6 +536,7 @@
     return match ? match[1] : value;
   }
 
+  const MAX_SIDE = 256;   // the widest and deepest a build can be
   function blankLayer(size) { return { cells: Array(size).fill("none"), repeat: 1 }; }
   function blankBuild() { return { columns: 10, rows: 7, layers: [blankLayer(70)] }; }
   // An "alt" layer is another version of the layer before it (like the wiki's "Layer 5 alt").
@@ -2304,7 +2314,7 @@
       if (i % build.columns === 0) make("div", "edge side" + ((i / build.columns + 1) % 5 ? "" : " fifth"), grid, String(i / build.columns + 1));
       const cell = make("div", "cell", grid);
       cells.push({ ghost: make("div", "", cell), top: make("div", "", cell) });
-      cell.onclick = () => { if (!held) tap(i); held = false; };
+      cell.onclick = () => { if (!held) (tool === "pen" ? penTap(i) : toolTap(i)); held = false; };
       cell.onpointerdown = event => startHold(event, i);
     }
     drawAll();
@@ -2818,8 +2828,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.11.23 beta";
+  const APP_VERSION = "0.12.0 beta";
   const WHATS_NEW = [
+    "0.12.0: drawing tools (✏️ at the bottom-left of the grid): line, box, circle, fill, erase, copy and paste, and mirror while drawing; 3D shapes (sphere, dome, cylinder, cone, pyramid, arch); picture to blocks (pixel and map art); builds up to 256 × 256, saved in pieces when the game can't load them in one go; Help says StokkLaga is only a blueprint.",
     "0.11.23: plain waxed copper and unlit copper bulbs come in right from Bedrock files.",
     "0.11.22: Bedrock files keep bed colors both ways; waxed copper, lit copper bulbs and flowing water come in right; 3D draws beds in every color, flower pots, decorated pots, tripwire, tripwire hooks and sideways hoppers with real shapes.",
     "0.11.21: How to use opens when StokkLaga starts, with a box to stop it; Help → Report a bug or suggest an idea (GitHub forms or email); the crash box can email its report.",
@@ -3606,7 +3617,7 @@
     words.innerHTML = "<b style='font-size:20px'>StokkLaga</b><br><i>Drafted by layer. Built by block.</i>";
     const intro = make("p", "", "");
     intro.style.cssText = "margin:0 0 12px;line-height:1.4";
-    intro.textContent = "StokkLaga is a blueprint table for your own builds. Draw each layer from the ground up, see how many of every block you need, check it in 3D, then build it block by block. Your builds stay on your device. Block pictures come from the resource pack you load; none are included.";
+    intro.textContent = "StokkLaga is a blueprint table for your own builds. Draw each layer from the ground up, see how many of every block you need, check it in 3D, then build it block by block. Your builds stay on your device. Block pictures come from the resource pack you load; none are included. StokkLaga is only a blueprint: it shows where every block goes, but nothing works in it. Doors don't open, redstone doesn't run, water doesn't flow, and nothing grows, because Java and Bedrock each behave in their own ways. Try how things work in the game itself.";
     const legal = make("small", "", "");
     legal.style.cssText = "display:block;margin:0 0 12px;color:#57606a";
     legal.textContent = "Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.";
@@ -3651,6 +3662,8 @@
       ]],
       ["Along the bottom", [
         ["Palette", "Holds 18 blocks (two rows of 9, or three rows of 6 in survey mode). Double tap a slot to empty it, then tap its + to pick another."],
+        ["Drawing tools", "The round ✏️ button at the bottom-left of the grid picks a tool: pen (the usual tap), line, box, filled box, circle, filled circle, fill area, erase area, and copy and paste. Two-tap tools mark the first square in pink. Mirror while drawing copies every block to the other side of the grid (left and right, top and bottom, or both), turned to match. 3D shapes… adds a sphere, dome, cylinder, cone, pyramid or arch as new layers. Picture to blocks… turns a picture into pixel art, lying flat (map art) or standing up, in wool, concrete, terracotta or any full blocks."],
+        ["Big builds", "Builds can be up to 256 × 256 squares. The game loads only so much at once (Bedrock 64 × 384 × 64, Java 48 × 48 × 48, Java before 1.16 32 × 32 × 32), so bigger builds are saved in pieces: a Bedrock pack names each piece with x, y and z (how many blocks east, up and south of the build's north-west bottom corner it goes), and Java pieces come in a .zip with a list. .schem and .litematic files have no limit and are saved whole. Very big grids can be slow on a phone."],
         ["Change palette", "Every block, sorted into groups and A to Z. Type in the search box for one A to Z list. Import pack loads the resource pack .zip (no need to unzip); do it again after a game update."],
         ["Notes", "Write about the whole build, like the wiki's text under a blueprint, and a note for each layer. A layer's note shows in a yellow strip under the grid, two lines at a time; tap the strip to read all of it, and use Notes to edit."],
         ["Replace", "Swap one block for another on this layer or in the whole build. Each item is listed on its own, like Materials, and stairs stay stairs. Way of facing and other settings are kept. Undo puts it all back."],
@@ -3730,6 +3743,7 @@
   // If the browser cannot do that, the file goes to Downloads instead.
   // Saves a picture or other file: a folder picker where the browser has one, otherwise Downloads
   async function saveBlob(blob, fileName, description, accept) {
+    if (pieceFiles) { pieceFiles.push([fileName, new Uint8Array(await blob.arrayBuffer())]); return; }   // saving a big build in pieces
     if (window.showSaveFilePicker) {
       try {
         const handle = await window.showSaveFilePicker({ suggestedName: fileName, types: [{ description, accept }] });
@@ -3824,7 +3838,7 @@
 
   // Make sure a build from a file is complete before trusting it
   function goodBuild(b) {
-    const size = n => Number.isInteger(n) && n >= 1 && n <= 64;
+    const size = n => Number.isInteger(n) && n >= 1 && n <= MAX_SIDE;
     return !!b && size(b.columns) && size(b.rows) && Array.isArray(b.layers) && b.layers.length > 0 &&
       b.layers.every(l => l && Number.isInteger(l.repeat) && l.repeat >= 1 && Array.isArray(l.cells) &&
         l.cells.length === b.columns * b.rows && l.cells.every(c => typeof c === "string"));
@@ -4535,7 +4549,13 @@
     return { bytes: n.done(), missing };
   }
   const missingNote = missing => `${missing.size} kind${missing.size > 1 ? "s" : ""} of block had no Bedrock match and were left out: ${[...missing].sort().join(", ")}.`;
-  function exportMcstructure() {
+  async function exportMcstructure() {
+    // Bedrock structure blocks hold 64 × 384 × 64: a bigger build goes into a pack, in pieces
+    const pieces = splitBuild(build, 64, 384, 64);
+    if (pieces.length > 1 || pieces[0].build !== build) {
+      if (await popup(`This build is bigger than 64 × 384 × 64 (wide × tall × deep), the most one Bedrock structure block holds. Save it as a pack of ${pieces.length} pieces instead?`, "Save pack", "Cancel")) exportPack([name]);
+      return;
+    }
     const { bytes, missing } = mcstructureBytes();
     const safe = structureName(name);   // lowercase, digits and underscores: what the game accepts
     saveBlob(new Blob([bytes], { type: "application/octet-stream" }), safe + ".mcstructure", "Bedrock structure", { "application/octet-stream": [".mcstructure"] });
@@ -4571,14 +4591,19 @@
     return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: "application/zip" });
   }
   async function exportPack(titles) {
-    const files = [], missing = new Set(), keepName = name, keepBuild = build;
+    const files = [], missing = new Set(), keepName = name, keepBuild = build, pieceNames = [];
     try {
       for (const [n, title] of titles.entries()) {
         showProgress("Making the pack:", n, titles.length); await breathe();
-        name = title; build = builds[title];             // the block settings are worked out for the build being saved
-        const got = mcstructureBytes();
-        got.missing.forEach(m => missing.add(m));
-        files.push([`structures/stokklaga/${structureName(title)}.mcstructure`, got.bytes]);
+        // a build bigger than a structure block holds goes in as pieces, each named with where it goes
+        for (const piece of splitBuild(builds[title], 64, 384, 64)) {
+          const whole = piece.build === builds[title];
+          name = whole ? title : `${title} x${piece.x} y${piece.y} z${piece.z}`; build = piece.build;   // the block settings are worked out for the build being saved
+          const got = mcstructureBytes();
+          got.missing.forEach(m => missing.add(m));
+          files.push([`structures/stokklaga/${structureName(name)}.mcstructure`, got.bytes]);
+          if (!whole) pieceNames.push(structureName(name));
+        }
       }
     } finally { name = keepName; build = keepBuild; hideProgress(); }
     const id = () => crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
@@ -4591,7 +4616,9 @@
     if (icon) files.push(["pack_icon.png", new Uint8Array(icon)]);
     await saveBlob(makeZip(files), "StokkLaga structures.mcpack", "Minecraft pack", { "application/zip": [".mcpack"] });
     tell(`Pack saved with ${titles.length} build${titles.length > 1 ? "s" : ""}. In a structure block, load: ` +
-      titles.map(t => "stokklaga:" + structureName(t)).join(", ") + (missing.size ? ". " + missingNote(missing) : "."));
+      (pieceNames.length ? pieceNames : titles.map(structureName)).map(t => "stokklaga:" + t).join(", ") +
+      (pieceNames.length ? ". Big builds are in pieces: x, y and z in each name say how many blocks east, up and south of the build's north-west bottom corner that piece goes" : "") +
+      (missing.size ? ". " + missingNote(missing) : "."));
   }
   // Loading a structure into a world can't be undone, so the export spots carry this
   function loadWarning(parent, sized = true) {
@@ -4884,7 +4911,7 @@
 
   // Any block grid -> a new build. list: the game's blocks as { name, states }; at(x, y, z): index into list, or -1
   function blocksToBuild(title, tag, w, h, d, list, at) {
-    if (w > 64 || d > 64) return tell(`That structure is ${w} × ${d} blocks across. StokkLaga builds go up to 64 × 64.`);
+    if (w > MAX_SIDE || d > MAX_SIDE) return tell(`That structure is ${w} × ${d} blocks across. StokkLaga builds go up to ${MAX_SIDE} × ${MAX_SIDE}.`);
     const { pick: pickOne, missing } = bedrockPicker();
     const pick = list.map(b => b ? pickOne(b) : "none");
     const layers = [];
@@ -5317,7 +5344,13 @@
   }
   const gzip = blob => new Response(blob.stream().pipeThrough(new CompressionStream("gzip"))).blob();
   const propsTag = props => Object.keys(props).length ? { Properties: [10, Object.fromEntries(Object.entries(props).map(([k, x]) => [k, [8, x]]))] } : {};
-  async function exportJava(kind) {
+  // Java structure blocks hold 48 × 48 × 48, so bigger .nbt files are saved in pieces; .schem and .litematic have no limit
+  const exportJava = kind => {   // structure blocks held 32 × 32 × 32 before Java 1.16
+    const n = javaDataVersion() >= 2566 ? 48 : 32;
+    return kind === "nbt" ? savePieces(n, n, n, "Java structure block", () => exportJavaOne(kind)) : exportJavaOne(kind);
+  };
+  const exportOldNbt = () => savePieces(32, 32, 32, "1.10 to 1.12 structure block", exportOldNbtOne);
+  async function exportJavaOne(kind) {
     const g = javaGrid(), { w, h, d, states, cells } = g;
     let root, rootName = "", ext = kind;
     if (kind === "schem") {
@@ -5436,7 +5469,7 @@
     }));
     return oldStates;
   }
-  async function exportOldNbt() {
+  async function exportOldNbtOne() {
     const table = await loadOldStates();
     const { w, h, d, cells, codes, missing } = legacyGrid();
     const palette = [{ name: "minecraft:air", props: {} }], index = new Map([[0, 0]]);
@@ -6510,10 +6543,368 @@
     window.addEventListener("resize", viewDraw);
   }
 
+  // ----- Drawing tools: lines, boxes, circles, fill, copy and paste, mirror -----
+  // The pen is the usual tap. Other tools take one or two taps on the grid; the first tap is marked.
+  const TOOLS = [
+    ["pen", "✏️ Pen", "Tap a square to place or remove a block (the usual way)."],
+    ["line", "📏 Line", "Tap the start, then the end."],
+    ["box", "⬜ Box", "Tap two corners: the outline."],
+    ["fillbox", "⬛ Filled box", "Tap two corners: every square inside."],
+    ["circle", "⭕ Circle", "Tap the middle, then a square on the edge."],
+    ["disc", "🔴 Filled circle", "Tap the middle, then a square on the edge."],
+    ["fill", "🪣 Fill area", "Tap a square: it and every touching square like it change to the block."],
+    ["erase", "🧽 Erase area", "Tap two corners: everything inside is cleared."],
+    ["copy", "📋 Copy area", "Tap two corners to copy them."],
+    ["paste", "📌 Paste", "Tap where the top-left corner of the copy goes. Empty squares in the copy are skipped."],
+  ];
+  let tool = "pen", toolStart = -1, clipboard = null, mirror = "";
+  function showTool() {
+    const t = TOOLS.find(x => x[0] === tool);
+    $("toolButton").textContent = t[1].split(" ")[0] + (mirror ? " " + { lr: "↔", tb: "↕", both: "✣" }[mirror] : "");
+    cells.forEach(c => c.top.parentElement.classList.remove("mark"));
+    if (toolStart >= 0 && cells[toolStart]) cells[toolStart].top.parentElement.classList.add("mark");
+  }
+  function showTools() {
+    const body = openScreen("Drawing tools");
+    make("p", "", body, "Tools draw with the block you have picked. Beds and doors use the pen.");
+    for (const [id, label, help] of TOOLS) {
+      const b = make("button", "toolPick" + (id === tool ? " picked" : ""), body);
+      make("b", "", b, label); make("small", "", b, help);
+      if (id === "paste" && !clipboard) { b.disabled = true; b.querySelector("small").textContent = "Copy an area first."; }
+      b.onclick = () => { tool = id; toolStart = -1; $("screen").hidden = true; showTool(); };
+    }
+    make("h4", "", body, "Mirror while drawing");
+    const row = make("div", "toolRow", body);
+    for (const [id, label] of [["", "Off"], ["lr", "↔ Left and right"], ["tb", "↕ Top and bottom"], ["both", "✣ Both"]]) {
+      const b = make("button", id === mirror ? "picked" : "", row, label);
+      b.onclick = () => { mirror = id; showTools(); showTool(); };
+    }
+    make("small", "", body, "Every block you place also goes in the matching spot on the other side of the grid, turned to match.");
+    make("h4", "", body, "Make something bigger");
+    const more = make("div", "toolRow", body);
+    make("button", "", more, "🔵 3D shapes…").onclick = showShapes;
+    make("button", "", more, "🖼️ Picture to blocks…").onclick = () => $("pixelPicker").click();
+  }
+  // The same spot on the other side of the grid, and a turned block turned to match
+  function mirrorSpots(i) {
+    const w = build.columns, d = build.rows, c = i % w, r = Math.floor(i / w), out = [];
+    if (mirror === "lr" || mirror === "both") out.push([r * w + (w - 1 - c), "lr"]);
+    if (mirror === "tb" || mirror === "both") out.push([(d - 1 - r) * w + c, "tb"]);
+    if (mirror === "both") out.push([(d - 1 - r) * w + (w - 1 - c), "both"]);
+    return out.filter(([j]) => j !== i);
+  }
+  function mirrorId(id, how) {
+    if (id === "none" || !id.includes("@") && !isStair(id)) return id;
+    const [plain, bits] = id.split("@"), t = Number(bits) || 0;
+    if (SIXTEEN(plain) || BEDS.includes(plain) || isDoor(plain) || isDoorTop(plain)) return id;
+    const flip = (n, lr, tb) => {
+      let v = n;
+      if (how !== "tb") v = lr(v);
+      if (how !== "lr") v = tb(v);
+      return v;
+    };
+    let next;
+    if (hangs(plain)) next = flip(t, v => ({ 2: 4, 4: 2 })[v] ?? v, v => ({ 1: 3, 3: 1 })[v] ?? v);   // 1 south, 2 west, 3 north, 4 east
+    else if (t < 4) next = flip(t, v => ({ 1: 3, 3: 1 })[v] ?? v, v => ({ 0: 2, 2: 0 })[v] ?? v);   // 0 south, 1 west, 2 north, 3 east
+    else next = (t & ~3) | flip(t & 3, v => ({ 1: 3, 3: 1 })[v] ?? v, v => ({ 0: 2, 2: 0 })[v] ?? v);
+    return next ? `${plain}@${next}` : plain;
+  }
+  // Puts one block in many squares at once (one Undo takes it all back)
+  function putCells(list, id) {
+    const layer = build.layers[current];
+    const all = new Map();
+    for (const i of list) {
+      all.set(i, id);
+      for (const [j, how] of mirrorSpots(i)) if (!all.has(j)) all.set(j, mirrorId(id, how));
+    }
+    for (const [i, v] of all) {
+      if (i < 0 || i >= layer.cells.length || layer.cells[i] === v) continue;
+      if (BEDS.includes(plainId(layer.cells[i])) || isDoor(plainId(layer.cells[i])) || isDoorTop(plainId(layer.cells[i]))) removeAt(layer, i);
+      layer.cells[i] = v;
+    }
+    save();
+    drawAll();
+  }
+  function penTap(i) {
+    tap(i);
+    if (!mirror || BED_ITEMS.includes(selected) || isTwoTall(selected)) return;
+    const layer = build.layers[current], id = layer.cells[i];
+    for (const [j, how] of mirrorSpots(i)) {
+      if (BEDS.includes(plainId(layer.cells[j])) || isDoor(plainId(layer.cells[j]))) removeAt(layer, j);
+      layer.cells[j] = mirrorId(id, how);
+    }
+    save();
+    cells.forEach((cell, at) => drawCell(at));
+  }
+  function toolTap(i) {
+    const w = build.columns, layer = build.layers[current];
+    const placed = isStair(selected) && stairUpsideDown ? selected.replace("~stairs", "~stairsflip") : selected;
+    const id = isStair(placed) && stairTurn ? `${placed}@${stairTurn}` : placed;
+    if (tool !== "erase" && tool !== "copy" && tool !== "paste" && (BED_ITEMS.includes(selected) || isTwoTall(selected)))
+      return tell("Beds and doors take two squares, so place them with the pen (tap the tool button to switch back).");
+    const xy = n => [n % w, Math.floor(n / w)];
+    if (tool === "fill") {
+      const target = layer.cells[i], seen = new Set([i]), todo = [i];
+      if (target === id) return;
+      while (todo.length) {
+        const n = todo.pop(), [x, y] = xy(n);
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          const nx = x + dx, ny = y + dy, m = ny * w + nx;
+          if (nx < 0 || ny < 0 || nx >= w || ny >= build.rows || seen.has(m) || layer.cells[m] !== target) continue;
+          seen.add(m); todo.push(m);
+        }
+      }
+      return putCells([...seen], id);
+    }
+    if (tool === "paste") {
+      if (!clipboard) return;
+      const [x0, y0] = xy(i), layerNow = build.layers[current], before = JSON.stringify(layerNow.cells);
+      for (let y = 0; y < clipboard.h; y++) for (let x = 0; x < clipboard.w; x++) {
+        const v = clipboard.cells[y * clipboard.w + x], nx = x0 + x, ny = y0 + y;
+        if (v === "none" || nx >= w || ny >= build.rows) continue;
+        layerNow.cells[ny * w + nx] = v;
+      }
+      if (JSON.stringify(layerNow.cells) !== before) { pairBeds(layerNow); save(); drawAll(); }
+      return;
+    }
+    if (toolStart < 0) { toolStart = i; return showTool(); }
+    const [x1, y1] = xy(toolStart), [x2, y2] = xy(i);
+    toolStart = -1; showTool();
+    const list = [];
+    const lo = (a, b) => Math.min(a, b), hi = (a, b) => Math.max(a, b);
+    if (tool === "line") {   // Bresenham: the squares nearest a straight line
+      let x = x1, y = y1;
+      const dx = Math.abs(x2 - x1), dy = -Math.abs(y2 - y1), sx = x1 < x2 ? 1 : -1, sy = y1 < y2 ? 1 : -1;
+      let err = dx + dy;
+      for (;;) {
+        list.push(y * w + x);
+        if (x === x2 && y === y2) break;
+        const e2 = 2 * err;
+        if (e2 >= dy) { err += dy; x += sx; }
+        if (e2 <= dx) { err += dx; y += sy; }
+      }
+    } else if (tool === "circle" || tool === "disc") {
+      const r = Math.round(Math.hypot(x2 - x1, y2 - y1));
+      for (let y = 0; y < build.rows; y++) for (let x = 0; x < w; x++) {
+        const dist = Math.hypot(x - x1, y - y1);
+        if (tool === "disc" ? dist <= r + 0.5 : Math.abs(dist - r) < 0.5) list.push(y * w + x);
+      }
+    } else {
+      for (let y = lo(y1, y2); y <= hi(y1, y2); y++) for (let x = lo(x1, x2); x <= hi(x1, x2); x++) {
+        const edge = x === x1 || x === x2 || y === y1 || y === y2;
+        if (tool !== "box" || edge) list.push(y * w + x);
+      }
+    }
+    if (tool === "copy") {
+      const cw = hi(x1, x2) - lo(x1, x2) + 1, ch = hi(y1, y2) - lo(y1, y2) + 1;
+      clipboard = { w: cw, h: ch, cells: list.map(n => layer.cells[n]) };
+      tool = "paste"; showTool();
+      return tell(`Copied ${cw} × ${ch}. Now tap where its top-left corner goes (any layer or build).`);
+    }
+    putCells(list, tool === "erase" ? "none" : id);
+  }
+
+  // ----- 3D shapes: sphere, dome, cylinder, cone, pyramid, arch -----
+  // Adds one layer for each block of height above the layer you're on, centered on the grid
+  function showShapes() {
+    const body = openScreen("3D shapes");
+    make("p", "", body, "Builds a shape out of the block you have picked, as new layers above the one you're on, in the middle of the grid. The grid grows if the shape needs more room.");
+    const form = make("div", "shapeForm", body);
+    const field = (label, el) => { const l = make("label", "", form); make("span", "", l, label); l.append(el); return el; };
+    const kind = field("Shape", make("select"));
+    for (const [v, t] of [["sphere", "Sphere"], ["dome", "Dome (half a sphere)"], ["cylinder", "Cylinder (tower)"], ["cone", "Cone (pointed roof)"], ["pyramid", "Pyramid"], ["arch", "Arch"]])
+      make("option", "", kind, t).value = v;
+    const num = (label, value) => { const i = make("input"); i.type = "number"; i.min = 1; i.max = MAX_SIDE; i.value = value; return field(label, i); };
+    const across = num("Width (blocks across)", 9), tall = num("Height (cylinder, cone, arch)", 8), deep = num("Depth (arch only)", 1);
+    const hollowBox = make("input"); hollowBox.type = "checkbox"; hollowBox.checked = true; field("Hollow (only the outside)", hollowBox);
+    const go = make("button", "primary", body, "Add the layers");
+    go.onclick = () => {
+      const D = Math.max(1, Math.min(MAX_SIDE, Math.floor(across.value) || 1));
+      const H0 = Math.max(1, Math.min(256, Math.floor(tall.value) || 1)), Z = Math.max(1, Math.min(MAX_SIDE, Math.floor(deep.value) || 1));
+      if (BED_ITEMS.includes(selected) || isTwoTall(selected)) return tell("Pick a block first (not a bed or door).");
+      const shape = kind.value, R = D / 2;
+      const H = shape === "sphere" ? D : shape === "dome" ? Math.ceil(D / 2) : shape === "pyramid" ? Math.ceil(D / 2) : H0;
+      const DZ = shape === "arch" ? Z : D;
+      // is the block at x, y, z (counted from the shape's own corner) inside the shape?
+      const inside = (x, y, z) => {
+        if (x < 0 || y < 0 || z < 0 || x >= D || y >= H || z >= DZ) return false;
+        const dx = x + 0.5 - R, dz = z + 0.5 - R, flat = Math.hypot(dx, dz);
+        if (shape === "sphere") return Math.hypot(dx, y + 0.5 - R, dz) <= R;
+        if (shape === "dome") return Math.hypot(dx, y + 0.5, dz) <= R;
+        if (shape === "cylinder") return flat <= R;
+        if (shape === "cone") return flat <= R * (1 - y / H) + 0.25;
+        if (shape === "pyramid") return x >= y && z >= y && x < D - y && z < D - y;
+        // arch: a half ring as wide as the shape, standing on legs, one block thick (or solid if not hollow)
+        const ry = Math.max(0, y + 0.5 - (H - R)), dist = Math.hypot(dx, ry);
+        return y + 0.5 >= H - R ? dist <= R && (!hollowBox.checked || dist > R - 1.5) : Math.abs(dx) > R - 1.5;
+      };
+      const keep = (x, y, z) => inside(x, y, z) && (!hollowBox.checked || shape === "arch" ||
+        [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].some(([a, b, c]) => !inside(x + a, y + b, z + c)));
+      growGrid(D, DZ);
+      const w = build.columns, ox = Math.floor((w - D) / 2), oz = Math.floor((build.rows - DZ) / 2);
+      const id = isStair(selected) ? selected.split("~")[0] : selected;
+      const made = [];
+      for (let y = 0; y < H; y++) {
+        const layer = blankLayer(w * build.rows);
+        for (let z = 0; z < DZ; z++) for (let x = 0; x < D; x++) if (keep(x, y, z)) layer.cells[(oz + z) * w + ox + x] = id;
+        made.push(layer);
+      }
+      let at = mainOf(current) + 1;
+      while (at < build.layers.length && build.layers[at].alt) at++;
+      build.layers.splice(at, 0, ...made);
+      current = at + made.length - 1;
+      lastCell = -1;
+      save();
+      $("screen").hidden = true;
+      buildGrid();
+      tell(`Added ${made.length} layer${made.length > 1 ? "s" : ""}.`);
+    };
+  }
+  // Makes the grid at least this big, adding to the right and bottom (blocks stay where they are)
+  function growGrid(minW, minD) {
+    const w = Math.min(MAX_SIDE, Math.max(build.columns, minW)), d = Math.min(MAX_SIDE, Math.max(build.rows, minD));
+    if (w === build.columns && d === build.rows) return;
+    build.layers.forEach(layer => {
+      const next = Array(w * d).fill("none");
+      for (let r = 0; r < build.rows; r++) for (let c = 0; c < build.columns; c++) next[r * w + c] = layer.cells[r * build.columns + c];
+      const moved = at => Math.floor(at / build.columns) * w + at % build.columns;
+      layer.pairs = Object.fromEntries(Object.entries(layer.pairs || {}).map(([h, f]) => [moved(Number(h)), moved(f)]));
+      layer.cells = next;
+    });
+    build.columns = w; build.rows = d;
+  }
+
+  // ----- Picture to blocks: pixel art lying flat (map art) or standing up -----
+  const blockColors = {};   // the average color of each block's picture, worked out once
+  async function colorOf(id) {
+    if (id in blockColors) return blockColors[id];
+    const im = new Image();
+    await new Promise(ok => { im.onload = ok; im.onerror = ok; im.src = source(id); });
+    if (!im.naturalWidth) return (blockColors[id] = null);
+    const c = document.createElement("canvas"); c.width = c.height = 16;
+    const g = c.getContext("2d");
+    g.drawImage(im, 0, 0, Math.min(im.naturalWidth, im.naturalHeight), Math.min(im.naturalWidth, im.naturalHeight), 0, 0, 16, 16);
+    const px = g.getImageData(0, 0, 16, 16).data;
+    let r = 0, gr = 0, b = 0, n = 0;
+    for (let k = 0; k < px.length; k += 4) if (px[k + 3] > 200) { r += px[k]; gr += px[k + 1]; b += px[k + 2]; n++; }
+    return (blockColors[id] = n > 200 ? [r / n, gr / n, b / n] : null);   // see-through blocks don't count
+  }
+  const PIXEL_SETS = [
+    ["wool", "Wool", id => /^wool_colored_\w+$/.test(id)],
+    ["concrete", "Concrete", id => /^concrete_(?!powder)\w+$/.test(id)],
+    ["terracotta", "Terracotta", id => /^hardened_clay(_stained_\w+)?$/.test(id)],
+    ["mix", "Wool, concrete and terracotta", id => /^wool_colored_\w+$|^concrete_(?!powder)\w+$|^hardened_clay(_stained_\w+)?$/.test(id)],
+    ["all", "Every full block", id => !id.includes("~") && isSolid(id) && !SEE_THROUGH.test(id) && !/_top$|_bottom$|^command_block|^structure_block|^jigsaw|^bedrock$|_ore$|^tnt|^barrier|^light_block|^reserved|^info_update/.test(id)],
+  ];
+  async function pictureToBlocks(file) {
+    const url = URL.createObjectURL(file), im = new Image();
+    await new Promise(ok => { im.onload = ok; im.onerror = ok; im.src = url; });
+    if (!im.naturalWidth) return tell("That picture couldn't be opened.");
+    const body = openScreen("Picture to blocks");
+    make("p", "", body, "Each pixel becomes the block whose picture has the closest color. Pictures come from your resource pack, so load it first for the best match.");
+    const form = make("div", "shapeForm", body);
+    const field = (label, el) => { const l = make("label", "", form); make("span", "", l, label); l.append(el); return el; };
+    const size = make("input"); size.type = "number"; size.min = 1; size.max = MAX_SIDE; size.value = Math.min(64, im.naturalWidth); field("Width in blocks", size);
+    const tallNote = make("small", "", form);
+    const showTall = () => { const w = Math.max(1, Math.floor(size.value) || 1); tallNote.textContent = `Height: ${Math.max(1, Math.round(im.naturalHeight * w / im.naturalWidth))} blocks`; };
+    size.oninput = showTall; showTall();
+    const set = field("Blocks to use", make("select"));
+    for (const [v, t] of PIXEL_SETS) make("option", "", set, t).value = v;
+    const way = field("How it stands", make("select"));
+    for (const [v, t] of [["flat", "Lying flat (map art, one layer)"], ["up", "Standing up (a wall, one layer per row)"]]) make("option", "", way, t).value = v;
+    const go = make("button", "primary", body, "Make the build");
+    go.onclick = async () => {
+      const w = Math.max(1, Math.min(MAX_SIDE, Math.floor(size.value) || 1)), h = Math.max(1, Math.round(im.naturalHeight * w / im.naturalWidth));
+      if (way.value === "flat" && h > MAX_SIDE) return tell(`That picture would be ${h} rows deep. The most is ${MAX_SIDE}.`);
+      if (way.value === "up" && h > 384) return tell(`That picture would be ${h} blocks tall. The most is 384.`);
+      const test = PIXEL_SETS.find(p => p[0] === set.value)[2];
+      const choices = [];
+      const ids = catalogIds().filter(test);
+      showProgress("Reading block colors:", 0, ids.length);
+      for (const [n, id] of ids.entries()) { const c = await colorOf(id); if (c) choices.push([id, c]); if (n % 40 === 0) { showProgress("Reading block colors:", n, ids.length); await breathe(); } }
+      hideProgress();
+      if (!choices.length) return tell("No block pictures to match against. Load the resource pack first (Change palette → Import pack).");
+      const c = document.createElement("canvas"); c.width = w; c.height = h;
+      const g = c.getContext("2d"); g.drawImage(im, 0, 0, w, h);
+      const px = g.getImageData(0, 0, w, h).data;
+      const near = new Map();
+      const best = (r, gr, b) => {
+        const key = (r >> 3) << 10 | (gr >> 3) << 5 | (b >> 3);
+        if (near.has(key)) return near.get(key);
+        let pick = choices[0][0], low = Infinity;
+        for (const [id, [cr, cg, cb]] of choices) {   // weighted so it matches how eyes see color
+          const dr = r - cr, dg = gr - cg, db = b - cb, mr = (r + cr) / 2;
+          const dist = (2 + mr / 256) * dr * dr + 4 * dg * dg + (2 + (255 - mr) / 256) * db * db;
+          if (dist < low) { low = dist; pick = id; }
+        }
+        near.set(key, pick); return pick;
+      };
+      const cellAt = (x, y) => { const k = (y * w + x) * 4; return px[k + 3] < 128 ? "none" : best(px[k], px[k + 1], px[k + 2]); };
+      let title = "Picture " + file.name.replace(/\.[^.]+$/, "");
+      while (Object.hasOwn(builds, title)) title += " 2";
+      let made;
+      if (way.value === "flat") {
+        const cells = []; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) cells.push(cellAt(x, y));
+        made = { columns: w, rows: h, layers: [{ repeat: 1, cells }] };
+      } else {
+        const layers = [];
+        for (let y = h - 1; y >= 0; y--) { const cells = []; for (let x = 0; x < w; x++) cells.push(cellAt(x, y)); layers.push({ repeat: 1, cells }); }
+        made = { columns: w, rows: 1, layers };
+      }
+      made.tags = ["Picture"];
+      builds[title] = made;
+      const used = [...new Set(made.layers.flatMap(l => l.cells))].filter(v => v !== "none");
+      for (const v of used) if (!palette.includes(v) && palette.length < 18) palette.push(v);
+      $("screen").hidden = true;
+      openBuild(title);
+      tell(`Made "${title}": ${w} × ${h}, using ${used.length} kinds of block.`);
+    };
+  }
+
+  // ----- Big builds: split into pieces the game can load -----
+  // Bedrock structure blocks hold 64 × 384 × 64 (wide, tall, deep); Java's hold 48 × 48 × 48.
+  function splitBuild(b, maxW, maxH, maxD) {
+    const stack = [];
+    b.layers.forEach(layer => { if (!layer.alt) for (let k = 0; k < layer.repeat; k++) stack.push(layer); });
+    if (b.columns <= maxW && b.rows <= maxD && stack.length <= maxH) return [{ build: b, x: 0, y: 0, z: 0 }];
+    const out = [];
+    for (let y0 = 0; y0 < stack.length; y0 += maxH)
+      for (let z0 = 0; z0 < b.rows; z0 += maxD)
+        for (let x0 = 0; x0 < b.columns; x0 += maxW) {
+          const cw = Math.min(maxW, b.columns - x0), cd = Math.min(maxD, b.rows - z0);
+          const layers = stack.slice(y0, y0 + maxH).map(l => {
+            const cells = [];
+            for (let z = 0; z < cd; z++) for (let x = 0; x < cw; x++) cells.push(l.cells[(z0 + z) * b.columns + x0 + x]);
+            return { repeat: 1, cells };
+          });
+          if (layers.every(l => l.cells.every(c => c === "none"))) continue;   // nothing in this piece
+          out.push({ build: { columns: cw, rows: cd, layers }, x: x0, y: y0, z: z0 });
+        }
+    return out;
+  }
+  let pieceFiles = null;   // while saving pieces, each file goes here instead of to the phone
+  async function savePieces(maxW, maxH, maxD, what, run) {
+    const pieces = splitBuild(build, maxW, maxH, maxD);
+    if (pieces.length === 1 && pieces[0].build === build) return run();
+    if (!await popup(`This build is bigger than ${maxW} × ${maxH} × ${maxD} (wide × tall × deep), the most one ${what} holds. Save it as ${pieces.length} pieces in one .zip, with a list of where each piece goes?`, "Save pieces", "Cancel")) return;
+    const keepBuild = build, keepName = name, files = [], list = [];
+    pieceFiles = files;
+    try {
+      for (const [n, p] of pieces.entries()) {
+        showProgress("Saving pieces:", n, pieces.length); await breathe();
+        build = p.build; name = `${keepName} x${p.x} y${p.y} z${p.z}`;
+        await run();
+        list.push(`${structureName(name)}: place its corner ${p.x} east, ${p.y} up and ${p.z} south of the build's north-west bottom corner (${p.build.columns} × ${p.build.layers.length} × ${p.build.rows})`);
+      }
+    } finally { build = keepBuild; name = keepName; pieceFiles = null; hideProgress(); }
+    files.push(["pieces.txt", new TextEncoder().encode(`${keepName}: ${pieces.length} pieces\n` + list.join("\n") + "\n")]);
+    await saveBlob(makeZip(files), structureName(keepName) + "_pieces.zip", "Zip file", { "application/zip": [".zip"] });
+  }
+
   // ----- Hooking up the buttons -----
   // Which side should grow or shrink? An empty build doesn't need to ask.
   async function resize() {
-    const limit = (box, old) => Math.min(64, Math.max(1, Math.floor(box.value) || old));
+    const limit = (box, old) => Math.min(MAX_SIDE, Math.max(1, Math.floor(box.value) || old));
     const w = limit($("width"), build.columns);
     const d = limit($("depth"), build.rows);
     if (w === build.columns && d === build.rows) return;
@@ -6746,6 +7137,8 @@
     drawPins();
   };
   $("helpButton").onclick = showHelp;
+  $("toolButton").onclick = showTools;
+  $("pixelPicker").onchange = event => { const file = event.target.files[0]; event.target.value = ""; if (file) pictureToBlocks(file); };
   if (!read("hideWelcome", false)) showHelp();   // the welcome, until "Don't show this" is ticked
   $("paletteButton").onclick = showCatalog;
   $("closeButton").onclick = () => { $("screen").hidden = true; showNoteStrip(); };
