@@ -116,7 +116,7 @@
 </div>
 <div id="printBook"></div>
 <input id="pixelPicker" type="file" accept="image/*" hidden>
-<input id="javaPicker" type="file" accept=".nbt,.schem,.litematic,application/octet-stream" hidden>
+<input id="javaPicker" type="file" accept=".nbt,.schem,.litematic,.bp,application/octet-stream" hidden>
 <input id="mcPicker" type="file" accept=".mcstructure,application/octet-stream" hidden>
 <input id="qrPicker" type="file" accept="image/*" hidden>
 <input id="backupPicker" type="file" accept=".json,application/json,text/plain" hidden>
@@ -213,8 +213,14 @@
   .book { font-family: system-ui, sans-serif; color: #111; background: #fff; }
   .book .page { padding: 12px; }
   .book .page + .page { border-top: 2px dashed #ccd; }
-  .book h1 { font-size: 22px; margin: 0 0 4px; }
-  .book h2 { font-size: 17px; margin: 0 0 6px; }
+  .book h1 { font-size: 22px; margin: 0 0 4px; color: var(--bookColor, #111); }
+  .book h2 { font-size: 17px; margin: 0 0 6px; color: var(--bookColor, #111); }
+  .book .subtitle { font-size: 15px; margin: 0 0 4px; }
+  .book .byline { margin: 0 0 8px; font-weight: 600; }
+  .book .coverPicture { display: block; max-width: 100%; max-height: 360px; margin: 8px 0; border-radius: 6px; }
+  .book .myNotes { white-space: pre-wrap; }
+  .bookOptions textarea { width: 100%; box-sizing: border-box; }
+  .bookOptions .shapeForm input:not([type]) { flex: 1; min-width: 0; max-width: 230px; }
   .book .tagline { color: #555; font-style: italic; margin: 0 0 10px; }
   .book .facts { margin: 4px 0; }
   .book .layerNote { background: #fff6c8; padding: 4px 8px; border-radius: 4px; margin: 4px 0 8px; }
@@ -2828,8 +2834,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.1 beta";
+  const APP_VERSION = "0.12.2 beta";
   const WHATS_NEW = [
+    "0.12.2: Axiom blueprints (.bp): import and export in Files → Java. Build book → Make it yours: your own title, byline, cover picture, heading color, notes page, and what goes in.",
     "0.12.1: ✏️ → Roofs, trees, gradients…: gable and hip roofs of stairs, simple trees, gradient rows (pasted where you tap), and a Random mix tool for paths and worn floors.",
     "0.12.0: drawing tools (✏️ at the bottom-left of the grid): line, box, circle, fill, erase, copy and paste, and mirror while drawing; 3D shapes (sphere, dome, cylinder, cone, pyramid, arch); picture to blocks (pixel and map art); builds up to 256 × 256, saved in pieces when the game can't load them in one go; Help says StokkLaga is only a blueprint.",
     "0.11.23: plain waxed copper and unlit copper bulbs come in right from Bedrock files.",
@@ -3574,10 +3581,11 @@
     make("button", "", mc, "Export pack (.mcpack)").onclick = showPackPicker;
     make("h4", "", body, "Java files");
     const java = make("div", "bar", body);
-    make("button", "", java, "Import .litematic, .schem or .nbt").onclick = () => $("javaPicker").click();
+    make("button", "", java, "Import .litematic, .schem, .nbt or Axiom .bp").onclick = () => $("javaPicker").click();
     make("button", "", java, "Export .schem").onclick = () => exportJava("schem");
     make("button", "", java, "Export .litematic").onclick = () => exportJava("litematic");
     make("button", "", java, "Export .nbt").onclick = () => exportJava("nbt");
+    make("button", "", java, "Export Axiom .bp").onclick = exportAxiom;
     const pickVersion = make("label", "javaVersionPick", body, "Files for Java ");
     const versionBox = make("select", "", pickVersion);
     for (const [key, v] of Object.entries(JAVA_VERSIONS)) { const o = make("option", "", versionBox, v.label); o.value = key; }
@@ -3632,7 +3640,7 @@
         ["Trip planner", "In List → Trips, type how many empty inventory slots you have. It splits what's left to build into trips: as many layers as fit, starting from the first layer not marked built. Most blocks stack to 64, signs and banners to 16, beds and buckets to 1. If a phase is showing, it plans only that phase."],
         ["Build book", "Files → Build book (print) makes a printable copy of the build you're on: a cover with its size, tags and notes, a materials list with tick boxes, then every layer with its grid, edge numbers, north and layer note. The faint layer below shows, like in the app. Print or save PDF opens the phone's print screen (pick Save as PDF there). Save book file saves the same book as a web page you can open and print anywhere."],
         ["Bedrock structure files", "Files → Export .mcstructure saves the build you're on as the file a structure block uses. Put it in a behavior pack's structures folder to load it with a structure block, or give it to HoloPrint to get an in-game hologram you can build along with. Layers that repeat are stacked that many times, optional layers are included, and alt layers are left out. It needs Bedrock 1.26.70 or newer. Door facing isn't on the grid, so a door between two blocks faces south and any other door faces east. Export pack (.mcpack) puts the builds you pick into one behavior pack: open it on your phone to import it, turn the pack on for a world (cheats on), get a structure block with /give @s structure_block, set it to Load and type stokklaga: and the name shown under each build. Import .mcstructure turns a structure file (up to 64 × 64 across) into a new build; layers that are the same are joined into one repeated layer. Blocks with no match are left empty, and the app tells you which."],
-        ["Java files", "Files → Import .litematic, .schem or .nbt reads Java build files: Litematica schematics, WorldEdit and Sponge .schem files, and structure block .nbt files. Java block names and settings (stair facing, slabs, doors, torches, logs, crops) are turned into the app's blocks. Up to 64 × 64 across; blocks with no match are left empty and listed. Old .schematic files from before 1.13 aren't supported. Export .schem (WorldEdit and most tools), .litematic (Litematica, which shows it as a ghost build to follow) and .nbt (a structure block) save the build you're on, for the version picked under the buttons: Newest (26.4), 1.20.1 to 1.21.x, or 1.13 to 1.19.x (blocks newer than the version picked only show up in newer versions). Export .schematic saves it for old versions with old mods (Schematica, MCEdit, old WorldEdit on 1.7.10 to 1.12.2), and Export .nbt (1.10 to 1.12.2) saves a structure block file for those versions, no mods needed; blocks that didn't exist yet are left out and listed. All of these are made the same way as the Bedrock export: repeated layers stacked, alt layers left out."],
+        ["Java files", "Files → Import .litematic, .schem or .nbt reads Java build files: Litematica schematics, WorldEdit and Sponge .schem files, and structure block .nbt files. Java block names and settings (stair facing, slabs, doors, torches, logs, crops) are turned into the app's blocks. Up to 64 × 64 across; blocks with no match are left empty and listed. Old .schematic files from before 1.13 aren't supported. Export .schem (WorldEdit and most tools), .litematic (Litematica, which shows it as a ghost build to follow) and .nbt (a structure block) save the build you're on, for the version picked under the buttons: Newest (26.4), 1.20.1 to 1.21.x, or 1.13 to 1.19.x (blocks newer than the version picked only show up in newer versions). Export .schematic saves it for old versions with old mods (Schematica, MCEdit, old WorldEdit on 1.7.10 to 1.12.2), and Export .nbt (1.10 to 1.12.2) saves a structure block file for those versions, no mods needed; blocks that didn't exist yet are left out and listed. All of these are made the same way as the Bedrock export: repeated layers stacked, alt layers left out. Axiom blueprints (.bp, for the Axiom building mod) can be imported and exported too; they leave air out, so pasting one keeps what is already there."],
         ["Loading into a world", "Loading a structure overwrites that area, and the game has no undo. Best: with a structure block in Save mode, save the area first as before, using the build's size (shown in Files under the exports) and the same offset you'll load with. To undo, load before from the same block and offset. On Bedrock, /structure save before x1 y1 z1 x2 y2 z2 disk also works. Or restore a copy of the world. /fill x1 y1 z1 x2 y2 z2 air only clears blocks (32,768 per command by default). Amulet (both editions) and MCA Selector (Java) can copy chunks back from an older save."],
         ["Survey mode", "Tap Survey (top) to copy a build you can see in your world. The extra rows of buttons hide, the squares and palette slots get big, and a bar at the bottom has ◀ (down a layer), ▶ (up a layer, or a new blank layer past the top) and + Copy up (a new layer above that starts as a copy of this one, handy for walls). The screen stays on while you work. Tap Done to go back."],
         ["Sharing", "Files → Share current… shows three ways to send the build you're on: Share file… opens your phone's share menu (Messages, Drive, email), the QR code can be scanned by another phone's camera, and the code is one line of text you can paste in any message. To add one, use Scan QR code (it opens the camera; Use a photo instead works too) or Add shared code. Nothing is sent anywhere unless you send it, and no textures go with it."],
@@ -4059,19 +4067,27 @@
   // ----- Build book: a printable copy of the build -----
   // A cover with the facts, the materials list, then one section per layer with its grid, edge numbers and note.
   // It uses the same pictures as the grid, and the faint layer below, like the app.
+  // Your own settings for a build's book (kept with the build): title, byline, picture, color and what goes in
+  const bookSettings = () => ({ title: "", by: read("bookAuthor", ""), subtitle: "", picture: "", color: "#163a5f", materials: true, notes: true,
+    ghosts: true, extras: true, checks: true, myNotes: "", ...(build.book || {}) });
   function makeBook() {
+    const o = bookSettings();
     const book = make("div", "book", "");
+    book.style.setProperty("--bookColor", o.color);
     const labels = layerLabels(), size = buildSize();
     // Cover
     const cover = make("div", "page", book);
-    make("h1", "", cover, name);
+    make("h1", "", cover, o.title || name);
+    if (o.subtitle) make("p", "subtitle", cover, o.subtitle);
+    if (o.by) make("p", "byline", cover, "By " + o.by);
+    if (o.picture) { const im = make("img", "coverPicture", cover); im.src = o.picture; im.alt = ""; }
     make("p", "tagline", cover, "StokkLaga build book · Drafted by layer. Built by block.");
     make("p", "facts", cover, `Size: ${size.text} (layers ${size.from} to ${size.to}).`);
     const main = build.layers.filter(layer => !layer.alt && !layer.optional);
     make("p", "facts", cover, `${main.length} layer${main.length === 1 ? "" : "s"} to build` +
       (build.layers.some(l => l.optional) ? ", plus optional layers" : "") + (build.layers.some(l => l.alt) ? ", plus alternatives" : "") + ".");
     if (build.tags && build.tags.length) make("p", "facts", cover, "Tags: " + build.tags.join(" · "));
-    if (build.notes) make("p", "layerNote", cover, build.notes);
+    if (build.notes && o.notes) make("p", "layerNote", cover, build.notes);
     make("p", "facts", cover, "The top of each grid is north. Numbers along the edges are columns and rows.");
     // Materials
     const totals = {};
@@ -4080,7 +4096,7 @@
       if (!layer.alt && !layer.optional) totals[item].total += amount; else totals[item].extra += amount;
     }));
     const items = Object.keys(totals).sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" }));
-    if (items.length) {
+    if (items.length && o.materials) {
       const mats = make("div", "page", book);
       make("h2", "", mats, "Materials");
       const table = make("table", "", mats);
@@ -4101,11 +4117,12 @@
     }
     // One section per layer
     build.layers.forEach((layer, n) => {
+      if (!o.extras && (layer.alt || layer.optional)) return;
       const page = make("div", "page", book);
       const label = labels[n];
-      make("h2", "", page, (/^\d/.test(label) ? "Layers " : "") + label +
+      make("h2", "", page, (o.checks ? "☐ " : "") + (/^\d/.test(label) ? "Layers " : "") + label +
         (layer.repeat > 1 ? ` (build it ${layer.repeat} times)` : ""));
-      if (layer.note) make("p", "layerNote", page, layer.note);
+      if (layer.note && o.notes) make("p", "layerNote", page, layer.note);
       const cols = build.columns, rows = build.rows;
       const grid = make("div", "bookGrid" + (cols > 24 || rows > 24 ? " tight" : ""), page);
       grid.style.gridTemplateColumns = `14px repeat(${cols}, 1fr)`;
@@ -4119,7 +4136,7 @@
           const ghost = make("div", "", box), top = make("div", "", box);
           // The nearest block below, faint, like the grid in the app
           let depth = 0;
-          for (let under = layerBelow(n); under; under = layerBelow(build.layers.indexOf(under))) {
+          if (o.ghosts) for (let under = layerBelow(n); under; under = layerBelow(build.layers.indexOf(under))) {
             depth++;
             if (under.cells[i] !== "none") {
               paint(ghost, under.cells[i], linksFor(under, i));
@@ -4131,24 +4148,58 @@
         }
       }
     });
+    if (o.myNotes) { const page = make("div", "page", book); make("h2", "", page, "Notes"); make("p", "myNotes", page, o.myNotes); }
     return book;
   }
   function showBook() {
     save();
     const body = openScreen("Build book");
-    make("p", "", body, "A printable copy: cover, materials and every layer. Print it, or save it as a PDF from the print screen.");
+    make("p", "", body, "A printable copy: cover, materials and every layer. Make it yours below, then print it, save it as a PDF from the print screen, or save the book file to share. It's free and stays on your phone.");
+    // Your own touches, kept with this build
+    const opts = make("details", "helpPart bookOptions", body);
+    make("summary", "", opts, "Make it yours");
+    const form = make("div", "shapeForm", opts), o = bookSettings();
+    const keep = (key, value) => { build.book = { ...(build.book || {}), [key]: value }; if (key === "by") write("bookAuthor", value); save(); redraw(); };
+    const text = (label, key, hint) => { const l = make("label", "", form); make("span", "", l, label); const i = make("input", "", l); i.value = o[key]; i.placeholder = hint; i.onchange = () => keep(key, i.value.trim()); };
+    text("Title", "title", name); text("Under the title", "subtitle", "e.g. Our village for the server"); text("By", "by", "your name");
+    const colorRow = make("label", "", form); make("span", "", colorRow, "Color for headings");
+    const color = make("input", "", colorRow); color.type = "color"; color.value = o.color; color.onchange = () => keep("color", color.value);
+    const picRow = make("label", "", form); make("span", "", picRow, "Cover picture");
+    const picBar = make("span", "", picRow);
+    make("button", "", picBar, o.picture ? "Change" : "Add").onclick = () => {
+      const pick = make("input"); pick.type = "file"; pick.accept = "image/*";
+      pick.onchange = async () => {
+        const file = pick.files[0]; if (!file) return;
+        const im = new Image(); im.src = URL.createObjectURL(file); await new Promise(ok => { im.onload = ok; im.onerror = ok; });
+        const k = Math.min(1, 800 / Math.max(im.naturalWidth || 1, im.naturalHeight || 1)), c = document.createElement("canvas");
+        c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+        keep("picture", c.toDataURL("image/jpeg", 0.85));
+        showBook();
+      };
+      pick.click();
+    };
+    if (o.picture) make("button", "", picBar, "Remove").onclick = () => { keep("picture", ""); showBook(); };
+    make("small", "", form, "Tip: in 3D, Save picture makes a good cover.");
+    for (const [key, label] of [["materials", "Materials list"], ["notes", "Build and layer notes"], ["ghosts", "Faint blocks from the layer below"], ["extras", "Optional and alternative layers"], ["checks", "☐ boxes to tick off each layer"]]) {
+      const l = make("label", "", form); make("span", "", l, label);
+      const c = make("input", "", l); c.type = "checkbox"; c.checked = !!o[key]; c.onchange = () => keep(key, c.checked);
+    }
+    const notesRow = make("label", "", form); make("span", "", notesRow, "Notes page at the end");
+    const area = make("textarea", "", form); area.rows = 3; area.value = o.myNotes; area.placeholder = "Anything you want to add: where to build it, who helped, tips"; area.onchange = () => keep("myNotes", area.value);
     const bar = make("div", "bar", body);
-    const book = makeBook();
+    let book = makeBook();
+    const redraw = () => { const next = makeBook(); book.replaceWith(next); book = next; };
     make("button", "", bar, "Print or save PDF").onclick = () => {
       $("printBook").innerHTML = "";
-      $("printBook").append(book.cloneNode(true));
+      $("printBook").append(book.cloneNode(true));   // the book as it is now, with your changes
       window.print();
     };
     make("button", "", bar, "Save book file").onclick = () => {
       const style = [...document.querySelectorAll("style")].map(x => x.textContent).join("\n")
         .replace(/#printBook \{ display: none; \}/, "");
       const page = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">` +
-        `<title>${name.replace(/</g, "&lt;")} – StokkLaga build book</title><style>${style}\n#printBook{display:block} body{display:block;height:auto;overflow:auto;background:#fff}</style></head>` +
+        `<title>${(bookSettings().title || name).replace(/</g, "&lt;")} – StokkLaga build book</title><style>${style}\n#printBook{display:block} body{display:block;height:auto;overflow:auto;background:#fff}</style></head>` +
         `<body><div id="printBook">${book.outerHTML}</div></body></html>`;
       saveBlob(new Blob([page], { type: "text/html" }), name.replace(/[\\/:*?"<>|]/g, "-") + " build book.html", "Web page", { "text/html": [".html"] });
     };
@@ -5095,6 +5146,9 @@
 
   async function importJavaFile(file) {
     let data;
+    const head = new DataView(await file.slice(0, 4).arrayBuffer());
+    if (head.byteLength === 4 && head.getInt32(0) === (BP_MAGIC | 0))   // an Axiom blueprint
+      try { return await importAxiom(await file.arrayBuffer(), file.name.replace(/\.bp$/i, "")); } catch (e) { return tell("Couldn't read that blueprint."); }
     try { data = await readJavaNbt(await file.arrayBuffer()); } catch (e) { return tell("Couldn't read that file."); }
     const title = file.name.replace(/\.(nbt|schem|schematic|litematic)$/i, "");
     // Litematica: one or more regions, each with its own palette and packed block list
@@ -5332,6 +5386,7 @@
         case 2: num(2, v => v.setInt16(0, value)); break;
         case 3: num(4, v => v.setInt32(0, value)); break;
         case 4: num(8, v => v.setBigInt64(0, BigInt(value))); break;
+        case 5: num(4, v => v.setFloat32(0, value)); break;
         case 7: num(4, v => v.setInt32(0, value.length)); parts.push(Uint8Array.from(value, x => x & 255)); break;
         case 8: str(value); break;
         case 9: { const [inner, list] = value; num(1, v => v.setInt8(0, list.length ? inner : 0)); num(4, v => v.setInt32(0, list.length)); list.forEach(x => write(inner, x)); break; }
@@ -7051,6 +7106,94 @@
       if (mixBlocks.length < 2) return tell("Tick at least two blocks.");
       tool = "mix"; toolStart = -1; $("screen").hidden = true; showTool();
     };
+  }
+
+  // ----- Axiom blueprints (.bp), for the Axiom building mod on Java -----
+  // The file: a magic number, then three parts each led by its length: a plain NBT header (name, author, tags),
+  // a 96 × 96 PNG picture, and gzip NBT with the blocks in 16 × 16 × 16 sections packed like the game's chunks.
+  const BP_MAGIC = 0x0ae5bb36, VOID_AIR = "minecraft:void_air";
+  async function bpThumbnail() {   // the build seen from the top, as on the grid
+    const c = document.createElement("canvas"); c.width = c.height = 96;
+    const g = c.getContext("2d"); g.imageSmoothingEnabled = false;
+    const w = build.columns, d = build.rows, size = 96 / Math.max(w, d), top = new Array(w * d).fill("none");
+    build.layers.forEach(l => { if (!l.alt) l.cells.forEach((id, i) => { if (id !== "none") top[i] = id; }); });
+    const jobs = top.map((id, i) => id === "none" ? null : new Promise(ok => {
+      const im = new Image(); im.onload = () => { g.drawImage(im, (i % w) * size, Math.floor(i / w) * size, Math.ceil(size), Math.ceil(size)); ok(); }; im.onerror = ok;
+      im.src = source(BED_ART[plainId(id)] || plainId(id).split("~")[0]);
+    }));
+    await Promise.all(jobs.filter(Boolean));
+    return new Uint8Array(await (await new Promise(ok => c.toBlob(ok, "image/png"))).arrayBuffer());
+  }
+  async function exportAxiom() {
+    const g = javaGrid(), { w, h, d, states, cells } = g;
+    const regions = [];
+    let count = 0;
+    for (let sy = 0; sy * 16 < h; sy++) for (let sz = 0; sz * 16 < d; sz++) for (let sx = 0; sx * 16 < w; sx++) {
+      const local = new Map([[-1, 0]]), pal = [{ name: VOID_AIR, props: {} }], ids = new Uint16Array(4096);
+      let any = false;
+      for (let i = 0; i < 4096; i++) {
+        const x = sx * 16 + (i & 15), y = sy * 16 + (i >> 8), z = sz * 16 + ((i >> 4) & 15);
+        const s = x < w && y < h && z < d ? cells[(y * d + z) * w + x] : 0;
+        const key = s === 0 ? -1 : s;   // air is left out, so pasting doesn't clear what's there
+        if (!local.has(key)) { local.set(key, pal.length); pal.push(states[s]); }
+        ids[i] = local.get(key);
+        if (key !== -1) { any = true; count++; }
+      }
+      if (!any) continue;
+      const bits = Math.max(4, Math.ceil(Math.log2(pal.length))), per = Math.floor(64 / bits), longs = [];
+      for (let start = 0; start < 4096; start += per) {
+        let v = 0n;
+        for (let k = 0; k < per && start + k < 4096; k++) v |= BigInt(ids[start + k]) << BigInt(k * bits);
+        longs.push(v);
+      }
+      regions.push({ X: [3, sx], Y: [3, sy], Z: [3, sz], BlockStates: [10, {
+        palette: [9, [10, pal.map(st => ({ Name: [8, st.name], ...propsTag(st.props) }))]], data: [12, longs] }] });
+    }
+    const header = await nbtEncode("", { Name: [8, name], Author: [8, "StokkLaga"], Tags: [9, [8, (build.tags || []).map(String)]],
+      BlockCount: [3, count], ContainsAir: [1, 0], LockedThumbnail: [1, 0], ThumbnailYaw: [5, 135], ThumbnailPitch: [5, 30], Version: [3, 2] }).arrayBuffer();
+    const data = await (await gzip(nbtEncode("", { DataVersion: [3, javaDataVersion()], BlockRegion: [9, [10, regions]],
+      BlockEntities: [9, [10, []]], Entities: [9, [10, []]] }))).arrayBuffer();
+    const thumb = await bpThumbnail();
+    const len = n => { const b = new DataView(new ArrayBuffer(4)); b.setInt32(0, n); return new Uint8Array(b.buffer); };
+    const file = new Blob([len(BP_MAGIC | 0), len(header.byteLength), new Uint8Array(header), len(thumb.length), thumb, len(data.byteLength), new Uint8Array(data)]);
+    await saveBlob(file, structureName(name) + ".bp", "Axiom blueprint", { "application/octet-stream": [".bp"] });
+    if (g.missing.size) tell("Saved. " + missingNote(g.missing));
+  }
+  async function importAxiom(buffer, title) {
+    const v = new DataView(buffer);
+    let at = 4;
+    const take = () => { const n = v.getInt32(at); at += 4; const part = buffer.slice(at, at + n); at += n; return part; };
+    take(); take();   // the header and the picture
+    const data = await readJavaNbt(take());
+    const list = [], secs = [];
+    const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity];
+    for (const r of data.BlockRegion || []) {
+      const bs = r.BlockStates || {}, pal = (bs.palette || []).map(e => {
+        const n = String(e.Name || e.id || "").replace(/^minecraft:/, "");
+        if (!n || /^(void_air|air|cave_air)$/.test(n)) return -1;
+        list.push(javaToBedrock(upgradeName(n, data.DataVersion), e.Properties || e.properties || {}));
+        return list.length - 1;
+      });
+      if (!pal.length) continue;
+      const bits = Math.max(4, Math.ceil(Math.log2(pal.length))), per = Math.floor(64 / bits), mask = (1n << BigInt(bits)) - 1n;
+      const longs = (bs.data || []).map(n => BigInt.asUintN(64, BigInt(n))), idx = new Int32Array(4096);
+      for (let i = 0; i < 4096; i++) {
+        const word = longs[Math.floor(i / per)];
+        const p = word === undefined ? pal[0] : pal[Number((word >> BigInt((i % per) * bits)) & mask)];
+        idx[i] = p === undefined ? -1 : p;
+        if (idx[i] < 0) continue;
+        const pt = [r.X * 16 + (i & 15), r.Y * 16 + (i >> 8), r.Z * 16 + ((i >> 4) & 15)];
+        for (let a = 0; a < 3; a++) { min[a] = Math.min(min[a], pt[a]); max[a] = Math.max(max[a], pt[a]); }
+      }
+      secs.push({ X: r.X, Y: r.Y, Z: r.Z, idx });
+    }
+    if (!isFinite(min[0])) return tell("That blueprint has no blocks.");
+    const w = max[0] - min[0] + 1, h = max[1] - min[1] + 1, d = max[2] - min[2] + 1;
+    if (w > MAX_SIDE || d > MAX_SIDE) return tell(`That blueprint is ${w} × ${d} blocks across. StokkLaga builds go up to ${MAX_SIDE} × ${MAX_SIDE}.`);
+    const grid = new Int32Array(w * h * d).fill(-1);
+    for (const s of secs) for (let i = 0; i < 4096; i++) if (s.idx[i] >= 0)
+      grid[((s.X * 16 + (i & 15) - min[0]) * h + (s.Y * 16 + (i >> 8) - min[1])) * d + (s.Z * 16 + ((i >> 4) & 15) - min[2])] = s.idx[i];
+    return blocksToBuild(title, "Imported .bp", w, h, d, list, (x, y, z) => grid[(x * h + y) * d + z]);
   }
 
   // ----- Hooking up the buttons -----
