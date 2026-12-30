@@ -2755,8 +2755,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.10.7 beta";
+  const APP_VERSION = "0.10.8 beta";
   const WHATS_NEW = [
+    "0.10.8: 3D shows real shapes for lecterns, anvils, grindstones, bells (standing and hanging), campfires, stonecutters, enchanting tables, end portal frames, daylight detectors, hoppers and cakes.",
     "0.10.7: Fixes for game files: pistons, bells and decorated pots face the right way; levers, unlit campfires, sweet berry growth, lilac and peony, podzol, mushroom blocks, infested blocks, tripwire hooks, moss carpets and double stone slabs come in and go out correctly.",
     "0.10.6: 3D ground no longer flickers through layer 0; a Ground tick box hides it.",
     "0.10.5: New villages packs updated: every bell faces the right way, including the hanging ones. Adding an official pack again now updates its builds instead of making copies (your stars and ticks stay).",
@@ -5520,6 +5521,67 @@
   // Boxes are in the block's own space, 0 to 1. Turned a quarter clockwise (seen from above, north up): west goes to north.
   const turnBox = (b, k) => { for (let n = 0; n < (k % 4 + 4) % 4; n++) b = { ...b, x0: 1 - b.z1, x1: 1 - b.z0, z0: b.x0, z1: b.x1 }; return b; };
   const box = (x0, y0, z0, x1, y1, z1, tex) => ({ x0, y0, z0, x1, y1, z1, tex });
+  // A box's own pictures per side (n, e, s, w) move round with it: a quarter turn takes south to west
+  const turnFaces = (b, k) => {
+    let t = { ...b.tex };
+    for (let n = 0; n < (k % 4 + 4) % 4; n++) {
+      const o = t; t = { ...o };
+      if ("s" in o || "w" in o || "n" in o || "e" in o) { t.w = o.s; t.n = o.w; t.e = o.n; t.s = o.e; }
+      for (const c of ["n", "e", "s", "w"]) if (t[c] === undefined) delete t[c];
+    }
+    let uv = b.uv && { ...b.uv };
+    for (let n = 0; uv && n < (k % 4 + 4) % 4; n++) { const o = uv; uv = { ...o, w: o.s, n: o.w, e: o.n, s: o.e }; for (const c of ["n", "e", "s", "w"]) if (uv[c] === undefined) delete uv[c]; }
+    return uv ? { ...b, tex: t, uv } : { ...b, tex: t };
+  };
+  const tx = (top, side, bottom = top, more = {}) => ({ top, side, bottom, ...more });
+  const MODEL_TURNS = /^(lectern|anvil_base|grindstone_side|bell_side|campfire_log(_lit)?|soul_campfire_log_lit|stonecutter2_side)$/;
+  const MODEL_SHAPES = {
+    // The lectern: a base, a post with the shelf picture on its front, and a top that slopes up to the back (in steps)
+    lectern: () => {
+      const top = tx("lectern_top", "lectern_sides"), base = tx("lectern_base", "lectern_base", "lectern_base");
+      return [[0, 0, 0, 16, 2, 16, base], [4, 2, 4, 12, 13, 12, tx("lectern_sides", "lectern_sides", "lectern_sides", { s: "lectern_front", n: "lectern_front" })],
+        [0, 12, 11, 16, 14, 16, top], [0, 13, 6, 16, 15, 11, top], [0, 14, 0, 16, 16, 6, top]];
+    },
+    anvil_base: () => {
+      const t = tx("anvil_base", "anvil_base");
+      return [[2, 0, 2, 14, 4, 14, t], [3, 4, 4, 13, 5, 12, t], [4, 5, 6, 12, 10, 10, t], [0, 10, 3, 16, 16, 13, tx(textures.anvil_top_damaged_0 ? "anvil_top_damaged_0" : "anvil_base", "anvil_base", "anvil_base")]];
+    },
+    grindstone_side: () => {
+      const wheel = tx("grindstone_round", "grindstone_round", "grindstone_round", { e: "grindstone_side", w: "grindstone_side" });
+      const pivot = tx("grindstone_pivot", "grindstone_pivot"), leg = tx("log_big_oak_top" in textures ? "log_big_oak_top" : "grindstone_pivot", "log_big_oak" in textures ? "log_big_oak" : "grindstone_pivot");
+      const ring = [0, 0, 8, 12];
+      return [[4, 4, 2, 12, 16, 14, wheel, { e: [0, 0, 12, 12], w: [0, 0, 12, 12], n: ring, s: ring, top: ring, bottom: ring }],
+        [2, 7, 5, 4, 13, 11, pivot, { side: [0, 0, 6, 6], top: [6, 0, 8, 6], bottom: [8, 0, 10, 6] }], [12, 7, 5, 14, 13, 11, pivot, { side: [0, 0, 6, 6], top: [6, 0, 8, 6], bottom: [8, 0, 10, 6] }],
+        [2, 0, 6, 4, 7, 10, leg], [12, 0, 6, 14, 7, 10, leg]];
+    },
+    bell_side: () => {
+      const post = tx("stone", "stone"), bar = tx("log_big_oak" in textures ? "log_big_oak" : "planks_big_oak", "log_big_oak" in textures ? "log_big_oak" : "planks_big_oak");
+      const bell = tx("bell_top", "bell_side", "bell_bottom");
+      return [[2, 0, 6, 4, 16, 10, post], [12, 0, 6, 14, 16, 10, post], [4, 13, 7, 12, 15, 9, bar], [5, 6, 5, 11, 13, 11, bell], [4, 4, 4, 12, 6, 12, bell]];
+    },
+    "bell_side~hanging": null,
+    campfire_log: () => campfireBoxes("campfire_log"),
+    campfire_log_lit: () => campfireBoxes("campfire_log_lit"),
+    soul_campfire_log_lit: () => campfireBoxes("soul_campfire_log_lit"),
+    stonecutter2_side: () => [[0, 0, 0, 16, 9, 16, tx("stonecutter2_top", "stonecutter2_side", "stonecutter2_bottom")],
+      [1, 9, 7.9, 15, 16, 8.1, tx("stonecutter2_saw", "stonecutter2_saw"), { side: [1, 9, 15, 16], top: [1, 9, 15, 9.2], bottom: [1, 9, 15, 9.2] }]],   // the saw blade, a thin board across the middle
+    enchanting_table_side: () => [[0, 0, 0, 16, 12, 16, tx("enchanting_table_top", "enchanting_table_side", "enchanting_table_bottom")]],
+    endframe_top: () => [[0, 0, 0, 16, 13, 16, tx("endframe_top", "endframe_side", "end_stone" in textures ? "end_stone" : "endframe_side")]],
+    endframe_eye: () => [[0, 0, 0, 16, 13, 16, tx("endframe_top", "endframe_side", "end_stone" in textures ? "end_stone" : "endframe_side")], [4, 13, 4, 12, 16, 12, tx("endframe_eye", "endframe_eye")]],
+    daylight_detector_side: () => [[0, 0, 0, 16, 6, 16, tx("daylight_detector_top", "daylight_detector_side")]],
+    daylight_detector_inverted_top: () => [[0, 0, 0, 16, 6, 16, tx("daylight_detector_inverted_top", "daylight_detector_side")]],
+    hopper: () => {
+      const t = tx("hopper_top", "hopper_outside", "hopper_outside");
+      return [[0, 10, 0, 16, 16, 16, t], [4, 4, 4, 12, 10, 12, t], [6, 0, 6, 10, 4, 10, t]];
+    },
+    cake_side: () => [[1, 0, 1, 15, 8, 15, tx("cake_top", "cake_side", "cake_bottom")]],
+  };
+  delete MODEL_SHAPES["bell_side~hanging"];
+  // The campfire: two logs along each way, crossed, with the coals between
+  function campfireBoxes(log) {
+    const t = tx(log, log);
+    return [[1, 0, 0, 5, 4, 16, t], [11, 0, 0, 15, 4, 16, t], [0, 3, 1, 16, 7, 5, t], [0, 3, 11, 16, 7, 15, t], [5, 0, 0, 11, 1, 16, t]];
+  }
 
   function viewShapes(id, x, y, z, map) {
     const [plain, bits] = id.split("@");
@@ -5611,6 +5673,16 @@
     } else if (shape === "potted") {
       out.boxes.push(box(5 / 16, 0, 5 / 16, 11 / 16, 6 / 16, 11 / 16, viewFaces("flower_pot")));
       out.crosses.push({ tex: base, cx: 0.5, cz: 0.5, y0: 4 / 16, h: 0.75 });
+    } else if (base === "bell_side" && shape === "hanging") {
+      const bar = tx("log_big_oak" in textures ? "log_big_oak" : "planks_big_oak", "log_big_oak" in textures ? "log_big_oak" : "planks_big_oak"), bell = tx("bell_top", "bell_side", "bell_bottom");
+      for (const [x0, y0, z0, x1, y1, z1, t] of [[7, 13, 7, 9, 16, 9, bar], [5, 6, 5, 11, 13, 11, bell], [4, 4, 4, 12, 6, 12, bell]]) out.boxes.push(box(x0 / 16, y0 / 16, z0 / 16, x1 / 16, y1 / 16, z1 / 16, t));
+    } else if (!shape && MODEL_SHAPES[base]) {
+      // Blocks with a real shape, made of boxes like the game's own models (sizes in sixteenths),
+      // drawn facing south (the grid bottom) and turned with the block
+      const k = MODEL_TURNS.test(base) ? turn & 3 : 0;
+      for (const [x0, y0, z0, x1, y1, z1, tex, uv] of MODEL_SHAPES[base]())
+        out.boxes.push(turnFaces(turnBox({ ...box(x0 / 16, y0 / 16, z0 / 16, x1 / 16, y1 / 16, z1 / 16, tex), ...(uv ? { uv } : {}) }, k), k));
+      if (/^campfire_log_lit$|^soul_campfire_log_lit$/.test(base)) out.crosses.push({ tex: base === "campfire_log_lit" ? "campfire" : "soul_campfire", cx: 0.5, cz: 0.5, y0: 1 / 16, h: 1 });
     } else if (isChest(plain)) out.boxes.push(box(1 / 16, 0, 1 / 16, 15 / 16, 14 / 16, 15 / 16, faces));
     else if (/^bed/.test(base)) out.boxes.push(box(0, 0, 0, 1, 9 / 16, 1, faces));
     else if (/^farmland|^grass_path/.test(base)) out.boxes.push(box(0, 0, 0, 1, 15 / 16, 1, faces));
@@ -5686,13 +5758,15 @@
         const U0 = (name, u0, v0, u1, v1) => [uvOf(name, u0, v0), uvOf(name, u1, v0), uvOf(name, u1, v1), uvOf(name, u0, v1)];
         // a mirrored box (a door with its hinge flipped) flips its side pictures left to right
         const U = (name, u0, v0, u1, v1, side) => side && b.mirror ? U0(name, 1 - u0, v0, 1 - u1, v1) : U0(name, u0, v0, u1, v1);
+        // a model box can name the part of its picture each face shows, in sixteenths: [u0, v0, u1, v1]
+        const A = (face, name) => { const r = b.uv && (b.uv[face] || (face.length === 1 && b.uv.side)); return r ? U0(name, r[0] / 16, r[1] / 16, r[2] / 16, r[3] / 16) : null; };
         // pictures are cut to the part of the block each face covers, as in the game
-        if (!hidden(0, 1, 0)) quad(out, [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], U(b.tex.top, b.x0, b.z0, b.x1, b.z1), 1, a);
-        if (!hidden(0, -1, 0)) quad(out, [[x0, y0, z1], [x1, y0, z1], [x1, y0, z0], [x0, y0, z0]], U(b.tex.bottom, b.x0, b.z1, b.x1, b.z0), 0.5, a);
-        if (!hidden(0, 0, 1)) quad(out, [[x0, y1, z1], [x1, y1, z1], [x1, y0, z1], [x0, y0, z1]], U(tex("s"), b.x0, 1 - b.y1, b.x1, 1 - b.y0, true), 0.8, a);
-        if (!hidden(0, 0, -1)) quad(out, [[x1, y1, z0], [x0, y1, z0], [x0, y0, z0], [x1, y0, z0]], U(tex("n"), 1 - b.x1, 1 - b.y1, 1 - b.x0, 1 - b.y0, true), 0.8, a);
-        if (!hidden(1, 0, 0)) quad(out, [[x1, y1, z1], [x1, y1, z0], [x1, y0, z0], [x1, y0, z1]], U(tex("e"), 1 - b.z1, 1 - b.y1, 1 - b.z0, 1 - b.y0, true), 0.6, a);
-        if (!hidden(-1, 0, 0)) quad(out, [[x0, y1, z0], [x0, y1, z1], [x0, y0, z1], [x0, y0, z0]], U(tex("w"), b.z0, 1 - b.y1, b.z1, 1 - b.y0, true), 0.6, a);
+        if (!hidden(0, 1, 0)) quad(out, [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], A("top", b.tex.top) || U(b.tex.top, b.x0, b.z0, b.x1, b.z1), 1, a);
+        if (!hidden(0, -1, 0)) quad(out, [[x0, y0, z1], [x1, y0, z1], [x1, y0, z0], [x0, y0, z0]], A("bottom", b.tex.bottom) || U(b.tex.bottom, b.x0, b.z1, b.x1, b.z0), 0.5, a);
+        if (!hidden(0, 0, 1)) quad(out, [[x0, y1, z1], [x1, y1, z1], [x1, y0, z1], [x0, y0, z1]], A("s", tex("s")) || U(tex("s"), b.x0, 1 - b.y1, b.x1, 1 - b.y0, true), 0.8, a);
+        if (!hidden(0, 0, -1)) quad(out, [[x1, y1, z0], [x0, y1, z0], [x0, y0, z0], [x1, y0, z0]], A("n", tex("n")) || U(tex("n"), 1 - b.x1, 1 - b.y1, 1 - b.x0, 1 - b.y0, true), 0.8, a);
+        if (!hidden(1, 0, 0)) quad(out, [[x1, y1, z1], [x1, y1, z0], [x1, y0, z0], [x1, y0, z1]], A("e", tex("e")) || U(tex("e"), 1 - b.z1, 1 - b.y1, 1 - b.z0, 1 - b.y0, true), 0.6, a);
+        if (!hidden(-1, 0, 0)) quad(out, [[x0, y1, z0], [x0, y1, z1], [x0, y0, z1], [x0, y0, z0]], A("w", tex("w")) || U(tex("w"), b.z0, 1 - b.y1, b.z1, 1 - b.y0, true), 0.6, a);
       }
       if (followed) for (const c of s.crosses) {   // plants and torches: two crossed pictures
         const r = 0.45 * c.h, cx = x + c.cx, cz = z + c.cz, y0 = Y + c.y0, y1 = y0 + c.h;
