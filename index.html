@@ -1648,7 +1648,7 @@
     if (PLANT_NAMES[id]) return PLANT_NAMES[id];
     if (BED_ITEMS.includes(id) || BEDS.includes(id)) return bedName(id);
     if (CHEST_NAMES[base] && !shape) return CHEST_NAMES[base];
-    if (isDoor(id)) return doorName(id);
+    if (isDoor(id) || isDoorTop(id)) return doorName(id);
     if (shape === "stairsflip") return `${niceName(base + "~stairs")} (upside down)`;
     if (shape && shape.startsWith("amount")) return `${niceName(base)} (${shape.slice(6)})`;
     if (shape === "facingdown" || shape === "sideways") return niceName(base).replace(" (facing up)", shape === "sideways" ? " (sideways)" : " (facing down)");
@@ -1696,7 +1696,7 @@
     lava_flow: "Lava (flowing)", lava_still: "Lava (still)", water_flow: "Water (flowing)", water_still: "Water (still)",
     dispenser_front_vertical: "Dispenser (facing up)", dropper_front_vertical: "Dropper (facing up)", observer_front: "Observer (facing up)",
     pumpkin_face_off: "Carved pumpkin", barrel_top: "Barrel (facing up)", barrel_top_open: "Open barrel (facing up)",
-    glow_item_frame: "Glow item frame", item_frame: "Item frame", endframe_eye: "End portal frame (with eye)",
+    glow_item_frame: "Glow item frame", item_frame: "Item frame", endframe_eye: "End portal frame (with eye)", endframe_top: "End portal frame",
     hopper: "Hopper (facing down)", hopper_sideways: "Hopper (sideways)", pumpkin_face_on: "Jack o'lantern", trip_wire: "Tripwire", cauldron_inner: "Cauldron",
     turtle_egg_not_cracked: "Turtle egg", bell_side: "Bell", conduit_base: "Conduit", cocoa_stage_2: "Cocoa",
     piston_top_normal: "Piston (facing up)", piston_top_sticky: "Sticky piston (facing up)",
@@ -2778,8 +2778,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.11.2 beta";
+  const APP_VERSION = "0.11.3 beta";
   const WHATS_NEW = [
+    "0.11.3: The loading note shows the structure block size of the build you're on, to save the area first and load it back if you goof. End portal frames without an eye now go into game files and come back from them; door names fixed.",
     "0.11.2: A \"Loading into a world can't be undone\" note under the game file exports and in Help: how to save the area first and how to put it back.",
     "0.11.1: Three new Official packs: Overworld above ground and Nether, Overworld underground, Overworld underwater. They replace an earlier copy of the combined pack instead of adding duplicates.",
     "0.11.0: 3D uses the game's own block models for lecterns (smooth slope), cauldrons, anvils, grindstones, stonecutters, bells, campfires, lanterns, hoppers, brewing stands, composters, cakes, end rods, lightning rods, end portal frames, daylight detectors and enchanting tables. Cauldrons with water, lava or powder snow in the palette.",
@@ -3124,7 +3125,7 @@
     }
     if (BEDS.includes(base)) return bedName(base);
     if (CHEST_NAMES[base]) return CHEST_NAMES[base];   // each chest counts once, double or not
-    if (isDoor(base)) return doorName(base);
+    if (isDoor(base) || isDoorTop(base)) return doorName(base);
     if (ITEMS[base]) return ITEMS[base];
     if (TALL_PLANTS[base]) return TALL_PLANTS[base][1];
     if (BLOCK_NAMES && BLOCK_NAMES[base]) return BLOCK_NAMES[base].replace(/ \(top\)$/, "");
@@ -3543,7 +3544,7 @@
         ["Build book", "Files → Build book (print) makes a printable copy of the build you're on: a cover with its size, tags and notes, a materials list with tick boxes, then every layer with its grid, edge numbers, north and layer note. The faint layer below shows, like in the app. Print or save PDF opens the phone's print screen (pick Save as PDF there). Save book file saves the same book as a web page you can open and print anywhere."],
         ["Bedrock structure files", "Files → Export .mcstructure saves the build you're on as the file a structure block uses. Put it in a behavior pack's structures folder to load it with a structure block, or give it to HoloPrint to get an in-game hologram you can build along with. Layers that repeat are stacked that many times, optional layers are included, and alt layers are left out. It needs Bedrock 1.26.70 or newer. Door facing isn't on the grid, so a door between two blocks faces south and any other door faces east. Export pack (.mcpack) puts the builds you pick into one behavior pack: open it on your phone to import it, turn the pack on for a world (cheats on), get a structure block with /give @s structure_block, set it to Load and type stokklaga: and the name shown under each build. Import .mcstructure turns a structure file (up to 64 × 64 across) into a new build; layers that are the same are joined into one repeated layer. Blocks with no match are left empty, and the app tells you which."],
         ["Java files", "Files → Import .litematic, .schem or .nbt reads Java build files: Litematica schematics, WorldEdit and Sponge .schem files, and structure block .nbt files. Java block names and settings (stair facing, slabs, doors, torches, logs, crops) are turned into the app's blocks. Up to 64 × 64 across; blocks with no match are left empty and listed. Old .schematic files from before 1.13 aren't supported. Export .schem (WorldEdit and most tools), .litematic (Litematica, which shows it as a ghost build to follow) and .nbt (a structure block) save the build you're on, for the version picked under the buttons: Newest (26.4), 1.20.1 to 1.21.x, or 1.13 to 1.19.x (blocks newer than the version picked only show up in newer versions). Export .schematic saves it for old versions with old mods (Schematica, MCEdit, old WorldEdit on 1.7.10 to 1.12.2), and Export .nbt (1.10 to 1.12.2) saves a structure block file for those versions, no mods needed; blocks that didn't exist yet are left out and listed. All of these are made the same way as the Bedrock export: repeated layers stacked, alt layers left out."],
-        ["Loading into a world", "Loading a structure overwrites that area, and the game has no undo. Before loading, copy the world or save the same area: Bedrock /structure save before x1 y1 z1 x2 y2 z2 disk, or a Java structure block in Save mode. To undo, load \"before\" again (Bedrock /structure load before x y z) or restore the copy. /fill x1 y1 z1 x2 y2 z2 air only clears blocks (32,768 per command by default). Amulet (both editions) and MCA Selector (Java) can copy chunks back from an older save."],
+        ["Loading into a world", "Loading a structure overwrites that area, and the game has no undo. Best: with a structure block in Save mode, save the area first as before, using the build's size (shown in Files under the exports) and the same offset you'll load with. To undo, load before from the same block and offset. On Bedrock, /structure save before x1 y1 z1 x2 y2 z2 disk also works. Or restore a copy of the world. /fill x1 y1 z1 x2 y2 z2 air only clears blocks (32,768 per command by default). Amulet (both editions) and MCA Selector (Java) can copy chunks back from an older save."],
         ["Survey mode", "Tap Survey (top) to copy a build you can see in your world. The extra rows of buttons hide, the squares and palette slots get big, and a bar at the bottom has ◀ (down a layer), ▶ (up a layer, or a new blank layer past the top) and + Copy up (a new layer above that starts as a copy of this one, handy for walls). The screen stays on while you work. Tap Done to go back."],
         ["Sharing", "Files → Share current… shows three ways to send the build you're on: Share file… opens your phone's share menu (Messages, Drive, email), the QR code can be scanned by another phone's camera, and the code is one line of text you can paste in any message. To add one, use Scan QR code (it opens the camera; Use a photo instead works too) or Add shared code. Nothing is sent anywhere unless you send it, and no textures go with it."],
         ["? (this screen)", "How everything works. Tap a heading to open it."],
@@ -4099,6 +4100,7 @@
     if (base === "snow" && (shape === "carpet" || /^layers\d$/.test(shape))) return "snow_layer";
     if (base === "bell_side" && shape === "hanging") return "bell";
     if (base === "lectern" && shape === "book") return "lectern";
+    if (/^endframe_(top|eye)$/.test(base)) return "end_portal_frame";
     if (base === "cauldron_inner" && /^(water|lava|powder_snow)$/.test(shape)) return "cauldron";
     if (shape === "carpet" && base === "moss_block") return "moss_carpet";
     if (shape === "carpet" && base === "pale_moss_block") return "pale_moss_carpet";
@@ -4174,6 +4176,7 @@
     if (turnable(id) && (FRONT_TURN.test(plainId(id)) || plainId(id) === "bell_side~hanging") && has("direction"))
       set("direction", /^(bell|decorated_pot)$/.test(game) ? [2, 3, 0, 1][turn & 3] : turn & 3);
     if (/glazed_terracotta/.test(game) && has("facing_direction")) set("facing_direction", [3, 4, 2, 5][turn & 3]);
+    if (game === "end_portal_frame") set("end_portal_eye_bit", plainId(id).split("~")[0] === "endframe_eye");
     if (game === "cauldron") {
       const fill = /~(water|lava|powder_snow)$/.exec(plainId(id));
       set("fill_level", fill ? 6 : 0);
@@ -4449,13 +4452,17 @@
       titles.map(t => "stokklaga:" + structureName(t)).join(", ") + (missing.size ? ". " + missingNote(missing) : "."));
   }
   // Loading a structure into a world can't be undone, so the export spots carry this
-  function loadWarning(parent) {
+  function loadWarning(parent, sized = true) {
     const d = make("details", "loadWarn", parent);
     make("summary", "", d, "⚠ Loading into a world can't be undone");
+    // the size the exported file has: every repeat stacked, optional layers in, alt layers out (same as the export)
+    const tall = build.layers.reduce((n, l) => n + (l.alt ? 0 : l.repeat), 0), w = build.columns, dp = build.rows;
+    const size = `X ${w}, Y ${tall}, Z ${dp}`;
     const tips = [
-      "Before: copy the world, or save the same area first so you can put it back. Bedrock: /structure save before x1 y1 z1 x2 y2 z2 disk (without disk it's forgotten when you leave the world; up to 64 × 384 × 64). Java: a structure block in Save mode (up to 48 × 48 × 48).",
-      "After a mistake: load that saved \"before\" area again (Bedrock: /structure load before x y z), or restore your world copy, realm backup or server backup.",
-      "Just clearing it: /fill x1 y1 z1 x2 y2 z2 air removes the blocks but doesn't bring back what was there. One /fill changes at most 32,768 blocks by default, so do big areas in parts.",
+      `Best: save what's there first with a structure block. Place one, set it to Save, name it something like before, and enter ${sized ? `the size of "${name}": ${size} (${w} wide, ${tall} tall counting every repeated layer and layers below ground, ${dp} deep)` : "the build's size (open the build and Files shows it here)"}. Set the offset to where you'll load the build, then Save. Now switch the same structure block to Load, keep the same offset, and load the build.`,
+      "Goofed it? Load before from that same structure block with the same offset, and the original area goes back exactly where it was.",
+      (w > 48 || tall > 48 || dp > 48 ? "This build is bigger than a Java structure block's 48 × 48 × 48, so on Java save it in parts or copy the world. " : "") + "Bedrock structure blocks take up to 64 × 384 × 64. On Bedrock, /structure save before x1 y1 z1 x2 y2 z2 disk does the same by command (without disk it's forgotten when you leave the world).",
+      "Other ways back: restore a copy of the world, a realm backup or a server backup. /fill x1 y1 z1 x2 y2 z2 air only clears blocks and doesn't bring back what was there (32,768 blocks per command by default).",
       "Advanced: world editors such as Amulet (Java and Bedrock) or MCA Selector (Java only) can copy chunks back from an older save."];
     for (const t of tips) make("p", "", d, t);
     return d;
@@ -4464,7 +4471,7 @@
     save();
     const body = openScreen("Export pack");
     make("p", "", body, "Pick the builds to put in one behavior pack (.mcpack). Open the file on your phone to import it into Minecraft, turn the pack on for a world, and load each build with a structure block. Each one's name to type is shown below it.");
-    loadWarning(body);
+    loadWarning(body, false);
     const bar = make("div", "bar", body);
     const boxes = [];
     make("button", "", bar, "Select all").onclick = () => boxes.forEach(b => b.checked = true);
@@ -4535,6 +4542,7 @@
         if (inner && inner !== "none" && POTTABLE.test(plainId(inner))) return `${plainId(inner)}~potted`;
       }
       if (game === "stonecutter_block" && have("stonecutter2_side")) return "stonecutter2_side";
+      if (game === "end_portal_frame" && have("endframe_top")) return s.end_portal_eye_bit ? "endframe_eye" : "endframe_top";
       if (game === "lectern" && ours.has("lectern")) return s.stokklaga_book || s.has_book ? "lectern~book" : "lectern";
       // Blueprints look down from the top: grass and paths show their top picture
       if (game === "grass_block" && have("grass_top")) return "grass_top";
@@ -4780,6 +4788,7 @@
     if (/^(beehive|bee_nest|chiseled_bookshelf|loom|grindstone|tripwire_hook)$/.test(name) && p.facing) states.direction = Math.max(0, ["south", "west", "north", "east"].indexOf(p.facing));
     if (/^(decorated_pot|bell)$/.test(name) && p.facing) states.direction = Math.max(0, ["north", "east", "south", "west"].indexOf(p.facing));
     if (/campfire$/.test(name) && p.lit) states.extinguished = p.lit === "false";
+    if (name === "end_portal_frame" && p.eye) states.end_portal_eye_bit = p.eye === "true";
     if (/^(water|lava|powder_snow)_cauldron$/.test(javaName.replace(/^minecraft:/, ""))) {
       const liquid = javaName.replace(/^minecraft:/, "").replace(/_cauldron$/, "");
       states.cauldron_liquid = liquid; states.fill_level = liquid === "lava" ? 6 : Math.round(Number(p.level || 3) * 2);
@@ -4973,6 +4982,7 @@
     let name = game, props = {};
     const v = key => s[key] && s[key].value;
     if (/^lit_(furnace|smoker|blast_furnace|redstone_lamp|redstone_ore|deepslate_redstone_ore)$/.test(name)) { name = name.slice(4); props.lit = "true"; }
+    if (name === "end_portal_frame") props.eye = String(!!v("end_portal_eye_bit"));
     let double = false;
     if (/_double_slab$/.test(name)) { name = name.replace(/_double_slab$/, "_slab"); double = true; }
     if (name === "wall_sign") name = "oak_wall_sign";
