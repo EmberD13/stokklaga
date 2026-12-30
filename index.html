@@ -2818,8 +2818,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.11.22 beta";
+  const APP_VERSION = "0.11.23 beta";
   const WHATS_NEW = [
+    "0.11.23: plain waxed copper and unlit copper bulbs come in right from Bedrock files.",
     "0.11.22: Bedrock files keep bed colors both ways; waxed copper, lit copper bulbs and flowing water come in right; 3D draws beds in every color, flower pots, decorated pots, tripwire, tripwire hooks and sideways hoppers with real shapes.",
     "0.11.21: How to use opens when StokkLaga starts, with a box to stop it; Help → Report a bug or suggest an idea (GitHub forms or email); the crash box can email its report.",
     "0.11.20: new official pack: Ancient city (53 builds).",
@@ -4701,8 +4702,14 @@
     const missing = new Set();
     const have = id => !!(textures[id] || id.includes("~") && textures[id.split("~")[0]]);
     const special = (game, s) => {
-      if (/^waxed_/.test(game)) return special(game.slice(6), s) || known.get(game.slice(6)) || null;   // wax doesn't change the look
-      if (/copper_bulb$/.test(game) && s.lit && have(game + "_lit")) return game + "_lit";
+      if (/^waxed_/.test(game)) {   // wax doesn't change the look
+        const bare = game === "waxed_copper" ? "copper_block" : game.slice(6);
+        return special(bare, s) || known.get(bare) || null;
+      }
+      if (/copper_bulb$/.test(game)) {   // lit or not
+        if (s.lit && have(game + "_lit")) return game + "_lit";
+        if (!s.lit && have(game)) return game;
+      }
       if (game === "flowing_water") return have("water_flow") ? "water_flow" : have("water_still") ? "water_still" : null;
       if (game === "flowing_lava") return have("lava_flow") ? "lava_flow" : have("lava_still") ? "lava_still" : null;
       if (game === "flower_pot" && s.stokklaga_plant) {
