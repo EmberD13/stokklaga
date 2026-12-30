@@ -1081,8 +1081,11 @@
   // Blocks whose front or pieces face a way (hold turns them). Their picture's top points away from the front,
   // so unturned the front faces the bottom of the grid (south), like furnaces.
   const FRONT_TURN = /^(pumpkin_face_(off|on)|anvil_base|lectern|loom_front|(beehive|bee_nest)_front(_honey)?|(soul_)?campfire_log(_lit)?|chiseled_bookshelf_\w+|decorated_pot_side|endframe_eye|endframe_top|\w+_shelf|stonecutter2_side|vault_front_off|calibrated_sculk_sensor_input_side|grindstone_side)$/;
+  // Standing signs, banners and heads on the floor turn in 16 steps, like the game: @0 faces south,
+  // @4 west, @8 north, @12 east (each step is 22.5 degrees clockwise)
+  const SIXTEEN = id => { const p = plainId(id); return !p.includes("~") && (/_sign$/.test(p) && !/hanging/.test(p) && !!NEW_ITEMS[p] || /_banner$/.test(p) || !!HEADS[p]); };
   const PETALS = /^(leaf_litter|wildflowers|pink_petals)~amount\d$/;
-  const turnable = id => FRONT_TURN.test(plainId(id)) || PETALS.test(plainId(id)) || /glazed_terracotta|~stairs(flip)?$|~sideways$|~sidelog$|~wallsign$|^hopper_sideways$|^(furnace|smoker|blast_furnace)_front_(on|off)$|^crafter_(north|south|east|west)$|^(repeater|comparator)_on~/.test(id) || hangs(id) || isTrapdoor(id) || isChest(id);
+  const turnable = id => SIXTEEN(id) || FRONT_TURN.test(plainId(id)) || PETALS.test(plainId(id)) || /glazed_terracotta|~stairs(flip)?$|~sideways$|~sidelog$|~wallsign$|^hopper_sideways$|^(furnace|smoker|blast_furnace)_front_(on|off)$|^crafter_(north|south|east|west)$|^(repeater|comparator)_on~/.test(id) || hangs(id) || isTrapdoor(id) || isChest(id);
   // For a torch, lever or button the number is the wall it hangs on: 1 top, 2 right, 3 bottom, 4 left. None means floor.
   const WALL_TURN = [0, 180, 270, 0, 90];
 
@@ -1091,7 +1094,7 @@
     if (isTwoTall(id) && !element.closest("#grid, .bookGrid")) return paintDoor(element, id);   // palette: the whole door or plant
     const turn = Number(id.split("@")[1]) || 0;
     const torch = hangs(id);
-    const degrees = torch ? WALL_TURN[turn] : isStair(id) ? 0 : (turn % 4) * 90;   // stairs draw their own bar
+    const degrees = torch ? WALL_TURN[turn] : isStair(id) ? 0 : SIXTEEN(id) ? (turn % 16) * 22.5 : (turn % 4) * 90;   // stairs draw their own bar
     element.style.transform = degrees ? `rotate(${degrees}deg)` : "";
     if (isDoor(id) || isDoorTop(id)) element.style.transform = turn & 1 ? "scaleX(-1)" : "";   // hinge on the other side
     if (isChest(id) && (links === 1 || links === 2)) return paintChestHalf(element, id, links);
@@ -2345,6 +2348,11 @@
     if (isDoorTop(plain)) { flipDoor(layer, i); return turned(); }
     if (isTrapdoor(plain) && !quiet) return trapdoorMenu(i);
     if (PETALS.test(plain) && !quiet) return petalMenu(i);
+    if (SIXTEEN(plain)) {   // one step of 16 (22.5 degrees) clockwise
+      const next = ((Number(turn) || 0) + 1) % 16;
+      layer.cells[i] = next ? `${plain}@${next}` : plain;
+      return turned();
+    }
     const amount = /^(.+)~amount(\d)$/.exec(plain);
     if (amount) { layer.cells[i] = `${amount[1]}~amount${amount[2] % 4 + 1}`; return turned(); }   // one more piece, 4 goes back to 1
     if (plain === "snow~carpet" || /^snow~layers\d$/.test(plain)) {   // one more layer of snow, 8 goes back to 1
@@ -2735,8 +2743,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.10.0 beta";
+  const APP_VERSION = "0.10.1 beta";
   const WHATS_NEW = [
+    "0.10.1: standing signs, banners and heads turn in 16 steps like the game (hold turns one step); Bedrock and Java files keep it (heads: Java only).",
     "0.10.0: more blocks turn: leaf litter, wildflowers and pink petals (hold: one more piece or turn), carved pumpkins, jack o'lanterns, anvils, lecterns, looms, beehives, bee nests, campfires, chiseled bookshelves, decorated pots, end portal frames, shelves, stonecutters, vaults, calibrated sculk sensors and grindstones; the direction and number of pieces go into Bedrock and Java files.",
     "0.9.9: five new official packs, New villages (Java 1.14+ / Bedrock 1.11+): Plains, Desert, Savanna, Snowy and Taiga, 208 builds with notes; roads come as one build per shape.",
     "0.9.8: snow at every height, 1 to 8 layers (hold a snow layer to add one); Materials counts each layer, 3D shows the height, and Bedrock and Java files keep it.",
@@ -3238,11 +3247,13 @@
     if (how === "turn") {
       if (isDoor(plain) || isDoorTop(plain)) return id;               // doors keep their hinge and inside
       if (hangs(plain)) n = n ? n % 4 + 1 : 0;                         // 1 top, 2 right, 3 bottom, 4 left; 0 the middle
+      else if (SIXTEEN(plain)) n = (n + 4) % 16;                       // a quarter is 4 of its 16 steps
       else if (isTrapdoor(plain)) n = (n & ~3) | ((n + 1) & 3);       // keep top half and open
       else n = (n + 1) % 4;
     } else {
       if (isDoor(plain) || isDoorTop(plain)) n ^= 1;                   // the hinge goes to the other side
       else if (hangs(plain)) n = n === 2 ? 4 : n === 4 ? 2 : n;
+      else if (SIXTEEN(plain)) n = (16 - n) % 16;
       else if (isStair(plain)) n = (6 - n) % 4;                        // unturned faces left: left and right swap
       else if (/~sidelog$/.test(plain)) n = n;                         // a log lying down still lies the same way
       else if (isTrapdoor(plain)) n = (n & ~3) | ((4 - (n & 3)) & 3);
@@ -4079,6 +4090,11 @@
     if (hangs(id) && has("torch_facing_direction")) set("torch_facing_direction", ["top", "north", "east", "south", "west"][turn] || "top");   // the side its wall is on
     if (has("pillar_axis")) set("pillar_axis", shape === "sidelog" || shape === "sideways" ? (turn & 1 ? "x" : "z") : "y");
     if (has("growth")) set("growth", game === "sweet_berry_bush" ? 3 : 7);
+    if (SIXTEEN(id)) {
+      set("ground_sign_direction", turn & 15);
+      set("facing_direction", 1);                                   // a head on the floor (its turn is kept in the block's extra data)
+      Object.defineProperty(states, "javaRotation", { value: turn & 15, enumerable: false });
+    }
     const petals = /~amount(\d)$/.exec(plainId(id));
     if (petals && /^(leaf_litter|wildflowers|pink_petals)$/.test(game)) set("growth", Number(petals[1]) - 1);   // 0 = one piece
     if (turnable(id) && FRONT_TURN.test(plainId(id)) && has("direction")) set("direction", turn & 3);   // 0 south, 1 west, 2 north, 3 east
@@ -4382,6 +4398,10 @@
       const game = entry.name.replace(/^minecraft:/, ""), s = entry.states || {};
       if (/^(air|structure_void|light_block.*)$/.test(game)) return "none";
       let id = special(game, s) || known.get(game);
+      if (id && SIXTEEN(id)) {   // signs, banners and heads standing on the floor: 16 steps
+        const n = "ground_sign_direction" in s ? s.ground_sign_direction & 15 : (s.stokklaga_rotation || 0) & 15;
+        return n ? `${plainId(id)}@${n}` : plainId(id);
+      }
       if (id && /^(un)?powered_(repeater|comparator)$/.test(game)) {
         const turn = ["south", "west", "north", "east"].indexOf(s["minecraft:cardinal_direction"]);
         return turn > 0 ? `${id}@${turn}` : id;
@@ -4530,6 +4550,10 @@
     }
     if (/repeater$/.test(name) && p.delay) states.repeater_delay = Number(p.delay) - 1;
     if (name === "snow_layer" && p.layers) states.height = Number(p.layers) - 1;
+    if (p.rotation !== undefined && !/wall/.test(javaName)) {
+      states.ground_sign_direction = Number(p.rotation) & 15;
+      Object.defineProperty(states, "stokklaga_rotation", { value: Number(p.rotation) & 15, enumerable: false });
+    }
     if (/^(leaf_litter|wildflowers|pink_petals)$/.test(name)) states.growth = Number(p.segment_amount || p.flower_amount || 1) - 1;
     if (/^(beehive|bee_nest|chiseled_bookshelf|decorated_pot|loom|grindstone)$/.test(name) && p.facing) states.direction = Math.max(0, ["south", "west", "north", "east"].indexOf(p.facing));
     if (/comparator$/.test(name) && p.mode) states.output_subtract_bit = p.mode === "subtract";
@@ -4736,6 +4760,7 @@
       props.open = "false";
     } else if ("minecraft:cardinal_direction" in s) props.facing = v("minecraft:cardinal_direction");
     if (/^(beehive|bee_nest|chiseled_bookshelf|decorated_pot|loom|grindstone)$/.test(name) && "direction" in s) props.facing = ["south", "west", "north", "east"][v("direction") & 3];
+    if ("javaRotation" in s && /_sign$|_banner$|_head$|_skull$/.test(name) && !/wall/.test(name)) props.rotation = String(s.javaRotation);
     if (/^(leaf_litter|wildflowers|pink_petals)$/.test(name)) props[name === "leaf_litter" ? "segment_amount" : "flower_amount"] = String(Math.min(4, (v("growth") || 0) + 1));
     if ("torch_facing_direction" in s) {
       const f = v("torch_facing_direction");
@@ -4756,7 +4781,7 @@
     if (name === "comparator") props.mode = v("output_subtract_bit") ? "subtract" : "compare";
     if (name === "barrel") props.open = String(!!v("open_bit"));
     if ("facing_direction" in s && /_wall_sign$/.test(name)) props.facing = ["down", "up", "north", "south", "west", "east"][v("facing_direction")] || "south";
-    else if ("facing_direction" in s && name !== "ladder" && !/trapdoor$/.test(name))
+    else if ("facing_direction" in s && name !== "ladder" && !/trapdoor$|_head$|_skull$/.test(name))
       props.facing = ["down", "up", "north", "south", "west", "east"][v("facing_direction")] || "up";
     if (name === "snow") props.layers = String((v("height") || 0) + 1);
     if ("pillar_axis" in s) props.axis = v("pillar_axis");
