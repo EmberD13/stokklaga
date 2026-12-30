@@ -2814,8 +2814,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.11.18 beta";
+  const APP_VERSION = "0.11.19 beta";
   const WHATS_NEW = [
+    "0.11.19: single candles draw as small candles in 3D too.",
     "0.11.18: 3D draws candles, repeaters, comparators, sculk sensors and fire with the game's shapes; heads are solid cubes that turn; redstone dust lies flat; sideways pistons and polished basalt show the right sides; grass blocks have dirt sides.",
     "0.11.17: Redstone lamps come in lit or unlit as saved; heads on the floor keep their turn in Bedrock files.",
     "0.11.16: Old villages TU58-TU59: both wells end in \"(start)\" with full generation notes for that version.",
@@ -5970,9 +5971,9 @@
     } else if (shape === "potted") {
       out.boxes.push(box(5 / 16, 0, 5 / 16, 11 / 16, 6 / 16, 11 / 16, viewFaces("flower_pot")));
       out.crosses.push({ tex: base, cx: 0.5, cz: 0.5, y0: 4 / 16, h: 0.75 });
-    } else if (/candle(_lit)?$/.test(base) && /^amount[1-4]$/.test(shape || "")) {
+    } else if (/candle(_lit)?$/.test(base) && /^amount[1-4]$/.test(shape || "amount1")) {   // a plain candle id is one candle
       // candles: the game's 1 to 4 small candles, in this candle's own color
-      out.quads = modelQuads(JAVA_MODELS["candle~" + shape][1].map(([a, b, t, fs]) =>
+      out.quads = modelQuads(JAVA_MODELS["candle~" + (shape || "amount1")][1].map(([a, b, t, fs]) =>
         [a, b, t, Object.fromEntries(Object.entries(fs).map(([k, [ar, , sp]]) => [k, [ar, base, sp]]))]), 0);
     } else if (plain === "redstone_dust_line" || plain === "redstone_dust_cross" || plain === "redstone_dust_dot") {
       out.quads = modelQuads([[[0, 0.25, 0], [16, 0.25, 16], null, { u: [[0, 0, 16, 16], base, 0], d: [[0, 0, 16, 16], base, 0] }]], turn & 1);
