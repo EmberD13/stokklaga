@@ -755,6 +755,7 @@
     if (AMOUNT_PLANTS.test(id)) return [1, 2, 3, 4].map(n => `${id}~amount${n}`);
     if (id === "bell_side") return ["bell_side~hanging"];   // a bell hanging from the block above
     if (id === "lectern") return ["lectern~book"];          // a lectern with a book on it
+    if (id === "cauldron_inner") return ["cauldron_inner~water", "cauldron_inner~lava", "cauldron_inner~powder_snow"];   // full cauldrons
     if (id === "moss_block" || id === "pale_moss_block") return [...packShapes(id).filter(x => !/~carpet$/.test(x)), `${id}~carpet`];
     if (POTTABLE.test(id)) return [`${id}~potted`];
     if (FACING[id]) return [`${id}~facingdown`, `${id}~sideways`];
@@ -1116,6 +1117,10 @@
     element.dataset.block = key;
     if (id === "none") { element.style.backgroundImage = "none"; return; }
     const built = BEDS.includes(base);
+    if (base === "cauldron_inner" && /^(water|lava|powder_snow)$/.test(shape)) return paintWithArt(element, plainId(id), "cauldron_inner", (pen, size) => {
+      pen.fillStyle = { water: "rgba(63, 118, 228, 0.85)", lava: "rgba(217, 100, 21, 0.95)", powder_snow: "rgba(248, 253, 253, 0.95)" }[shape];
+      pen.fillRect(size * 2 / 16, size * 2 / 16, size * 12 / 16, size * 12 / 16);
+    });
     if (base === "lectern" && shape === "book") return paintWithArt(element, plainId(id), "lectern", (pen, size) => {
       // an open book on top: two cream pages with a brown cover round them
       const u = size / 16;
@@ -1659,6 +1664,7 @@
     if (id === "snow~carpet") return "Snow layer";
     if (id === "bell_side~hanging") return "Bell (hanging)";
     if (id === "lectern~book") return "Lectern (with book)";
+    if (/^cauldron_inner~/.test(id)) return `Cauldron (${{ water: "water", lava: "lava", powder_snow: "powder snow" }[id.split("~")[1]]})`;
     if (base === "snow" && /^layers\d$/.test(shape)) return `Snow layers (${shape.slice(6)})`;
     if (shape === "carpet") {
       const color = base.replace(/^wool_colored_|_wool$/g, "").replace("silver", "light gray").replace(/_/g, " ");
@@ -1721,6 +1727,7 @@
     if (id === "snow~carpet" || /^snow~layers\d$/.test(id)) return "Nature";
     if (id === "bell_side~hanging") return category("bell_side");
     if (id === "lectern~book") return category("lectern");
+    if (/^cauldron_inner~/.test(id)) return category("cauldron_inner");
     if (/~carpet$/.test(id)) return "Color";
     if (/~(fence|wall|gate)$/.test(id)) return "Fences and walls";
     if (/~(plate|button)$/.test(id)) return "Plates and buttons";
@@ -1770,6 +1777,8 @@
   const GAME_COLORS = [[/^redstone_dust_(line|cross)$/, [255, 51, 0]], [/^double_plant_(grass|fern)_(top|bottom)$/, [146, 188, 89]], [/^leaf_litter$/, [160, 125, 75]],
     [/^(pumpkin|melon)_stem_(connected|disconnected)$/, [224, 199, 28]]];   // grown stems: the game's code colors them this yellow
   async function prepareTextures() {
+    // Keep the pack's own block pictures for 3D models before some are swapped for item pictures below
+    for (const k of [...Object.keys(ITEM_ART), ...Object.keys(NEW_ITEMS), "campfire_log", "campfire_log_lit", "soul_campfire_log_lit"]) if (textures[k] && !RAW_ART[k]) RAW_ART[k] = textures[k];
     useCarried();
     const picture = async data => { const p = new Image(); p.src = data; await p.decode(); return p; };
     // Plains: temperature 0.8, rainfall 0.4, so the game reads a colormap at x 51, y 173.
@@ -2002,6 +2011,7 @@
   // Banner colors, and the wool picture whose color each one takes
   const BANNER_COLORS = ["white", "orange", "magenta", "light_blue", "yellow", "lime", "pink", "gray", "light_gray", "cyan", "purple", "blue", "brown", "green", "red", "black"];
   // Block picture → the pack's item picture (textures/items) that shows the whole block
+  const RAW_ART = {};   // the pack's own pictures of blocks whose palette square uses the item picture
   const ITEM_ART = {
     campfire_log_lit: "campfire", soul_campfire_log_lit: "soul_campfire", chain2: "chain", copper_chain2: "copper_chain",
     exposed_copper_chain2: "exposed_copper_chain", weathered_copper_chain2: "weathered_copper_chain", oxidized_copper_chain2: "oxidized_copper_chain",
@@ -2765,8 +2775,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.10.11 beta";
+  const APP_VERSION = "0.11.0 beta";
   const WHATS_NEW = [
+    "0.11.0: 3D uses the game's own block models for lecterns (smooth slope), cauldrons, anvils, grindstones, stonecutters, bells, campfires, lanterns, hoppers, brewing stands, composters, cakes, end rods, lightning rods, end portal frames, daylight detectors and enchanting tables. Cauldrons with water, lava or powder snow in the palette.",
     "0.10.11: Game files keep the turn of glazed terracotta and the lie of bone blocks; damaged anvils and light gray glazed terracotta come in.",
     "0.10.10: 3D chests have their front, side and lid pictures and a latch that stands out; double chests share one latch on the seam.",
     "0.10.9: Lectern (with book) in the palette (hold the lectern square's list or search \"lectern\"); the book is kept in Bedrock and Java files.",
@@ -3093,6 +3104,7 @@
     if (base === "snow" && (shape === "carpet" || /^layers\d$/.test(shape))) return "Snow layer";   // one item per layer
     if (base === "bell_side") return "Bell";
     if (base === "lectern") return "Lectern";
+    if (base === "cauldron_inner") return "Cauldron";
     if (shape === "potted") return base === "bamboo_sapling" ? "Bamboo" : shopName(base);
     if (shape && /^(repeater|comparator)_on$/.test(base)) return base === "repeater_on" ? "Repeater" : "Comparator";
     if (shape) {
@@ -4075,6 +4087,7 @@
     if (base === "snow" && (shape === "carpet" || /^layers\d$/.test(shape))) return "snow_layer";
     if (base === "bell_side" && shape === "hanging") return "bell";
     if (base === "lectern" && shape === "book") return "lectern";
+    if (base === "cauldron_inner" && /^(water|lava|powder_snow)$/.test(shape)) return "cauldron";
     if (shape === "carpet" && base === "moss_block") return "moss_carpet";
     if (shape === "carpet" && base === "pale_moss_block") return "pale_moss_carpet";
     if (/_banner$/.test(base) && !shape) return "standing_banner";
@@ -4149,6 +4162,11 @@
     if (turnable(id) && (FRONT_TURN.test(plainId(id)) || plainId(id) === "bell_side~hanging") && has("direction"))
       set("direction", /^(bell|decorated_pot)$/.test(game) ? [2, 3, 0, 1][turn & 3] : turn & 3);
     if (/glazed_terracotta/.test(game) && has("facing_direction")) set("facing_direction", [3, 4, 2, 5][turn & 3]);
+    if (game === "cauldron") {
+      const fill = /~(water|lava|powder_snow)$/.exec(plainId(id));
+      set("fill_level", fill ? 6 : 0);
+      set("cauldron_liquid", fill ? fill[1] : "water");
+    }
     if (has("extinguished")) set("extinguished", !/_lit$/.test(plainId(id).split("~")[0]));
     if (game === "sweet_berry_bush") { const m = /stage(\d)/.exec(id); set("growth", m ? Number(m[1]) : 3); }
     if (/^(red|brown)_mushroom_block$/.test(game)) set("huge_mushroom_bits", /inside/.test(id) ? 0 : /stem/.test(id) ? 15 : 14);
@@ -4501,6 +4519,7 @@
       if (game === "bell" && s.attachment === "hanging" && ours.has("bell_side~hanging")) return "bell_side~hanging";
       if (game === "lava" && have("lava_still")) return "lava_still";
       if (game === "podzol" && have("dirt_podzol_top")) return "dirt_podzol_top";
+      if (game === "cauldron" && ours.has("cauldron_inner")) return s.fill_level > 0 && /^(water|lava|powder_snow)$/.test(s.cauldron_liquid || "water") ? `cauldron_inner~${s.cauldron_liquid || "water"}` : "cauldron_inner";
       if (/^(chipped|damaged)_anvil$/.test(game) && ours.has("anvil_base")) return "anvil_base";
       if (game === "bone_block" && have("bone_block_side")) {   // like logs: the end picture standing up, the bark lying down
         const axis = s.pillar_axis || "y";
@@ -4736,6 +4755,10 @@
     if (/^(beehive|bee_nest|chiseled_bookshelf|loom|grindstone|tripwire_hook)$/.test(name) && p.facing) states.direction = Math.max(0, ["south", "west", "north", "east"].indexOf(p.facing));
     if (/^(decorated_pot|bell)$/.test(name) && p.facing) states.direction = Math.max(0, ["north", "east", "south", "west"].indexOf(p.facing));
     if (/campfire$/.test(name) && p.lit) states.extinguished = p.lit === "false";
+    if (/^(water|lava|powder_snow)_cauldron$/.test(javaName.replace(/^minecraft:/, ""))) {
+      const liquid = javaName.replace(/^minecraft:/, "").replace(/_cauldron$/, "");
+      states.cauldron_liquid = liquid; states.fill_level = liquid === "lava" ? 6 : Math.round(Number(p.level || 3) * 2);
+    }
     if (name === "lectern" && p.has_book === "true") Object.defineProperty(states, "stokklaga_book", { value: true, enumerable: false });
     if (name === "sweet_berry_bush" && p.age !== undefined) states.growth = Number(p.age);
     if (name === "lever" && p.face) states.lever_direction = p.face === "wall" ? p.facing || "north"
@@ -4952,6 +4975,11 @@
     if (/^(decorated_pot|bell)$/.test(name) && "direction" in s) props.facing = ["north", "east", "south", "west"][v("direction") & 3];
     if ("extinguished" in s) props.lit = String(!v("extinguished"));
     if (name === "sweet_berry_bush" && "growth" in s) props.age = String(Math.min(3, v("growth")));
+    if (name === "cauldron" && v("fill_level") > 0) {
+      const liquid = v("cauldron_liquid") || "water";
+      name = liquid + "_cauldron";
+      if (liquid !== "lava") props.level = String(Math.max(1, Math.min(3, Math.round(v("fill_level") / 2))));
+    }
     if (name === "lever" && "lever_direction" in s) {
       const d = v("lever_direction");
       if (/^(up|down)_/.test(d)) { props.face = d.startsWith("up") ? "floor" : "ceiling"; props.facing = /east_west/.test(d) ? "east" : "north"; }
@@ -5586,6 +5614,49 @@
     return uv ? { ...b, tex: t, uv } : { ...b, tex: t };
   };
   const tx = (top, side, bottom = top, more = {}) => ({ top, side, bottom, ...more });
+  // Shapes measured from the game's own block models (Java Edition 26.4.1): per block, the turn the model needs
+  // for facing south, then its boxes as [from, to, tilt, faces]. All sizes are in sixteenths of a block;
+  // a tilt is [axis 0 x / 1 y / 2 z, angle, origin]; a face is [picture area or null, picture, picture turn].
+  const JAVA_MODELS = {"lectern":[180,[[[0,0,0],[16,2,16],null,{"n":[[0,14,16,16],"lectern_base",0],"e":[[0,6,16,8],"lectern_base",0],"s":[[0,6,16,8],"lectern_base",0],"w":[[0,6,16,8],"lectern_base",0],"u":[[0,0,16,16],"lectern_base",180],"d":[[0,0,16,16],"planks_oak",0]}],[[4,2,4],[12,15,12],null,{"n":[[0,0,8,13],"lectern_front",0],"e":[[2,16,15,8],"lectern_sides",90],"s":[[8,3,16,16],"lectern_front",0],"w":[[2,8,15,16],"lectern_sides",90]}],[[0.0125,12,3],[15.9875,16,16],[0,-22.5,8,8,8],{"n":[[0,0,16,4],"lectern_sides",0],"e":[[0,4,13,8],"lectern_sides",0],"s":[[0,4,16,8],"lectern_sides",0],"w":[[0,4,13,8],"lectern_sides",0],"u":[[0,1,16,14],"lectern_top",180],"d":[[0,0,16,13],"planks_oak",0]}]]],"cauldron_inner":[0,[[[0,3,0],[2,16,16],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"u":[null,"cauldron_top",0],"d":[null,"cauldron_inner",0]}],[[2,3,2],[14,4,14],null,{"u":[null,"cauldron_inner",0],"d":[null,"cauldron_inner",0]}],[[14,3,0],[16,16,16],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"u":[null,"cauldron_top",0],"d":[null,"cauldron_inner",0]}],[[2,3,0],[14,16,2],null,{"n":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"u":[null,"cauldron_top",0],"d":[null,"cauldron_inner",0]}],[[2,3,14],[14,16,16],null,{"n":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"u":[null,"cauldron_top",0],"d":[null,"cauldron_inner",0]}],[[0,0,0],[4,3,2],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[0,0,2],[2,3,4],null,{"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[12,0,0],[16,3,2],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[14,0,2],[16,3,4],null,{"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[0,0,14],[4,3,16],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[0,0,12],[2,3,14],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[12,0,14],[16,3,16],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[14,0,12],[16,3,14],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}]]],"cauldron_inner~water":[0,[[[0,3,0],[2,16,16],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"u":[null,"cauldron_top",0],"d":[null,"cauldron_inner",0]}],[[2,3,2],[14,4,14],null,{"u":[null,"cauldron_inner",0],"d":[null,"cauldron_inner",0]}],[[14,3,0],[16,16,16],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"u":[null,"cauldron_top",0],"d":[null,"cauldron_inner",0]}],[[2,3,0],[14,16,2],null,{"n":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"u":[null,"cauldron_top",0],"d":[null,"cauldron_inner",0]}],[[2,3,14],[14,16,16],null,{"n":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"u":[null,"cauldron_top",0],"d":[null,"cauldron_inner",0]}],[[0,0,0],[4,3,2],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[0,0,2],[2,3,4],null,{"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[12,0,0],[16,3,2],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[14,0,2],[16,3,4],null,{"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[0,0,14],[4,3,16],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[0,0,12],[2,3,14],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[12,0,14],[16,3,16],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[14,0,12],[16,3,14],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[2,4,2],[14,15,14],null,{"u":[null,"water_still",0]}]]],"cauldron_inner~lava":[0,[[[0,3,0],[2,16,16],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"u":[null,"cauldron_top",0],"d":[null,"cauldron_inner",0]}],[[2,3,2],[14,4,14],null,{"u":[null,"cauldron_inner",0],"d":[null,"cauldron_inner",0]}],[[14,3,0],[16,16,16],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"u":[null,"cauldron_top",0],"d":[null,"cauldron_inner",0]}],[[2,3,0],[14,16,2],null,{"n":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"u":[null,"cauldron_top",0],"d":[null,"cauldron_inner",0]}],[[2,3,14],[14,16,16],null,{"n":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"u":[null,"cauldron_top",0],"d":[null,"cauldron_inner",0]}],[[0,0,0],[4,3,2],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[0,0,2],[2,3,4],null,{"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[12,0,0],[16,3,2],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[14,0,2],[16,3,4],null,{"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[0,0,14],[4,3,16],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[0,0,12],[2,3,14],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[12,0,14],[16,3,16],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[14,0,12],[16,3,14],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[2,4,2],[14,15,14],null,{"u":[null,"lava_still",0]}]]],"cauldron_inner~powder_snow":[0,[[[0,3,0],[2,16,16],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"u":[null,"cauldron_top",0],"d":[null,"cauldron_inner",0]}],[[2,3,2],[14,4,14],null,{"u":[null,"cauldron_inner",0],"d":[null,"cauldron_inner",0]}],[[14,3,0],[16,16,16],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"u":[null,"cauldron_top",0],"d":[null,"cauldron_inner",0]}],[[2,3,0],[14,16,2],null,{"n":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"u":[null,"cauldron_top",0],"d":[null,"cauldron_inner",0]}],[[2,3,14],[14,16,16],null,{"n":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"u":[null,"cauldron_top",0],"d":[null,"cauldron_inner",0]}],[[0,0,0],[4,3,2],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[0,0,2],[2,3,4],null,{"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[12,0,0],[16,3,2],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[14,0,2],[16,3,4],null,{"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[0,0,14],[4,3,16],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[0,0,12],[2,3,14],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[12,0,14],[16,3,16],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"s":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[14,0,12],[16,3,14],null,{"n":[null,"cauldron_side",0],"e":[null,"cauldron_side",0],"w":[null,"cauldron_side",0],"d":[null,"cauldron_bottom",0]}],[[2,4,2],[14,15,14],null,{"u":[null,"powder_snow",0]}]]],"anvil_base":[0,[[[2,0,2],[14,4,14],null,{"d":[[2,2,14,14],"anvil_base",180],"u":[[2,2,14,14],"anvil_base",180],"n":[[2,12,14,16],"anvil_base",0],"s":[[2,12,14,16],"anvil_base",0],"w":[[0,2,4,14],"anvil_base",90],"e":[[4,2,0,14],"anvil_base",270]}],[[4,4,3],[12,5,13],null,{"u":[[4,3,12,13],"anvil_base",180],"n":[[4,11,12,12],"anvil_base",0],"s":[[4,11,12,12],"anvil_base",0],"w":[[4,3,5,13],"anvil_base",90],"e":[[5,3,4,13],"anvil_base",270]}],[[6,5,4],[10,10,12],null,{"n":[[6,6,10,11],"anvil_base",0],"s":[[6,6,10,11],"anvil_base",0],"w":[[5,4,10,12],"anvil_base",90],"e":[[10,4,5,12],"anvil_base",270]}],[[3,10,0],[13,16,16],null,{"d":[[3,0,13,16],"anvil_base",180],"u":[[3,0,13,16],"anvil_top_damaged_0",180],"n":[[3,0,13,6],"anvil_base",0],"s":[[3,0,13,6],"anvil_base",0],"w":[[10,0,16,16],"anvil_base",90],"e":[[16,0,10,16],"anvil_base",270]}]]],"grindstone_side":[180,[[[12,0,6],[14,7,10],null,{"n":[[2,9,4,16],"log_big_oak",0],"e":[[10,16,6,9],"log_big_oak",0],"s":[[12,9,14,16],"log_big_oak",0],"w":[[6,9,10,16],"log_big_oak",0],"d":[[12,6,14,10],"log_big_oak",0]}],[[2,0,6],[4,7,10],null,{"n":[[12,9,14,16],"log_big_oak",0],"e":[[10,16,6,9],"log_big_oak",0],"s":[[2,9,4,16],"log_big_oak",0],"w":[[6,9,10,16],"log_big_oak",0],"d":[[2,6,4,10],"log_big_oak",0]}],[[12,7,5],[14,13,11],null,{"n":[[6,0,8,6],"grindstone_pivot",0],"e":[[0,0,6,6],"grindstone_pivot",0],"s":[[6,0,8,6],"grindstone_pivot",0],"u":[[8,0,10,6],"grindstone_pivot",0],"d":[[8,0,10,6],"grindstone_pivot",0]}],[[2,7,5],[4,13,11],null,{"n":[[6,0,8,6],"grindstone_pivot",0],"s":[[6,0,8,6],"grindstone_pivot",0],"w":[[0,0,6,6],"grindstone_pivot",0],"u":[[8,0,10,6],"grindstone_pivot",0],"d":[[8,0,10,6],"grindstone_pivot",0]}],[[4,4,2],[12,16,14],null,{"n":[[0,0,8,12],"grindstone_round",0],"e":[[0,0,12,12],"grindstone_side",0],"s":[[0,0,8,12],"grindstone_round",0],"w":[[0,0,12,12],"grindstone_side",0],"u":[[0,0,8,12],"grindstone_round",0],"d":[[0,0,8,12],"grindstone_round",0]}]]],"stonecutter2_side":[180,[[[0,0,0],[16,9,16],null,{"d":[[0,0,16,16],"stonecutter2_bottom",0],"u":[[0,0,16,16],"stonecutter2_top",0],"n":[[0,7,16,16],"stonecutter2_side",0],"s":[[0,7,16,16],"stonecutter2_side",0],"w":[[0,7,16,16],"stonecutter2_side",0],"e":[[0,7,16,16],"stonecutter2_side",0]}],[[1,9,8],[15,16,8],null,{"n":[[1,9,15,16],"stonecutter2_saw",0],"s":[[15,9,1,16],"stonecutter2_saw",0]}]]],"enchanting_table_side":[0,[[[0,0,0],[16,12,16],null,{"d":[[0,0,16,16],"enchanting_table_bottom",0],"u":[[0,0,16,16],"enchanting_table_top",0],"n":[[0,4,16,16],"enchanting_table_side",0],"s":[[0,4,16,16],"enchanting_table_side",0],"w":[[0,4,16,16],"enchanting_table_side",0],"e":[[0,4,16,16],"enchanting_table_side",0]}]]],"endframe_top":[0,[[[0,0,0],[16,13,16],null,{"d":[[0,0,16,16],"end_stone",0],"u":[[0,0,16,16],"endframe_top",0],"n":[[0,3,16,16],"endframe_side",0],"s":[[0,3,16,16],"endframe_side",0],"w":[[0,3,16,16],"endframe_side",0],"e":[[0,3,16,16],"endframe_side",0]}]]],"endframe_eye":[0,[[[0,0,0],[16,13,16],null,{"d":[[0,0,16,16],"end_stone",0],"u":[[0,0,16,16],"endframe_top",0],"n":[[0,3,16,16],"endframe_side",0],"s":[[0,3,16,16],"endframe_side",0],"w":[[0,3,16,16],"endframe_side",0],"e":[[0,3,16,16],"endframe_side",0]}],[[4,13,4],[12,16,12],null,{"u":[[4,4,12,12],"endframe_eye",0],"n":[[4,0,12,3],"endframe_eye",0],"s":[[4,0,12,3],"endframe_eye",0],"w":[[4,0,12,3],"endframe_eye",0],"e":[[4,0,12,3],"endframe_eye",0]}]]],"daylight_detector_side":[0,[[[0,0,0],[16,6,16],null,{"d":[[0,0,16,16],"daylight_detector_side",0],"u":[[0,0,16,16],"daylight_detector_top",0],"n":[[0,10,16,16],"daylight_detector_side",0],"s":[[0,10,16,16],"daylight_detector_side",0],"w":[[0,10,16,16],"daylight_detector_side",0],"e":[[0,10,16,16],"daylight_detector_side",0]}]]],"daylight_detector_inverted_top":[0,[[[0,0,0],[16,6,16],null,{"d":[[0,0,16,16],"daylight_detector_side",0],"u":[[0,0,16,16],"daylight_detector_inverted_top",0],"n":[[0,10,16,16],"daylight_detector_side",0],"s":[[0,10,16,16],"daylight_detector_side",0],"w":[[0,10,16,16],"daylight_detector_side",0],"e":[[0,10,16,16],"daylight_detector_side",0]}]]],"hopper":[0,[[[0,10,0],[16,11,16],null,{"d":[null,"hopper_inside",0],"u":[null,"hopper_inside",0],"n":[null,"hopper_outside",0],"s":[null,"hopper_outside",0],"w":[null,"hopper_outside",0],"e":[null,"hopper_outside",0]}],[[0,11,0],[2,16,16],null,{"u":[null,"hopper_top",0],"n":[null,"hopper_outside",0],"s":[null,"hopper_outside",0],"w":[null,"hopper_outside",0],"e":[null,"hopper_outside",0]}],[[14,11,0],[16,16,16],null,{"u":[null,"hopper_top",0],"n":[null,"hopper_outside",0],"s":[null,"hopper_outside",0],"w":[null,"hopper_outside",0],"e":[null,"hopper_outside",0]}],[[2,11,0],[14,16,2],null,{"u":[null,"hopper_top",0],"n":[null,"hopper_outside",0],"s":[null,"hopper_outside",0]}],[[2,11,14],[14,16,16],null,{"u":[null,"hopper_top",0],"n":[null,"hopper_outside",0],"s":[null,"hopper_outside",0]}],[[4,4,4],[12,10,12],null,{"d":[null,"hopper_inside",0],"n":[null,"hopper_outside",0],"s":[null,"hopper_outside",0],"w":[null,"hopper_outside",0],"e":[null,"hopper_outside",0]}],[[6,0,6],[10,4,10],null,{"d":[null,"hopper_inside",0],"n":[null,"hopper_outside",0],"s":[null,"hopper_outside",0],"w":[null,"hopper_outside",0],"e":[null,"hopper_outside",0]}]]],"cake_side":[0,[[[1,0,1],[15,8,15],null,{"d":[null,"cake_bottom",0],"u":[null,"cake_top",0],"n":[null,"cake_side",0],"s":[null,"cake_side",0],"w":[null,"cake_side",0],"e":[null,"cake_side",0]}]]],"brewing_stand":[0,[[[7,0,7],[9,14,9],null,{"d":[[7,7,9,9],"brewing_stand",0],"u":[[7,7,9,9],"brewing_stand",0],"n":[[7,2,9,16],"brewing_stand",0],"s":[[7,2,9,16],"brewing_stand",0],"w":[[7,2,9,16],"brewing_stand",0],"e":[[7,2,9,16],"brewing_stand",0]}],[[9,0,5],[15,2,11],null,{"d":[[9,5,15,11],"brewing_stand_base",0],"u":[[9,5,15,11],"brewing_stand_base",0],"n":[[9,14,15,16],"brewing_stand_base",0],"s":[[9,14,15,16],"brewing_stand_base",0],"w":[[5,14,11,16],"brewing_stand_base",0],"e":[[5,14,11,16],"brewing_stand_base",0]}],[[1,0,1],[7,2,7],null,{"d":[[1,1,7,7],"brewing_stand_base",0],"u":[[1,1,7,7],"brewing_stand_base",0],"n":[[1,14,7,16],"brewing_stand_base",0],"s":[[1,14,7,16],"brewing_stand_base",0],"w":[[1,14,7,16],"brewing_stand_base",0],"e":[[1,14,7,16],"brewing_stand_base",0]}],[[1,0,9],[7,2,15],null,{"d":[[1,9,7,15],"brewing_stand_base",0],"u":[[1,9,7,15],"brewing_stand_base",0],"n":[[1,14,7,16],"brewing_stand_base",0],"s":[[1,14,7,16],"brewing_stand_base",0],"w":[[9,14,15,16],"brewing_stand_base",0],"e":[[9,14,15,16],"brewing_stand_base",0]}]]],"composter_side":[0,[[[0,0,0],[16,2,16],null,{"u":[null,"composter_bottom",0],"d":[null,"composter_bottom",0]}],[[0,0,0],[2,16,16],null,{"u":[null,"composter_top",0],"n":[null,"composter_side",0],"s":[null,"composter_side",0],"w":[null,"composter_side",0],"e":[null,"composter_side",0]}],[[14,0,0],[16,16,16],null,{"u":[null,"composter_top",0],"n":[null,"composter_side",0],"s":[null,"composter_side",0],"w":[null,"composter_side",0],"e":[null,"composter_side",0]}],[[2,0,0],[14,16,2],null,{"u":[null,"composter_top",0],"n":[null,"composter_side",0],"s":[null,"composter_side",0]}],[[2,0,14],[14,16,16],null,{"u":[null,"composter_top",0],"n":[null,"composter_side",0],"s":[null,"composter_side",0]}]]],"lantern":[0,[[[5,0,5],[11,7,11],null,{"d":[[0,9,6,15],"lantern",0],"u":[[0,9,6,15],"lantern",0],"n":[[0,2,6,9],"lantern",0],"s":[[0,2,6,9],"lantern",0],"w":[[0,2,6,9],"lantern",0],"e":[[0,2,6,9],"lantern",0]}],[[6,7,6],[10,9,10],null,{"u":[[1,10,5,14],"lantern",0],"n":[[1,0,5,2],"lantern",0],"s":[[1,0,5,2],"lantern",0],"w":[[1,0,5,2],"lantern",0],"e":[[1,0,5,2],"lantern",0]}],[[6.5,9,8],[9.5,11,8],[1,45,8,8,8],{"n":[[14,1,11,3],"lantern",0],"s":[[11,1,14,3],"lantern",0]}],[[8,9,6.5],[8,11,9.5],[1,45,8,8,8],{"w":[[14,10,11,12],"lantern",0],"e":[[11,10,14,12],"lantern",0]}]]],"soul_lantern":[0,[[[5,0,5],[11,7,11],null,{"d":[[0,9,6,15],"soul_lantern",0],"u":[[0,9,6,15],"soul_lantern",0],"n":[[0,2,6,9],"soul_lantern",0],"s":[[0,2,6,9],"soul_lantern",0],"w":[[0,2,6,9],"soul_lantern",0],"e":[[0,2,6,9],"soul_lantern",0]}],[[6,7,6],[10,9,10],null,{"u":[[1,10,5,14],"soul_lantern",0],"n":[[1,0,5,2],"soul_lantern",0],"s":[[1,0,5,2],"soul_lantern",0],"w":[[1,0,5,2],"soul_lantern",0],"e":[[1,0,5,2],"soul_lantern",0]}],[[6.5,9,8],[9.5,11,8],[1,45,8,8,8],{"n":[[14,1,11,3],"soul_lantern",0],"s":[[11,1,14,3],"soul_lantern",0]}],[[8,9,6.5],[8,11,9.5],[1,45,8,8,8],{"w":[[14,10,11,12],"soul_lantern",0],"e":[[11,10,14,12],"soul_lantern",0]}]]],"copper_lantern":[0,[[[5,0,5],[11,7,11],null,{"d":[[0,9,6,15],"copper_lantern",0],"u":[[0,9,6,15],"copper_lantern",0],"n":[[0,2,6,9],"copper_lantern",0],"s":[[0,2,6,9],"copper_lantern",0],"w":[[0,2,6,9],"copper_lantern",0],"e":[[0,2,6,9],"copper_lantern",0]}],[[6,7,6],[10,9,10],null,{"u":[[1,10,5,14],"copper_lantern",0],"n":[[1,0,5,2],"copper_lantern",0],"s":[[1,0,5,2],"copper_lantern",0],"w":[[1,0,5,2],"copper_lantern",0],"e":[[1,0,5,2],"copper_lantern",0]}],[[6.5,9,8],[9.5,11,8],[1,45,8,8,8],{"n":[[14,1,11,3],"copper_lantern",0],"s":[[11,1,14,3],"copper_lantern",0]}],[[8,9,6.5],[8,11,9.5],[1,45,8,8,8],{"w":[[14,10,11,12],"copper_lantern",0],"e":[[11,10,14,12],"copper_lantern",0]}]]],"exposed_copper_lantern":[0,[[[5,0,5],[11,7,11],null,{"d":[[0,9,6,15],"exposed_copper_lantern",0],"u":[[0,9,6,15],"exposed_copper_lantern",0],"n":[[0,2,6,9],"exposed_copper_lantern",0],"s":[[0,2,6,9],"exposed_copper_lantern",0],"w":[[0,2,6,9],"exposed_copper_lantern",0],"e":[[0,2,6,9],"exposed_copper_lantern",0]}],[[6,7,6],[10,9,10],null,{"u":[[1,10,5,14],"exposed_copper_lantern",0],"n":[[1,0,5,2],"exposed_copper_lantern",0],"s":[[1,0,5,2],"exposed_copper_lantern",0],"w":[[1,0,5,2],"exposed_copper_lantern",0],"e":[[1,0,5,2],"exposed_copper_lantern",0]}],[[6.5,9,8],[9.5,11,8],[1,45,8,8,8],{"n":[[14,1,11,3],"exposed_copper_lantern",0],"s":[[11,1,14,3],"exposed_copper_lantern",0]}],[[8,9,6.5],[8,11,9.5],[1,45,8,8,8],{"w":[[14,10,11,12],"exposed_copper_lantern",0],"e":[[11,10,14,12],"exposed_copper_lantern",0]}]]],"weathered_copper_lantern":[0,[[[5,0,5],[11,7,11],null,{"d":[[0,9,6,15],"weathered_copper_lantern",0],"u":[[0,9,6,15],"weathered_copper_lantern",0],"n":[[0,2,6,9],"weathered_copper_lantern",0],"s":[[0,2,6,9],"weathered_copper_lantern",0],"w":[[0,2,6,9],"weathered_copper_lantern",0],"e":[[0,2,6,9],"weathered_copper_lantern",0]}],[[6,7,6],[10,9,10],null,{"u":[[1,10,5,14],"weathered_copper_lantern",0],"n":[[1,0,5,2],"weathered_copper_lantern",0],"s":[[1,0,5,2],"weathered_copper_lantern",0],"w":[[1,0,5,2],"weathered_copper_lantern",0],"e":[[1,0,5,2],"weathered_copper_lantern",0]}],[[6.5,9,8],[9.5,11,8],[1,45,8,8,8],{"n":[[14,1,11,3],"weathered_copper_lantern",0],"s":[[11,1,14,3],"weathered_copper_lantern",0]}],[[8,9,6.5],[8,11,9.5],[1,45,8,8,8],{"w":[[14,10,11,12],"weathered_copper_lantern",0],"e":[[11,10,14,12],"weathered_copper_lantern",0]}]]],"oxidized_copper_lantern":[0,[[[5,0,5],[11,7,11],null,{"d":[[0,9,6,15],"oxidized_copper_lantern",0],"u":[[0,9,6,15],"oxidized_copper_lantern",0],"n":[[0,2,6,9],"oxidized_copper_lantern",0],"s":[[0,2,6,9],"oxidized_copper_lantern",0],"w":[[0,2,6,9],"oxidized_copper_lantern",0],"e":[[0,2,6,9],"oxidized_copper_lantern",0]}],[[6,7,6],[10,9,10],null,{"u":[[1,10,5,14],"oxidized_copper_lantern",0],"n":[[1,0,5,2],"oxidized_copper_lantern",0],"s":[[1,0,5,2],"oxidized_copper_lantern",0],"w":[[1,0,5,2],"oxidized_copper_lantern",0],"e":[[1,0,5,2],"oxidized_copper_lantern",0]}],[[6.5,9,8],[9.5,11,8],[1,45,8,8,8],{"n":[[14,1,11,3],"oxidized_copper_lantern",0],"s":[[11,1,14,3],"oxidized_copper_lantern",0]}],[[8,9,6.5],[8,11,9.5],[1,45,8,8,8],{"w":[[14,10,11,12],"oxidized_copper_lantern",0],"e":[[11,10,14,12],"oxidized_copper_lantern",0]}]]],"bell_side":[180,[[[2,13,7],[14,15,9],null,{"n":[[2,2,14,4],"planks_big_oak",0],"s":[[2,3,14,5],"planks_big_oak",0],"u":[[2,3,14,5],"planks_big_oak",0],"d":[[2,3,14,5],"planks_big_oak",0]}],[[14,0,6],[16,16,10],null,{"n":[[0,1,2,16],"stone",0],"e":[[0,1,4,16],"stone",0],"s":[[0,1,2,16],"stone",0],"w":[[0,1,4,16],"stone",0],"u":[[0,0,2,4],"stone",0],"d":[[0,0,2,4],"stone",0]}],[[0,0,6],[2,16,10],null,{"n":[[0,1,2,16],"stone",0],"e":[[0,1,4,16],"stone",0],"s":[[0,1,2,16],"stone",0],"w":[[0,1,4,16],"stone",0],"u":[[0,0,2,4],"stone",0],"d":[[0,0,2,4],"stone",0]}]]],"bell_side~hanging":[180,[[[7,13,7],[9,16,9],null,{"n":[[7,2,9,5],"planks_big_oak",0],"e":[[1,2,3,5],"planks_big_oak",0],"s":[[6,2,8,5],"planks_big_oak",0],"w":[[4,2,6,5],"planks_big_oak",0],"u":[[1,3,3,5],"planks_big_oak",0]}]]],"campfire_log_lit":[0,[[[1,0,0],[5,4,16],null,{"n":[[0,4,4,8],"campfire_log",0],"e":[[0,1,16,5],"campfire_log_lit",0],"s":[[0,4,4,8],"campfire_log",0],"w":[[16,0,0,4],"campfire_log",0],"u":[[0,0,16,4],"campfire_log",90],"d":[[0,0,16,4],"campfire_log",90]}],[[0,3,11],[16,7,15],null,{"n":[[16,0,0,4],"campfire_log_lit",0],"e":[[0,4,4,8],"campfire_log",0],"s":[[0,0,16,4],"campfire_log_lit",0],"w":[[0,4,4,8],"campfire_log",0],"u":[[0,0,16,4],"campfire_log",180],"d":[[0,4,16,8],"campfire_log_lit",0]}],[[11,0,0],[15,4,16],null,{"n":[[0,4,4,8],"campfire_log",0],"e":[[0,0,16,4],"campfire_log",0],"s":[[0,4,4,8],"campfire_log",0],"w":[[16,1,0,5],"campfire_log_lit",0],"u":[[0,0,16,4],"campfire_log",90],"d":[[0,0,16,4],"campfire_log",90]}],[[0,3,1],[16,7,5],null,{"n":[[0,0,16,4],"campfire_log_lit",0],"e":[[0,4,4,8],"campfire_log",0],"s":[[16,0,0,4],"campfire_log_lit",0],"w":[[0,4,4,8],"campfire_log",0],"u":[[0,0,16,4],"campfire_log",180],"d":[[0,4,16,8],"campfire_log_lit",0]}],[[5,0,0],[11,1,16],null,{"n":[[0,15,6,16],"campfire_log",0],"s":[[10,15,16,16],"campfire_log",0],"u":[[0,8,16,14],"campfire_log_lit",90],"d":[[0,8,16,14],"campfire_log",90]}],[[0.8,1,8],[15.2,17,8],[1,45,8,8,8],{"n":[[0,0,16,16],"campfire",0],"s":[[0,0,16,16],"campfire",0]}],[[8,1,0.8],[8,17,15.2],[1,45,8,8,8],{"w":[[0,0,16,16],"campfire",0],"e":[[0,0,16,16],"campfire",0]}]]],"campfire_log":[0,[[[1,0,0],[5,4,16],null,{"n":[[0,4,4,8],"campfire_log",0],"e":[[0,1,16,5],"campfire_log",0],"s":[[0,4,4,8],"campfire_log",0],"w":[[16,0,0,4],"campfire_log",0],"u":[[0,0,16,4],"campfire_log",90],"d":[[0,0,16,4],"campfire_log",90]}],[[0,3,11],[16,7,15],null,{"n":[[16,0,0,4],"campfire_log",0],"e":[[0,4,4,8],"campfire_log",0],"s":[[0,0,16,4],"campfire_log",0],"w":[[0,4,4,8],"campfire_log",0],"u":[[0,0,16,4],"campfire_log",180],"d":[[0,0,16,4],"campfire_log",0]}],[[11,0,0],[15,4,16],null,{"n":[[0,4,4,8],"campfire_log",0],"e":[[0,0,16,4],"campfire_log",0],"s":[[0,4,4,8],"campfire_log",0],"w":[[16,1,0,5],"campfire_log",0],"u":[[0,0,16,4],"campfire_log",90],"d":[[0,0,16,4],"campfire_log",90]}],[[0,3,1],[16,7,5],null,{"n":[[0,0,16,4],"campfire_log",0],"e":[[0,4,4,8],"campfire_log",0],"s":[[16,0,0,4],"campfire_log",0],"w":[[0,4,4,8],"campfire_log",0],"u":[[0,0,16,4],"campfire_log",180],"d":[[0,0,16,4],"campfire_log",0]}],[[5,0,0],[11,1,16],null,{"n":[[0,15,6,16],"campfire_log",0],"s":[[10,15,16,16],"campfire_log",0],"u":[[0,8,16,14],"campfire_log",90],"d":[[0,8,16,14],"campfire_log",90]}]]],"soul_campfire_log_lit":[0,[[[1,0,0],[5,4,16],null,{"n":[[0,4,4,8],"campfire_log",0],"e":[[0,1,16,5],"soul_campfire_log_lit",0],"s":[[0,4,4,8],"campfire_log",0],"w":[[16,0,0,4],"campfire_log",0],"u":[[0,0,16,4],"campfire_log",90],"d":[[0,0,16,4],"campfire_log",90]}],[[0,3,11],[16,7,15],null,{"n":[[16,0,0,4],"soul_campfire_log_lit",0],"e":[[0,4,4,8],"campfire_log",0],"s":[[0,0,16,4],"soul_campfire_log_lit",0],"w":[[0,4,4,8],"campfire_log",0],"u":[[0,0,16,4],"campfire_log",180],"d":[[0,4,16,8],"soul_campfire_log_lit",0]}],[[11,0,0],[15,4,16],null,{"n":[[0,4,4,8],"campfire_log",0],"e":[[0,0,16,4],"campfire_log",0],"s":[[0,4,4,8],"campfire_log",0],"w":[[16,1,0,5],"soul_campfire_log_lit",0],"u":[[0,0,16,4],"campfire_log",90],"d":[[0,0,16,4],"campfire_log",90]}],[[0,3,1],[16,7,5],null,{"n":[[0,0,16,4],"soul_campfire_log_lit",0],"e":[[0,4,4,8],"campfire_log",0],"s":[[16,0,0,4],"soul_campfire_log_lit",0],"w":[[0,4,4,8],"campfire_log",0],"u":[[0,0,16,4],"campfire_log",180],"d":[[0,4,16,8],"soul_campfire_log_lit",0]}],[[5,0,0],[11,1,16],null,{"n":[[0,15,6,16],"campfire_log",0],"s":[[10,15,16,16],"campfire_log",0],"u":[[0,8,16,14],"soul_campfire_log_lit",90],"d":[[0,8,16,14],"campfire_log",90]}],[[0.8,1,8],[15.2,17,8],[1,45,8,8,8],{"n":[[0,0,16,16],"soul_campfire",0],"s":[[0,0,16,16],"soul_campfire",0]}],[[8,1,0.8],[8,17,15.2],[1,45,8,8,8],{"w":[[0,0,16,16],"soul_campfire",0],"e":[[0,0,16,16],"soul_campfire",0]}]]],"end_rod":[0,[[[6,0,6],[10,1,10],null,{"d":[[6,6,2,2],"end_rod",0],"u":[[2,2,6,6],"end_rod",0],"n":[[2,6,6,7],"end_rod",0],"s":[[2,6,6,7],"end_rod",0],"w":[[2,6,6,7],"end_rod",0],"e":[[2,6,6,7],"end_rod",0]}],[[7,1,7],[9,16,9],null,{"u":[[2,0,4,2],"end_rod",0],"n":[[0,0,2,15],"end_rod",0],"s":[[0,0,2,15],"end_rod",0],"w":[[0,0,2,15],"end_rod",0],"e":[[0,0,2,15],"end_rod",0]}]]],"lightning_rod":[0,[[[6,12,6],[10,16,10],null,{"n":[[0,0,4,4],"lightning_rod",0],"s":[[0,0,4,4],"lightning_rod",0],"w":[[0,0,4,4],"lightning_rod",0],"e":[[0,0,4,4],"lightning_rod",0],"d":[[0,0,4,4],"lightning_rod",0],"u":[[4,4,0,0],"lightning_rod",0]}],[[7,0,7],[9,12,9],null,{"n":[[0,4,2,16],"lightning_rod",0],"s":[[0,4,2,16],"lightning_rod",0],"w":[[0,4,2,16],"lightning_rod",0],"e":[[0,4,2,16],"lightning_rod",0],"d":[[0,4,2,6],"lightning_rod",0]}]]]};
+  // The bell itself hangs between the posts (the game draws it separately): body and rim
+  for (const k of ["bell_side", "bell_side~hanging"]) if (JAVA_MODELS[k]) JAVA_MODELS[k][1].push(
+    [[5, 6, 5], [11, 13, 11], null, { n: [null, "bell_side", 0], e: [null, "bell_side", 0], s: [null, "bell_side", 0], w: [null, "bell_side", 0], u: [null, "bell_top", 0], d: [null, "bell_bottom", 0] }],
+    [[4, 4, 4], [12, 6, 12], null, { n: [null, "bell_side", 0], e: [null, "bell_side", 0], s: [null, "bell_side", 0], w: [null, "bell_side", 0], u: [null, "bell_top", 0], d: [null, "bell_bottom", 0] }]);
+  // A book on the lectern, lying on its sloped top (pictures from the enchanting table's book)
+  const LECTERN_BOOK = [[3, 16, 4], [13, 16.6, 14], [0, -22.5, 8, 8, 8], { u: [[0, 5, 12, 9.5], "entity_enchanting_book", 180], n: [[0, 0, 3, 5], "entity_enchanting_book", 0],
+    s: [[0, 0, 3, 5], "entity_enchanting_book", 0], e: [[0, 0, 3, 5], "entity_enchanting_book", 0], w: [[0, 0, 3, 5], "entity_enchanting_book", 0], d: [[0, 0, 3, 5], "entity_enchanting_book", 0] }];
+  // Corners of each face as seen from outside: top left, top right, bottom right, bottom left (the game's own order)
+  function modelQuads(elements, ySteps) {
+    const quads = [];
+    for (const [from, to, tilt, faces] of elements) {
+      const [x1, y1, z1] = from.map(v => v / 16), [x2, y2, z2] = to.map(v => v / 16);
+      const corners = {
+        n: [[x2, y2, z1], [x1, y2, z1], [x1, y1, z1], [x2, y1, z1]], s: [[x1, y2, z2], [x2, y2, z2], [x2, y1, z2], [x1, y1, z2]],
+        e: [[x2, y2, z2], [x2, y2, z1], [x2, y1, z1], [x2, y1, z2]], w: [[x1, y2, z1], [x1, y2, z2], [x1, y1, z2], [x1, y1, z1]],
+        u: [[x1, y2, z1], [x2, y2, z1], [x2, y2, z2], [x1, y2, z2]], d: [[x1, y1, z2], [x2, y1, z2], [x2, y1, z1], [x1, y1, z1]],
+      };
+      // where the game takes a face's picture from when the model doesn't say
+      const F = from, T = to;
+      const auto = { n: [16 - T[0], 16 - T[1], 16 - F[0], 16 - F[1]], s: [F[0], 16 - T[1], T[0], 16 - F[1]], e: [16 - T[2], 16 - T[1], 16 - F[2], 16 - F[1]],
+        w: [F[2], 16 - T[1], T[2], 16 - F[1]], u: [F[0], F[2], T[0], T[2]], d: [F[0], 16 - T[2], T[0], 16 - F[2]] };
+      for (const [side, [area, tex, spin]] of Object.entries(faces)) {
+        let pts = corners[side];
+        if (tilt) {   // a tilted part: turn round one axis through its origin (right-hand rule, as the game does)
+          const [axis, angle, ox, oy, oz] = tilt, a = angle * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a), o = [ox / 16, oy / 16, oz / 16];
+          pts = pts.map(q => {
+            const d = [q[0] - o[0], q[1] - o[1], q[2] - o[2]];
+            const r = axis === 0 ? [d[0], d[1] * c - d[2] * sn, d[1] * sn + d[2] * c] : axis === 1 ? [d[0] * c + d[2] * sn, d[1], -d[0] * sn + d[2] * c] : [d[0] * c - d[1] * sn, d[0] * sn + d[1] * c, d[2]];
+            return [r[0] + o[0], r[1] + o[1], r[2] + o[2]];
+          });
+        }
+        for (let n = 0; n < ((ySteps % 4) + 4) % 4; n++) pts = pts.map(([px, py, pz]) => [1 - pz, py, px]);   // a quarter turn clockwise, seen from above
+        const [u1, v1, u2, v2] = (area || auto[side]).map(v => v / 16);
+        const uvs = [[u1, v1], [u2, v1], [u2, v2], [u1, v2]], k = ((spin || 0) / 90) & 3;
+        quads.push({ pts, tex: RAW_ART[tex] && tex !== "bell_side" ? "raw:" + tex : tex, uv: [0, 1, 2, 3].map(i => uvs[(i - k + 4) % 4]) });
+      }
+    }
+    return quads;
+  }
   const MODEL_TURNS = /^(lectern|anvil_base|grindstone_side|bell_side|campfire_log(_lit)?|soul_campfire_log_lit|stonecutter2_side)$/;
   const MODEL_SHAPES = {
     // The lectern: a base, a post with the shelf picture on its front, and a top that slopes up to the back (in steps)
@@ -5642,7 +5713,7 @@
     const at = (dx, dz, dy = 0) => map.get(`${x + dx},${y + dy},${z + dz}`);
     const faces = viewFaces(base);
     const SIDES = [[0, -1], [1, 0], [0, 1], [-1, 0]];   // north, east, south, west
-    const out = { boxes: [], crosses: [] };
+    const out = { boxes: [], crosses: [], quads: [] };
     if (!shape && isTrapdoor(base)) {
       // A trapdoor is a 3-pixel board. Closed: flat at the bottom (or top) of its block.
       // Open: standing up against its hinge edge, which is north at @0 and turns clockwise.
@@ -5725,6 +5796,11 @@
     } else if (shape === "potted") {
       out.boxes.push(box(5 / 16, 0, 5 / 16, 11 / 16, 6 / 16, 11 / 16, viewFaces("flower_pot")));
       out.crosses.push({ tex: base, cx: 0.5, cz: 0.5, y0: 4 / 16, h: 0.75 });
+    } else if (JAVA_MODELS[plain === "lectern~book" ? "lectern" : plain]) {
+      const [y0, elements] = JAVA_MODELS[plain === "lectern~book" ? "lectern" : plain];
+      const turns = /^(lectern|anvil_base|grindstone_side|stonecutter2_side|endframe_top|endframe_eye|bell_side|campfire_log|campfire_log_lit|soul_campfire_log_lit)$/.test(base) ? turn & 3 : 0;
+      const parts = plain === "lectern~book" ? [...elements, LECTERN_BOOK] : elements;
+      out.quads = modelQuads(parts, y0 / 90 + turns);
     } else if (base === "bell_side" && shape === "hanging") {
       const bar = tx("log_big_oak" in textures ? "log_big_oak" : "planks_big_oak", "log_big_oak" in textures ? "log_big_oak" : "planks_big_oak"), bell = tx("bell_top", "bell_side", "bell_bottom");
       for (const [x0, y0, z0, x1, y1, z1, t] of [[7, 13, 7, 9, 16, 9, bar], [5, 6, 5, 11, 13, 11, bell], [4, 4, 4, 12, 6, 12, bell]]) out.boxes.push(box(x0 / 16, y0 / 16, z0 / 16, x1 / 16, y1 / 16, z1 / 16, t));
@@ -5751,7 +5827,9 @@
       const pairs = !/ender/.test(base);
       const seam = pairs && same(1, 0) ? 1 : pairs && same(-1, 0) ? -1 : 0;
       const x0 = seam === -1 ? 0 : 1, x1 = seam === 1 ? 16 : 15;
-      const bodyTex = { top, side, bottom: top, s: seam ? side : base };
+      // a double chest's front is the pack's own double front: its left half on the west chest, its right half on the east one
+      const dbl = "dchestart_" + SINGLE_CHESTS[plain], front = !seam ? base : textures[dbl] ? (seam === 1 ? dbl : "right:" + dbl) : side;
+      const bodyTex = { top, side, bottom: top, s: front };
       const latch = seam === 1 ? [15, 16] : seam === -1 ? [0, 1] : [7, 9];
       const parts = [[x0, 0, 1, x1, 14, 15, bodyTex, null], [latch[0], 7, 15, latch[1], 11, 16, { top: base, side: base, bottom: base }, { side: [7, 5, 9, 9], top: [7, 5, 9, 6], bottom: [7, 8, 9, 9] }]];
       for (const [a0, b0, c0, a1, b1, c1, t, uv] of parts)
@@ -5787,11 +5865,11 @@
       const picture = new Image();
       picture.onload = () => {
         const size = Math.min(picture.width, picture.height);   // water and lava are tall strips: use the first frame
-        pen.drawImage(picture, 0, 0, size, size, (slot % per) * VIEW_TILE, Math.floor(slot / per) * VIEW_TILE, VIEW_TILE, VIEW_TILE);
+        pen.drawImage(picture, /^right:/.test(name) ? size : 0, 0, size, size, (slot % per) * VIEW_TILE, Math.floor(slot / per) * VIEW_TILE, VIEW_TILE, VIEW_TILE);
         done();
       };
       picture.onerror = done;
-      picture.src = source(name);
+      picture.src = /^raw:/.test(name) ? RAW_ART[name.slice(4)] || source(name.slice(4)) : source(name.replace(/^right:/, ""));
     }));
     return Promise.all(jobs).then(() => ({ canvas, index, per }));
   }
@@ -5840,6 +5918,15 @@
         if (!hidden(0, 0, -1)) quad(out, [[x1, y1, z0], [x0, y1, z0], [x0, y0, z0], [x1, y0, z0]], A("n", tex("n")) || U(tex("n"), 1 - b.x1, 1 - b.y1, 1 - b.x0, 1 - b.y0, true), 0.8, a);
         if (!hidden(1, 0, 0)) quad(out, [[x1, y1, z1], [x1, y1, z0], [x1, y0, z0], [x1, y0, z1]], A("e", tex("e")) || U(tex("e"), 1 - b.z1, 1 - b.y1, 1 - b.z0, 1 - b.y0, true), 0.6, a);
         if (!hidden(-1, 0, 0)) quad(out, [[x0, y1, z0], [x0, y1, z1], [x0, y0, z1], [x0, y0, z0]], A("w", tex("w")) || U(tex("w"), b.z0, 1 - b.y1, b.z1, 1 - b.y0, true), 0.6, a);
+      }
+      for (const q of s.quads || []) {   // faces taken from the game's block models (they can be tilted)
+        const out = followed ? solid : clear, a = followed ? 1 : 0.12;
+        const pts = q.pts.map(([px, py, pz]) => [x + px, Y + py, z + pz]);
+        const e1 = [0, 1, 2].map(i => q.pts[1][i] - q.pts[0][i]), e2 = [0, 1, 2].map(i => q.pts[3][i] - q.pts[0][i]);
+        const nrm = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], len = Math.hypot(...nrm) || 1;
+        const [nx, ny, nz] = nrm.map(v => v / len);
+        const shade = Math.abs(ny) > 0.7 ? (ny < 0 ? 1 : 0.5) : Math.abs(nz) >= Math.abs(nx) ? 0.8 : 0.6;
+        quad(out, pts, q.uv.map(([u, v]) => uvOf(q.tex, u, v)), shade, a);
       }
       if (followed) for (const c of s.crosses) {   // plants and torches: two crossed pictures
         const r = 0.45 * c.h, cx = x + c.cx, cz = z + c.cz, y0 = Y + c.y0, y1 = y0 + c.h;
@@ -5987,6 +6074,7 @@
       const s = viewShapes(id, x, y, z, blocks.map);
       s.boxes.forEach(b => names.push(...Object.values(b.tex)));
       s.crosses.forEach(c => names.push(c.tex));
+      (s.quads || []).forEach(q => names.push(q.tex));
     }
     const token = view.token = {};
     viewAtlas(names).then(atlas => {
