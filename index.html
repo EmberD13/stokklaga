@@ -529,7 +529,9 @@
     document.body.append(main);
     // Installed as an app: keep working offline
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost"))
-      navigator.serviceWorker.register("sw.js").then(() => {
+      navigator.serviceWorker.register("sw.js").then(reg => {
+        // Look for a new version whenever the builder comes back to the app, not only when it opens
+        document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") reg.update().catch(() => {}); });
         // A newer StokkLaga took over in the background: offer a reload so the phone isn't stuck on the old copy
         const hadOne = !!navigator.serviceWorker.controller;
         navigator.serviceWorker.addEventListener("controllerchange", () => {
@@ -3214,8 +3216,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.34 beta";
+  const APP_VERSION = "0.12.35 beta";
   const WHATS_NEW = [
+    "0.12.35: StokkLaga also looks for a new version each time you switch back to it, not only when it opens.",
     "0.12.34: candles on the grid use the pack's item picture, as the wiki shows them, 1 to 4 side by side; lit candles show code 1. Load the picture pack again to get the candle pictures.",
     "0.12.33: walls, fences and panes join the full back of a stair (and both full sides of an inner corner), on the grid and in 3D, as in the game.",
     "0.12.32: the ✏️ drawing tools button moved off the grid to the bottom bar, beside Change palette, so it no longer covers blocks.",
