@@ -812,7 +812,7 @@
     barrel_top_open: { down: "barrel_bottom", side: "barrel_side", face: "barrel_top_open" },
   };
   // Log and stem sides: they also come as wood, with bark on all six sides
-  const isLogSide = id => /( log| stem)$/.test(niceName(id)) && !/mushroom|melon|pumpkin|_top$/.test(id);
+  const isLogSide = id => /( log| stem)$/.test(niceName(id)) && !/mushroom|melon|pumpkin|_top$|petals|wildflowers|leaf_litter|dripleaf|^stripped_poplar_side_log$/.test(id);
   const logTop = id => [id + "_top", id.replace(/_side$/, "_top")].find(name => textures[name]);
   // Pictures some shapes need besides their own, loaded once
   const ART = {};
@@ -831,7 +831,7 @@
       const list = Object.keys(SHAPES[id] || {});
       if (list.includes("slab")) list.splice(list.indexOf("slab") + 1, 0, "topslab");
       if (/^wool_colored_|_wool$/.test(id)) list.push("carpet");
-      if (/^glass$|^glass_(?!pane)|stained_glass|iron_bars/.test(id)) list.push("pane");
+      if (/^glass$|^glass_(?!pane)|stained_glass|iron_bars|copper_bars$/.test(id)) list.push("pane");
       return list.map(shape => `${id}~${shape}`);
     }
     // Before a pack with blocks.json is imported, make a good guess
@@ -848,7 +848,7 @@
     if (wood) list.push("gate");
     if (/^wool_colored_|_wool$/.test(id)) list.push("carpet");   // cut from the wool picture
     if (masonry) list.push("wall");
-    if (/^glass$|^glass_(?!pane)|stained_glass|iron_bars/.test(id)) list.push("pane");
+    if (/^glass$|^glass_(?!pane)|stained_glass|iron_bars|copper_bars$/.test(id)) list.push("pane");
     return list.map(shape => `${id}~${shape}`);
   }
 
@@ -1137,7 +1137,7 @@
   // @4 west, @8 north, @12 east (each step is 22.5 degrees clockwise)
   const SIXTEEN = id => { const p = plainId(id); return !p.includes("~") && (/_sign$/.test(p) && !/hanging/.test(p) && !!NEW_ITEMS[p] || /_banner$/.test(p) || !!HEADS[p]); };
   const PETALS = /^(leaf_litter|wildflowers|pink_petals)~amount\d$/;
-  const turnable = id => SIXTEEN(id) || plainId(id) === "bell_side~hanging" || /~wallbanner$|^straw_bed~(head|foot)$/.test(plainId(id)) || /^shelf_mushroom_(small|large)$/.test(plainId(id)) || FRONT_TURN.test(plainId(id)) || PETALS.test(plainId(id)) || /glazed_terracotta|~stairs(flip)?$|~sideways$|~sidelog$|~wallsign$|~wallhead$|^hopper_sideways$|^(furnace|smoker|blast_furnace)_front_(on|off)$|^crafter_(north|south|east|west)$|^(repeater|comparator)_on~/.test(id) || hangs(id) || isTrapdoor(id) || isChest(id);
+  const turnable = id => SIXTEEN(id) || plainId(id) === "bell_side~hanging" || /~wallbanner$|^straw_bed~(head|foot)$/.test(plainId(id)) || /^shelf_mushroom_(small|large)$/.test(plainId(id)) || FRONT_TURN.test(plainId(id)) || PETALS.test(plainId(id)) || /glazed_terracotta|~stairs(flip)?$|~sideways$|~sidelog$|~wallsign$|~wallhead$|^hopper_sideways$|^(furnace|smoker|blast_furnace)_front_(on|off)$|^crafter_(north|south|east|west)$|^(melon|pumpkin)_stem_connected$|^(melon|pumpkin)_stem_connected$|^(repeater|comparator)_on~/.test(id) || hangs(id) || isTrapdoor(id) || isChest(id);
   // For a torch, lever or button the number is the wall it hangs on: 1 top, 2 right, 3 bottom, 4 left. None means floor.
   const WALL_TURN = [0, 180, 270, 0, 90];
 
@@ -1724,6 +1724,7 @@
     if (shape === "sidelog") return `${niceName(base)} (sideways)`;
     if (shape === "wallsign") return niceName(base).replace(/ sign$/, " wall sign");
     if (shape === "wallhead") return `${niceName(base)} (on a wall)`;
+    if (shape === "pane" && /_bars$/.test(base)) return niceName(base);   // bars always join like panes
     if (shape === "potted") return base === "bamboo_sapling" ? "Potted bamboo" : `Potted ${niceName(base).toLowerCase()}`;
     if (base === "repeater_on" && shape) return `Repeater (${shape.slice(5)} tick)`;
     if (base === "comparator_on" && shape) return `Comparator (${shape})`;
@@ -1769,7 +1770,7 @@
     glow_item_frame: "Glow item frame", item_frame: "Item frame", endframe_eye: "End portal frame (with eye)", endframe_top: "End portal frame",
     hopper: "Hopper (facing down)", hopper_sideways: "Hopper (sideways)", pumpkin_face_on: "Jack o'lantern", trip_wire: "Tripwire", cauldron_inner: "Cauldron",
     coral_blue: "Tube coral block", coral_fan_blue: "Tube coral fan", coral_plant_blue: "Tube coral",
-    turtle_egg_not_cracked: "Turtle egg", dead_sea_pickle: "Dead sea pickle", bell_side: "Bell", conduit_base: "Conduit", cocoa_stage_2: "Cocoa",
+    coral_fan_purple: "Bubble coral fan", mushroom_block_inside: "Mushroom block (inside)", mushroom_block_skin_red: "Red mushroom block", mushroom_block_skin_brown: "Brown mushroom block", deepslate_top: "Deepslate (top)",     turtle_egg_not_cracked: "Turtle egg", dead_sea_pickle: "Dead sea pickle", bell_side: "Bell", conduit_base: "Conduit", cocoa_stage_2: "Cocoa",
     piston_top_normal: "Piston (facing up)", piston_top_sticky: "Sticky piston (facing up)",
     comparator_off: "Comparator", comparator_on: "Comparator (on)", repeater_off: "Repeater", repeater_on: "Repeater (on)",
     campfire_log_lit: "Campfire", campfire_log: "Campfire (out)", soul_campfire_log_lit: "Soul campfire", flower_rose_blue: "Blue rose", seagrass_doubletall_bottom_a: "Tall seagrass",
@@ -3028,8 +3029,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.26 beta";
+  const APP_VERSION = "0.12.27 beta";
   const WHATS_NEW = [
+    "0.12.27: every block checked by exporting it to Bedrock and Java and reading it back. Lit candles and copper bulbs, buttons on walls, melon and pumpkin stems, compost levels, crop stages, cracked sniffer eggs, honey, books, structure block modes, seagrass, hanging propagules and moss, creaking hearts and crafters now keep their setting. Chains and standing banners look right in 3D. Bars always join like panes. A few duplicate or broken palette entries removed, a few names fixed.",
     "0.12.26: the straw between the pillow and the foot is the right way up too.",
     "0.12.25: the top of the straw bed's foot is the right way up.",
     "0.12.24: the loose straw at the foot of the straw bed points outward, like the sides.",
@@ -3195,7 +3197,7 @@
         !(PLANT_HIDDEN.test(id) && textures[PLANT_SWAP[id.replace(/_(bottom|top)$/, "")]]))];   // grass and ferns: the wiki's pictures stand in
     const shaped = plain.flatMap(shapesFor);
     // the bamboo fence pictures already show up as the fence and gate made from them
-    const all = [...new Set([...plain.filter(id => id !== "straw_bed"), ...shaped.filter(id => !PLACEMENT_HIDDEN.test(id)), ...palette.filter(Boolean)])].filter(id => !/^bamboo_fence(_gate)?$|^(repeater|comparator)_(on|off)$|^(leaf_litter|wildflowers|pink_petals)(_stem)?$/.test(id) && !AMOUNT_PLANTS.test(id) && !isLogSide(id)).sort();
+    const all = [...new Set([...plain.filter(id => id !== "straw_bed"), ...shaped.filter(id => !PLACEMENT_HIDDEN.test(id)), ...palette.filter(Boolean)])].filter(id => !/^bamboo_fence(_gate)?$|^missing_tile$|^(iron|(exposed_|weathered_|oxidized_)?copper)_bars$|^grass_side_snowed$|^firefly_bush_firefly$|^eyeblossom_blooming$|^pale_moss$|^polished_calcite_slab_side$|^sky_end_portal_colors$|^structure_air$|^flower_rose_blue$|^stripped_poplar_side_log$|^(repeater|comparator)_(on|off)$|^(leaf_litter|wildflowers|pink_petals)(_stem)?$/.test(id) && !AMOUNT_PLANTS.test(id) && !isLogSide(id)).sort();
     return all;
   }
 
@@ -4515,7 +4517,7 @@
     [/^coral_fan_purple$/, "bubble_coral_fan"], [/^glazed_terracotta_silver$/, "silver_glazed_terracotta"], [/^chiseled_bookshelf_occupied$/, "chiseled_bookshelf"],
     [/^chorus_flower_dead$/, "chorus_flower"], [/^compost(_ready)?$/, "composter"], [/^creaking_heart_(side|top)_\w+$/, "creaking_heart"],
     [/^daylight_detector_inverted_top$/, "daylight_detector_inverted"], [/^eyeblossom_blooming$/, "open_eyeblossom"], [/^firefly_bush_firefly$/, "firefly_bush"],
-    [/^mangrove_propagule_hanging$/, "mangrove_propagule"], [/^mushroom_block_skin_red$/, "red_mushroom_block"], [/^pale_hanging_moss_tip$/, "pale_hanging_moss"],
+    [/^mangrove_propagule_hanging$/, "mangrove_propagule"], [/^mushroom_block_skin_red$/, "red_mushroom_block"], [/^mushroom_block_inside$/, "red_mushroom_block"], [/^mushroom_block_skin_brown$/, "brown_mushroom_block"], [/^pale_hanging_moss_tip$/, "pale_hanging_moss"],
     [/^pointed_dripstone_(up|down)_(tip|merge|frustum|middle|base)$/, "pointed_dripstone"], [/^sulfur_spike_(up|down)_(tip|tip_merge|frustum|middle|base)$/, "sulfur_spike"], [/^icicle_(tip|tip_merge|frustrum|middle|base)$/, "icicle"], [/^respawn_anchor_top$/, "respawn_anchor"],
     [/^seagrass_doubletall_bottom_a$/, "seagrass"], [/^shelf_mushroom_(large|small)$/, "shelf_mushroom"], [/^sniffer_egg_\w+$/, "sniffer_egg"],
     [/^trial_spawner_side$/, "trial_spawner"], [/^weeping_vines_plant$/, "weeping_vines"], [/^bee_nest_front_honey$/, "bee_nest"], [/^beehive_front_honey$/, "beehive"],
@@ -4552,6 +4554,15 @@
       const game = shape === "wallsign" ? (wood === "oak" ? "wall_sign" : `${wood}_wall_sign`) : (wood === "oak" ? "standing_sign" : `${wood}_standing_sign`);
       if (BEDROCK.has(game)) return game;
     }
+    if (/^melon_stem_/.test(base)) return "melon_stem";
+    if (/^pumpkin_stem_/.test(base)) return "pumpkin_stem";
+    if (base === "deepslate_top") return "deepslate";
+    if (/^torchflower_crop_stage_/.test(base)) return "torchflower_crop";
+    if (base === "cave_vines_head_berries") return "cave_vines_head_with_berries";
+    if (/^cave_vines_(head|body)$/.test(base)) return "cave_vines";
+    if (base === "cave_vines_body_berries") return "cave_vines_body_with_berries";
+    if (base === "grass_side_snowed") return "grass_block";
+    if (/^sky_end_portal/.test(base)) return "end_portal";
     if (!shape || /^(facingdown|sideways|compare|subtract|delay\d)$/.test(shape)) {
       const hit = EXPORT_NAMES.find(([test, game]) => test.test(base) && BEDROCK.has(game));
       if (hit) return hit[1];
@@ -4574,7 +4585,7 @@
     if (crop) words = snake(crop[1]).replace(/_seeds$/, "").replace(/^seeds$/, "wheat");
     if (isDoor(base) || isDoorTop(base)) words = snake(doorName(base));
     if (shape === "pane" && base === "glass") words = "glass_pane";
-    if (shape === "pane" && base === "iron_bars") words = "iron_bars";
+    if (shape === "pane" && /_bars$/.test(base)) words = snake(niceName(base));
     if (shape === "sidelog") words = snake(niceName(base));
     tries.push(TO_BEDROCK[words], words, undo(BLOCK_RENAME, words.replace(/_/g, " ")), undo(BLOCK_RENAME, words), words.replace(/_block$/, ""), words + "_block", base);
     return tries.find(name => name && BEDROCK.has(name)) || null;
@@ -4703,6 +4714,23 @@
     if (/_banner$/.test(plainBase) && game === "standing_banner") Object.defineProperty(states, "javaName", { value: plainBase, enumerable: false });
     if (/_banner$/.test(plainBase) && game === "wall_banner") Object.defineProperty(states, "javaName", { value: plainBase.replace(/_banner$/, "_wall_banner"), enumerable: false });
     if (/^cocoa_stage_(\d)/.test(plainBase)) set("age", Number(/(\d)$/.exec(plainBase)[1]));
+    // Lit or not, levels and stages the picture shows
+    if (has("lit")) set("lit", /_lit$/.test(plainBase));
+    if (isButton(id) && has("facing_direction")) set("facing_direction", [1, 2, 5, 3, 4][turn] ?? 1);   // like torches: on the floor, or on a wall
+    if (game === "composter") set("composter_fill_level", plainBase === "compost_ready" ? 8 : plainBase === "compost" ? 7 : 0);
+    if (game === "torchflower_crop") set("growth", /stage_1$/.test(plainBase) ? 4 : 0);
+    if (/^(melon|pumpkin)_stem$/.test(game)) { set("growth", 7); set("facing_direction", /_connected$/.test(plainBase) ? [3, 4, 2, 5][turn & 3] : 0); }   // joined to the fruit on its picture's side
+    if (game === "creaking_heart") set("creaking_heart_state", /_active$/.test(plainBase) ? "awake" : /_dormant$/.test(plainBase) ? "dormant" : "uprooted");
+    if (game === "chorus_flower") set("age", /_dead$/.test(plainBase) ? 5 : 0);
+    if (game === "sniffer_egg") set("cracked_state", /very_cracked/.test(plainBase) ? "max_cracked" : /slightly_cracked/.test(plainBase) ? "cracked" : "no_cracks");
+    if (game === "structure_block") { const m = /^structure_block_(data|save|load|corner|export)$/.exec(plainBase); set("structure_block_type", m ? m[1] : "data"); }
+    if (game === "seagrass") set("sea_grass_type", /doubletall_top/.test(plainBase) ? "double_top" : /doubletall_bottom/.test(plainBase) ? "double_bot" : "default");
+    if ((game === "water" || game === "lava") && /_flow$/.test(plainBase)) set("liquid_depth", 1);
+    if (game === "pale_hanging_moss") set("tip", /_tip$/.test(plainBase));
+    if (game === "mangrove_propagule") set("hanging", /_hanging$/.test(plainBase));
+    if (game === "chiseled_bookshelf") set("books_stored", /_occupied$/.test(plainBase) ? 63 : 0);
+    if (/^(bee_nest|beehive)$/.test(game)) set("honey_level", /_honey$/.test(plainBase) ? 5 : 0);
+    if (game === "crafter") set("orientation", CARDINAL[turn & 3] + "_up");
     if (/^sweet_berry_bush_stage(\d)/.test(plainBase)) set("growth", Number(/(\d)$/.exec(plainBase)[1]));
     if (/^nether_wart_stage_(\d)/.test(plainBase)) set("age", [0, 1, 3][Number(/(\d)$/.exec(plainBase)[1])] ?? 3);
     if (game === "ladder" && has("facing_direction")) {
@@ -5112,6 +5140,7 @@
       if (amountOf) {   // candles, turtle eggs and sea pickles come in 1 to 4
         const id = game === "turtle_egg" ? "turtle_egg_not_cracked" : game;
         if (game === "sea_pickle" && s.dead_bit && have("sea_pickle")) return `dead_sea_pickle~amount${Math.min(4, Math.max(1, amountOf))}`;
+        if (s.lit && have(id + "_lit")) return `${id}_lit~amount${Math.min(4, Math.max(1, amountOf))}`;
         if (have(id)) return `${id}~amount${Math.min(4, Math.max(1, amountOf))}`;
       }
       if (/^(pointed_dripstone|sulfur_spike|icicle)$/.test(game)) {   // thickness and up or down are separate pictures
@@ -5153,6 +5182,7 @@
       if (game === "water" && s.liquid_depth > 0 && have("water_flow")) return "water_flow";   // flowing or falling
       if (game === "water" && have("water_still")) return "water_still";
       if (game === "bell" && s.attachment === "hanging" && ours.has("bell_side~hanging")) return "bell_side~hanging";
+      if (game === "lava" && s.liquid_depth > 0 && have("lava_flow")) return "lava_flow";
       if (game === "lava" && have("lava_still")) return "lava_still";
       if (game === "podzol" && have("dirt_podzol_top")) return "dirt_podzol_top";
       if (game === "cauldron" && ours.has("cauldron_inner")) return s.fill_level > 0 && /^(water|lava|powder_snow)$/.test(s.cauldron_liquid || "water") ? `cauldron_inner~${s.cauldron_liquid || "water"}` : "cauldron_inner";
@@ -5184,7 +5214,7 @@
       if (game === "lilac" && have("double_plant_syringa_bottom")) return s.upper_block_bit ? "double_plant_syringa_top" : "double_plant_syringa_bottom";
       if (game === "peony" && have("double_plant_paeonia_bottom")) return s.upper_block_bit ? "double_plant_paeonia_top" : "double_plant_paeonia_bottom";
       if (game === "sunflower" && have("double_plant_sunflower_bottom")) return s.upper_block_bit ? "double_plant_sunflower_top" : "double_plant_sunflower_bottom";
-      if (game === "iron_bars" && ours.has("iron_bars~pane")) return "iron_bars~pane";
+      if (/^(iron|(exposed_|weathered_|oxidized_)?copper)_bars$/.test(game) && ours.has(game + "~pane")) return game + "~pane";
       // Two-tall plants: the lower half is the _bottom picture, the upper half _top
       if (/^(tall_grass|large_fern|double_plant|tall_dry_grass)$/.test(game) || /^(sunflower|lilac|rose_bush|peony)$/.test(game)) {
         const k = known.get(game);
@@ -5193,7 +5223,11 @@
           if (have(want)) return want;
         }
       }   // the catalog's lectern, built from its parts   // the new stonecutter, as the catalog shows it
-      if (/^(melon|pumpkin)_stem$/.test(game)) return have(`${game}_disconnected`) ? `${game}_disconnected` : null;
+      if (/^(melon|pumpkin)_stem$/.test(game)) {
+        const t = [3, 4, 2, 5].indexOf(s.facing_direction);
+        if (t >= 0 && have(`${game}_connected`)) return t ? `${game}_connected@${t}` : `${game}_connected`;
+        return have(`${game}_disconnected`) ? `${game}_disconnected` : null;
+      }
       if (/wall_banner$/.test(game) && s.stokklaga_id && have(s.stokklaga_id)) {
         return `${s.stokklaga_id}~wallbanner`;   // the turn is added from its facing below
       }
@@ -5218,10 +5252,30 @@
       if (/^(un)?powered_repeater$/.test(game) && have("repeater_on")) return `repeater_on~delay${(s.repeater_delay || 0) + 1}`;
       if (/^(un)?powered_comparator$/.test(game) && have("comparator_on")) return `comparator_on~${s.output_subtract_bit ? "subtract" : "compare"}`;
       if (game === "barrel" && s.open_bit && have("barrel_top_open")) return "barrel_top_open";
+      const first = (...ids) => ids.find(have) || null;
+      if (game === "cocoa") return first(`cocoa_stage_${Math.min(2, s.age || 0)}`, "cocoa_stage_2");
+      if (game === "torchflower_crop") return first((s.growth || 0) >= 4 ? "torchflower_crop_stage_1" : "torchflower_crop_stage_0", "torchflower_crop_stage_1");
+      if (game === "farmland") return first(s.moisturized_amount > 0 ? "farmland_wet" : "farmland_dry", "farmland_wet");
+      if (/^(chain_|repeating_)?command_block$/.test(game)) return first(game + "_front", game);
+      if (game === "composter") return first(s.composter_fill_level >= 8 ? "compost_ready" : s.composter_fill_level > 0 ? "compost" : "composter_side", "composter_side");
+      if (game === "creaking_heart") return first("creaking_heart_side_" + ({ awake: "active", dormant: "dormant" }[s.creaking_heart_state] || "inactive"));
+      if (game === "chorus_flower") return first(s.age >= 5 ? "chorus_flower_dead" : "chorus_flower");
+      if (game === "cave_vines_head_with_berries") return first("cave_vines_head_berries");
+      if (game === "cave_vines") return first("cave_vines_head");
+      if (game === "sniffer_egg") return first(`sniffer_egg_${{ cracked: "slightly_cracked", max_cracked: "very_cracked" }[s.cracked_state] || "not_cracked"}_south`);
+      if (game === "structure_block") return first("structure_block_" + (s.structure_block_type || "data"), "structure_block");
+      if (game === "seagrass") return first({ double_top: "seagrass_doubletall_top_a", double_bot: "seagrass_doubletall_bottom_a" }[s.sea_grass_type] || "seagrass", "seagrass");
+      if (game === "pale_hanging_moss") return first(s.tip ? "pale_hanging_moss_tip" : "pale_hanging_moss_middle");
+      if (game === "mangrove_propagule") return first(s.hanging ? "mangrove_propagule_hanging" : "mangrove_propagule");
+      if (game === "chiseled_bookshelf") return first(s.books_stored > 0 ? "chiseled_bookshelf_occupied" : "chiseled_bookshelf_side");
+      if (/^(bee_nest|beehive)$/.test(game)) return first(`${game}_front${s.honey_level >= 5 ? "_honey" : ""}`);
+      if (game === "deepslate" && have("deepslate")) return "deepslate";
+      if (game === "crafter" && have("crafter_south")) { const t = ["south", "west", "north", "east"].indexOf(String(s.orientation || "").split("_")[0]); return t > 0 ? `crafter_south@${t}` : "crafter_south"; }
       return null;
     };
     const pick = entry => {
       const game = entry.name.replace(/^minecraft:/, ""), s = entry.states || {};
+      if (game === "structure_void" && have("structure_void")) return "structure_void";   // it matters in structure files
       if (/^(air|structure_void|light_block.*)$/.test(game)) return "none";
       let id = special(game, s) || known.get(game);
       if (id && HEADS[plainId(id)] && s.facing_direction >= 2) {   // a head on a wall: the way its face looks
@@ -5231,6 +5285,10 @@
       if (id && SIXTEEN(id)) {   // signs, banners and heads standing on the floor: 16 steps
         const n = "ground_sign_direction" in s ? s.ground_sign_direction & 15 : (s.stokklaga_rotation || 0) & 15;
         return n ? `${plainId(id)}@${n}` : plainId(id);
+      }
+      if (id && isButton(plainId(id)) && "facing_direction" in s) {   // on the floor, or on a wall (like torches)
+        const turn = [1, 2, 5, 3, 4].indexOf(s.facing_direction);
+        return turn > 0 ? `${plainId(id)}@${turn}` : plainId(id);
       }
       if (id && /^(un)?powered_(repeater|comparator)$/.test(game)) {
         const turn = ["south", "west", "north", "east"].indexOf(s["minecraft:cardinal_direction"]);
@@ -5448,7 +5506,29 @@
     if (p.moisture !== undefined) states.moisturized_amount = Number(p.moisture);
     if (p.level !== undefined && /^(water|lava)$/.test(name)) states.liquid_depth = Number(p.level);
     if (name === "ladder" && p.facing) states.facing_direction = SIDES[p.facing];
-    if (p.facing && !states.weirdo_direction && !/door$|torch$|ladder|wall_sign$|^bed$|trapdoor$|^(piston|sticky_piston|dispenser|dropper|observer|barrel|lever)$/.test(name)) states["minecraft:cardinal_direction"] = p.facing;
+    if (p.facing && !states.weirdo_direction && !/door$|torch$|ladder|wall_sign$|^bed$|trapdoor$|_button$|^(piston|sticky_piston|dispenser|dropper|observer|barrel|lever)$/.test(name)) states["minecraft:cardinal_direction"] = p.facing;
+    const jn = javaName.replace(/^minecraft:/, "");
+    // Lit or not, levels, stages and other settings the pictures show
+    if (p.lit !== undefined && /candle$|copper_bulb$/.test(name)) states.lit = p.lit === "true";
+    if (/_button$/.test(name) && p.face) states.facing_direction = p.face === "floor" ? 1 : p.face === "ceiling" ? 0 : ({ north: 2, south: 3, west: 4, east: 5 }[p.facing] ?? 2);
+    if (/^(beehive|bee_nest)$/.test(name) && p.honey_level !== undefined) states.honey_level = Number(p.honey_level);
+    if (name === "chiseled_bookshelf") states.books_stored = [0, 1, 2, 3, 4, 5].reduce((n, k) => n + (p["slot_" + k + "_occupied"] === "true" ? 1 << k : 0), 0);
+    if (/^(chorus_flower|cocoa)$/.test(name) && p.age !== undefined) states.age = Number(p.age);
+    if (name === "composter" && p.level !== undefined) states.composter_fill_level = Number(p.level);
+    if (name === "crafter" && p.orientation) states.orientation = p.orientation;
+    if (name === "creaking_heart" && p.creaking_heart_state) states.creaking_heart_state = p.creaking_heart_state;
+    if (name === "creaking_heart" && p.active !== undefined) states.creaking_heart_state = p.active === "true" ? "awake" : "uprooted";   // 1.21.2 to 1.21.3
+    if (/^(mangrove_propagule|pale_hanging_moss)$/.test(name)) { if (p.hanging !== undefined) states.hanging = p.hanging === "true"; if (p.tip !== undefined) states.tip = p.tip === "true"; }
+    if (/^attached_(melon|pumpkin)_stem$/.test(jn)) { states.growth = 7; states.facing_direction = { north: 2, south: 3, west: 4, east: 5 }[p.facing] ?? 2; delete states["minecraft:cardinal_direction"]; }
+    else if (/^(melon|pumpkin)_stem$/.test(name)) { states.growth = Number(p.age || 0); states.facing_direction = 0; }
+    if (/^(pointed_dripstone|sulfur_spike|icicle)$/.test(name)) { states.dripstone_thickness = { tip_merge: "merge" }[p.thickness] || p.thickness || "tip"; states.hanging = p.vertical_direction === "down"; }
+    if (name === "observer" && states.facing_direction >= 0) states["minecraft:facing_direction"] = ["down", "up", "north", "south", "west", "east"][states.facing_direction];
+    if (/^redstone(_wall)?_torch$/.test(jn) && p.lit === "false") name = "unlit_redstone_torch";
+    if (jn === "tall_seagrass") { name = "seagrass"; states.sea_grass_type = p.half === "upper" ? "double_top" : "double_bot"; delete states.upper_block_bit; }
+    if (name === "sniffer_egg" && p.hatch !== undefined) states.cracked_state = ["no_cracks", "cracked", "max_cracked"][Number(p.hatch)] || "no_cracks";
+    if (name === "structure_block" && p.mode) states.structure_block_type = p.mode;
+    if (name === "torchflower_crop" && p.age !== undefined) states.growth = Number(p.age) >= 1 ? 4 : 0;
+    if (/^(red|brown)_mushroom_block$/.test(name) && p.up !== undefined) states.huge_mushroom_bits = ["up", "down", "north", "south", "east", "west"].every(k => p[k] === "false") ? 0 : 14;
     return { name: "minecraft:" + name, states };
   }
   // "minecraft:oak_stairs[facing=east,half=bottom]" -> name and settings (how .schem writes them)
@@ -5648,7 +5728,8 @@
     if ("extinguished" in s) props.lit = String(!v("extinguished"));
     if (name === "sweet_berry_bush" && "growth" in s) props.age = String(Math.min(3, v("growth")));
     if (name === "nether_wart" && "age" in s) props.age = String(Math.min(3, v("age")));
-    if (name === "cauldron" && v("fill_level") > 0) {
+    if (/^(water_|lava_|powder_snow_)?cauldron$/.test(name) && "fill_level" in s && !(v("fill_level") > 0)) name = "cauldron";
+    if (/^(water_|lava_|powder_snow_)?cauldron$/.test(name) && v("fill_level") > 0) {
       const liquid = v("cauldron_liquid") || "water";
       name = liquid + "_cauldron";
       if (liquid !== "lava") props.level = String(Math.max(1, Math.min(3, Math.round(v("fill_level") / 2))));
@@ -5691,7 +5772,7 @@
     if (name === "snow") props.layers = String((v("height") || 0) + 1);
     if ("pillar_axis" in s) props.axis = v("pillar_axis");
     if ("growth" in s && !/^(leaf_litter|wildflowers|pink_petals|shelf_mushroom)$/.test(name)) {
-      if (name === "beetroot") { name = "beetroots"; props.age = String(Math.round(v("growth") * 3 / 7)); }
+      if (name === "beetroot" || name === "beetroots") { name = "beetroots"; props.age = String(Math.round(v("growth") * 3 / 7)); }
       else props.age = String(v("growth"));
     }
     if ("moisturized_amount" in s) props.moisture = String(v("moisturized_amount"));
@@ -5702,6 +5783,35 @@
       if (("wall_connection_type_" + side) in s) props[side] = v("wall_connection_type_" + side) === "none" ? "none" : v("wall_connection_type_" + side) === "tall" ? "tall" : "low";
     }
     if ("wall_post_bit" in s) props.up = String(!!v("wall_post_bit"));
+    // Lit or not, levels, stages and other settings the pictures show
+    if ("lit" in s && /candle$|copper_bulb$/.test(name)) props.lit = String(!!v("lit"));
+    if (/_button$/.test(name) && "facing_direction" in s) {
+      const f = v("facing_direction");
+      props.face = f === 1 ? "floor" : f === 0 ? "ceiling" : "wall";
+      props.facing = ["north", "north", "north", "south", "west", "east"][f] || "north";
+      props.powered = "false";
+    }
+    if (/^(beehive|bee_nest)$/.test(name) && "honey_level" in s) props.honey_level = String(v("honey_level") || 0);
+    if (name === "chiseled_bookshelf") for (let k = 0; k < 6; k++) props["slot_" + k + "_occupied"] = String(!!((v("books_stored") || 0) & (1 << k)));
+    if (/^(chorus_flower|cocoa)$/.test(name) && "age" in s) props.age = String(v("age") || 0);
+    if (name === "composter" && "composter_fill_level" in s) props.level = String(v("composter_fill_level") || 0);
+    if (name === "crafter" && "orientation" in s) { props.orientation = v("orientation"); props.crafting = "false"; props.triggered = "false"; }
+    if (name === "creaking_heart" && "creaking_heart_state" in s) props.creaking_heart_state = v("creaking_heart_state");
+    if (/^(mangrove_propagule|pale_hanging_moss)$/.test(name)) { if ("hanging" in s) props.hanging = String(!!v("hanging")); if ("tip" in s) props.tip = String(!!v("tip")); }
+    if (/^(melon|pumpkin)_stem$/.test(name)) {
+      const f = v("facing_direction") || 0;
+      if (f >= 2) { name = "attached_" + name; props = { facing: ["", "", "north", "south", "west", "east"][f] }; }
+      else props = { age: String(Math.min(7, v("growth") || 0)) };
+    }
+    if (/^(pointed_dripstone|sulfur_spike|icicle)$/.test(name)) props = { thickness: { merge: "tip_merge" }[v("dripstone_thickness")] || v("dripstone_thickness") || "tip", vertical_direction: v("hanging") ? "down" : "up", waterlogged: "false" };
+    if (name === "observer" && "minecraft:facing_direction" in s) props.facing = v("minecraft:facing_direction");
+    if (name === "unlit_redstone_torch") { name = props.facing ? "redstone_wall_torch" : "redstone_torch"; props.lit = "false"; }
+    if (name === "unlit_redstone_wall_torch") { name = "redstone_wall_torch"; props.lit = "false"; }
+    if (name === "seagrass" && /^double_/.test(v("sea_grass_type") || "")) { name = "tall_seagrass"; props = { half: v("sea_grass_type") === "double_top" ? "upper" : "lower" }; }
+    if (name === "sniffer_egg" && "cracked_state" in s) props = { hatch: String(Math.max(0, ["no_cracks", "cracked", "max_cracked"].indexOf(v("cracked_state")))) };
+    if (name === "structure_block") props = { mode: /^(save|load|corner|data)$/.test(v("structure_block_type")) ? v("structure_block_type") : "data" };
+    if (name === "torchflower_crop") props = { age: v("growth") >= 4 ? "1" : "0" };
+    if (/^(red|brown)_mushroom_block$/.test(name) && "huge_mushroom_bits" in s) { const out = v("huge_mushroom_bits") !== 0; props = Object.fromEntries(["up", "down", "north", "south", "east", "west"].map(k => [k, String(out)])); }
     if (javaVersion !== "newest" && JAVA_OLD_NAMES[name]) name = JAVA_OLD_NAMES[name];
     if (javaVersion === "1.13" && name in JAVA_1_13_NAMES) { name = JAVA_1_13_NAMES[name]; if (!name) return null; }
     for (const k of Object.keys(props)) props[k] = String(props[k]);
@@ -6213,7 +6323,7 @@
   // Each layer is one block high. Layer 1 sits on the ground, so the ground is the top of layer 0.
   // Blocks are drawn with the pack's own pictures; stairs, slabs, fences, panes, doors and plants get simple shapes.
   const VIEW_TILE = 64;    // each picture is copied into one big sheet at this size (64: model sheets like the straw bed keep their 1-pixel details)
-  const CROSS = /_stage|_crop|sapling|^flower_|tallgrass|short_grass|tall_grass|dry_grass|fern|double_plant|deadbush|^mushroom_(red|brown)$|^reeds|bush|torch|petals|wildflowers|seagrass|^kelp|^web$|vine|waterlily|(?<!dirt_with_|mangrove_)roots|sprouts|fungus|azalea_plant|eyeblossom|torchflower|pitcher_crop|coral_(fan|plant)|^pointed_dripstone_(up|down)_|^sulfur_spike_(up|down)_|^icicle_(tip|tip_merge|frustrum|middle|base)$|propagule|pale_hanging_moss/;
+  const CROSS = /^(exposed_|weathered_|oxidized_)?(copper_)?chain2$|_stage|_crop|sapling|^flower_|tallgrass|short_grass|tall_grass|dry_grass|fern|double_plant|deadbush|^mushroom_(red|brown)$|^reeds|bush|torch|petals|wildflowers|seagrass|^kelp|^web$|vine|waterlily|(?<!dirt_with_|mangrove_)roots|sprouts|fungus|azalea_plant|eyeblossom|torchflower|pitcher_crop|coral_(fan|plant)|^pointed_dripstone_(up|down)_|^sulfur_spike_(up|down)_|^icicle_(tip|tip_merge|frustrum|middle|base)$|propagule|pale_hanging_moss/;
   const SEE_THROUGH = /glass|leaves|ice$|iron_bars|ladder|_stage|web|door|trapdoor|slime|honey/;
   const LIQUID = /^(water|lava)_/;
   let view = null;
@@ -6394,6 +6504,11 @@
     return [[1, 0, 0, 5, 4, 16, t], [11, 0, 0, 15, 4, 16, t], [0, 3, 1, 16, 7, 5, t], [0, 3, 11, 16, 7, 15, t], [5, 0, 0, 11, 1, 16, t]];
   }
 
+  // A banner's cloth in 3D: the wool it's made from (the item picture has the pole drawn on it)
+  function bannerCloth(base) {
+    const wool = "wool_colored_" + base.replace(/_banner$/, "").replace(/^light_gray$/, "silver");
+    return textures[wool] ? wool : base;
+  }
   function viewShapes(id, x, y, z, map) {
     const [plain, bits] = id.split("@");
     const turn = Number(bits) || 0;
@@ -6409,8 +6524,15 @@
       if (turn & 8) out.boxes.push(turnBox(box(0, 0, 0, 1, 1, t, tex), turn & 3));
       else out.boxes.push(turn & 4 ? box(0, 1 - t, 0, 1, 1, 1, tex) : box(0, 0, 0, 1, t, 1, tex));
     }
+    else if (/_banner$/.test(base) && !shape && textures[base]) {   // a standing banner: a pole with the flag hanging from a bar (the nearest of 4 ways)
+      const q = Math.round((turn & 15) / 4) & 3, wood = textures.planks_oak ? "planks_oak" : base, pole = { top: wood, bottom: wood, side: wood };
+      out.boxes.push(box(7 / 16, 0, 7 / 16, 9 / 16, 1.75, 9 / 16, pole));
+      out.boxes.push(turnBox(box(1 / 16, 1.65, 9 / 16, 15 / 16, 1.75, 10 / 16, pole), q));
+      const cloth = bannerCloth(base);
+      out.boxes.push(turnBox(box(1 / 16, 0.15, 10 / 16, 15 / 16, 1.65, 11 / 16, { top: cloth, bottom: cloth, side: cloth }), q));
+    }
     else if (shape === "wallbanner") {   // a banner on a wall: a board against the wall behind it (north at @0, turning clockwise)
-      const tex = { top: base, bottom: base, side: base };
+      const cloth = bannerCloth(base), tex = { top: cloth, bottom: cloth, side: cloth };
       out.boxes.push(turnBox(box(1 / 16, 0, 0, 15 / 16, 1, 2 / 16, tex), turn & 3));
     }
     else if (base === "end_rod" && (shape === "facingdown" || shape === "sideways") && JAVA_MODELS.end_rod) {
