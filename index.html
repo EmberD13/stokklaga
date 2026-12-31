@@ -322,6 +322,8 @@
   .buildSearch { width: 100%; height: 40px; font-size: 16px; margin-bottom: 8px; box-sizing: border-box; padding: 0 10px; }
   .packHelp { margin: 6px 0 10px; font-size: 14px; }
   .packFold { margin: 6px 0 10px; }
+  ul.tips { margin: 4px 0 8px; padding-left: 20px; font-size: 14px; }
+  ul.tips li { margin: 3px 0; }
   .packFold > summary { color: #163a5f; font-weight: bold; cursor: pointer; padding: 6px 0; font-size: 15px; }
   .packHelp summary { color: #163a5f; font-weight: bold; cursor: pointer; padding: 4px 0; }
   .packHelp ol { margin: 4px 0 0; padding-left: 22px; }
@@ -404,6 +406,32 @@
   .loadWarn { margin: 8px 0; padding: 6px 10px; border: 1px solid #d9a400; background: #fff8dc; border-radius: 6px; }
   .loadWarn summary { font-weight: bold; }
   .loadWarn p { margin: 6px 0; }
+  /* Dark mode follows the phone's setting. Block pictures, 3D and the printable build book keep their own colors */
+  @media (prefers-color-scheme: dark) {
+    :root { color-scheme: dark; }
+    body, #screen, .stickyBar, #deleteBar { background: #15191d; color: #e3e8ed; }
+    button, input, select, textarea, .sizes input, #view3dCutPick, .packInUse, .trip, table.materials, table.materials td.name, #popupBox, #stairMenu > div, #crash
+      { background: #242a30; color: #e3e8ed; border-color: #46515c; }
+    header, footer, #layerList, .edge { background: #1d2227; color: #b8c2cc; border-color: #39434d; }
+    table.materials th { background: #2c333a; }
+    #grid { background: #39434d; border-color: #39434d; }
+    .cell { background: #20262b; }
+    #layerList button { color: #e3e8ed; }
+    #layerList button.picked, #layerList .current { border-left-color: #9ccc65; }
+    #layerList .builtToggle { background: #242a30; border-color: #46515c; }
+    #layerList .builtToggle.on, #sizeButton.on, #layerList .toolsButton.on, header button:active, .row.picked, .bar button.picked, #stairMenu button.picked { background: #33502a; color: #e3e8ed; border-color: #7cb342; }
+    #layerList .toolsButton, #layerTools { background: #22301c; border-color: #3d5a2a; color: #b5d98a; }
+    #noteStrip { background: #2b2816; border-color: #4d4626; color: #eee3b0; }
+    .focusChip, #view3dPinList button, .loadWarn { background: #3a3315; border-color: #7a6a20; color: #f0e2a8; }
+    .supportBox { background: #3a2029; border-color: #6e3a4a; }
+    details.buildGroup > summary, details.helpPart > summary, .packFold > summary { color: #9ecbf5; }
+    [style*="background:#eef6ff"] { background: #1f2c3a !important; }
+    details.helpPart { border-color: #2c333a; }
+    a { color: #8fc5ff; }
+    #view3dTop, #view3dBottom, #view3dPick { background: rgba(21,25,29,0.85); color: #e3e8ed; }
+    #view3dCompass { background: rgba(36,42,48,0.9); border-color: #46515c; }
+    small, .tags, .buildWords .tags, .toolPick small, .shapeForm small, [style*="color:#57606a"], [style*="color: #57606a"] { color: #9aa6b2 !important; }
+  }
 </style>
 
 <!-- ===== 3a. START-UP: storage and the error catcher ===== -->
@@ -582,12 +610,16 @@
     });
   }
 
+  // A small finished house for new testers to try every part of the app on
+  const START_HERE = {"columns":7,"rows":7,"layers":[{"cells":["none","none","none","none","none","none","none","none","stripped_oak_log_top","cobblestone","cobblestone","cobblestone","stripped_oak_log_top","none","none","cobblestone","planks_oak","planks_oak","planks_oak","cobblestone","none","planks_oak~stairs@2","cobblestone","planks_oak","planks_oak","planks_oak","cobblestone","none","none","cobblestone","planks_oak","planks_oak","planks_oak","cobblestone","none","none","stripped_oak_log_top","cobblestone","cobblestone","cobblestone","stripped_oak_log_top","none","none","none","none","none","none","none","none"],"repeat":1},{"cells":["none","none","none","none","none","none","none","none","stripped_oak_log_top","cobblestone","cobblestone","cobblestone","stripped_oak_log_top","none","none","cobblestone","none","bed_foot_white","bed_head_white","cobblestone","none","none","door_wood_lower@1","none","none","none","cobblestone","none","none","cobblestone","none","none","planks_oak~stairs@2","cobblestone","none","none","stripped_oak_log_top","cobblestone","cobblestone","cobblestone","stripped_oak_log_top","none","none","none","none","none","none","none","none"],"repeat":1,"pairs":{"18":17}},{"cells":["none","none","none","none","none","none","none","none","stripped_oak_log_top","cobblestone","glass~pane","cobblestone","stripped_oak_log_top","none","torch_on@2","cobblestone","none","none","none","cobblestone","none","none","door_wood_upper@1","none","none","none","glass~pane","none","torch_on@2","cobblestone","none","none","none","cobblestone","none","none","stripped_oak_log_top","cobblestone","glass~pane","cobblestone","stripped_oak_log_top","none","none","none","none","none","none","none","none"],"repeat":1},{"cells":["none","none","none","none","none","none","none","none","stripped_oak_log_top","cobblestone","cobblestone","cobblestone","stripped_oak_log_top","none","none","cobblestone","none","none","none","cobblestone","none","none","cobblestone","none","none","torch_on@2","cobblestone","none","none","cobblestone","none","none","none","cobblestone","none","none","stripped_oak_log_top","cobblestone","cobblestone","cobblestone","stripped_oak_log_top","none","none","none","none","none","none","none","none"],"repeat":1},{"cells":["planks_oak~stairs@3","planks_oak~stairs@3","planks_oak~stairs@3","planks_oak~stairs@3","planks_oak~stairs@3","planks_oak~stairs@3","planks_oak~stairs@0","planks_oak~stairs@2","planks_oak","planks_oak","planks_oak","planks_oak","planks_oak","planks_oak~stairs@0","planks_oak~stairs@2","planks_oak","none","none","none","planks_oak","planks_oak~stairs@0","planks_oak~stairs@2","planks_oak","none","none","none","planks_oak","planks_oak~stairs@0","planks_oak~stairs@2","planks_oak","none","none","none","planks_oak","planks_oak~stairs@0","planks_oak~stairs@2","planks_oak","planks_oak","planks_oak","planks_oak","planks_oak","planks_oak~stairs@0","planks_oak~stairs@2","planks_oak~stairs@1","planks_oak~stairs@1","planks_oak~stairs@1","planks_oak~stairs@1","planks_oak~stairs@1","planks_oak~stairs@1"],"repeat":1},{"cells":["none","none","none","none","none","none","none","none","planks_oak~stairs@2","planks_oak~stairs@3","planks_oak~stairs@3","planks_oak~stairs@3","planks_oak~stairs@3","none","none","planks_oak~stairs@2","planks_oak","planks_oak","planks_oak","planks_oak~stairs@0","none","none","planks_oak~stairs@2","planks_oak","none","planks_oak","planks_oak~stairs@0","none","none","planks_oak~stairs@2","planks_oak","planks_oak","planks_oak","planks_oak~stairs@0","none","none","planks_oak~stairs@2","planks_oak~stairs@1","planks_oak~stairs@1","planks_oak~stairs@1","planks_oak~stairs@1","none","none","none","none","none","none","none","none"],"repeat":1},{"cells":["none","none","none","none","none","none","none","none","none","none","none","none","none","none","none","none","planks_oak~stairs@2","planks_oak~stairs@3","planks_oak~stairs@3","none","none","none","none","planks_oak~stairs@2","planks_oak","planks_oak~stairs@0","none","none","none","none","planks_oak~stairs@2","planks_oak~stairs@1","planks_oak~stairs@0","none","none","none","none","none","none","none","none","none","none","none","none","none","none","none","none"],"repeat":1}],"start":1,"notes":"Welcome! This is a small plains village house, here so you can try StokkLaga on a real build. Nothing you do here can break anything.\n\n1. Layers: the layer list is the build from the bottom up. Tap Layer 1, then Layer 2 and so on to see each level. Build them in that order.\n2. Blocks: pick a block at the bottom, then tap a square to place it. Tapping the same block again erases it. Hold a placed block to turn it or change how it sits (stairs upside down, door hinge, slab top or bottom).\n3. 3D: the 3D button shows the whole house. Drag to turn it, and use Cut from to look inside one layer at a time.\n4. List: shows every block you need and how many, so you can gather them before you start.\n5. Notes (this text) and Build tips: open Notes on any build for tips like which blocks fall and what to place first.\n6. Files: back up your builds, add the official packs (villages, mansions, trial chambers and more), and export to Bedrock or Java.\n\nWhen you're ready, make your own with My builds \u2192 + New build. You can delete this one any time; the ? button \u2192 Bring back the Start here build adds it again.","tags":["Start here"]};
+  const startHere = () => JSON.parse(JSON.stringify(START_HERE));
   let builds = read("builds", null);
   let name = read("buildName", "My first build");
   if (!builds) {
     const old = read("blueprint", null);   // the build from your last version
     if (old) old.layers.forEach(l => l.cells = l.cells.map(cleanId));
-    builds = { [name]: old || blankBuild() };
+    builds = old ? { [name]: old } : { "Start here": startHere(), [name]: blankBuild() };
+    if (!old) name = "Start here";
   }
   if (!builds[name]) name = Object.keys(builds)[0];
 
@@ -2520,6 +2552,7 @@
     if (/^bell_side(~hanging)?$/.test(plain) && !quiet) return bellMenu(i);
     if (spikeParts(plain) && !quiet) return spikeMenu(i);
     if (/^shelf_mushroom_(small|large)$/.test(plain) && !quiet) return shelfMenu(i);
+    if (SWAPS.some(g => g.some(([x]) => x === plain)) && !quiet) return swapMenu(i);
     if (!quiet && placements(plain)) return placementMenu(i);
     if (SIXTEEN(plain)) {   // one step of 16 (22.5 degrees) clockwise
       const next = ((Number(turn) || 0) + 1) % 16;
@@ -2677,6 +2710,18 @@
     rows.push(["tip", "tip_merge", "frustum", "middle", "base"].map(t => ({ text: words[t], on: id => spikeParts(plainId(id)).thick === t,
       apply: (layer, at) => { const p = spikeParts(plainId(layer.cells[at])); layer.cells[at] = spikeId(p.kind, p.dir, t) || layer.cells[at]; } })));
     blockMenu(i, id => { const p = spikeParts(plainId(id)); return `${niceName(spikeId(p.kind, "up", "tip")).replace(/ (up )?tip$/i, "")}: ${words[p.thick].toLowerCase()}${kind === "icicle" ? "" : p.dir === "up" ? ", pointing up" : ", hanging down"}. Tip is the point, base is next to the block it grows from.`; }, rows);
+  }
+  // Blocks whose other look is a different picture in the pack: one palette entry, the other look in the hold menu
+  const SWAPS = [
+    [["pale_hanging_moss_middle", "Middle"], ["pale_hanging_moss_tip", "Tip"]],
+    [["mangrove_propagule", "On the ground"], ["mangrove_propagule_hanging", "Hanging"]],
+  ];
+  const SWAP_HIDDEN = new Set(SWAPS.flatMap(g => g.slice(1).map(([x]) => x)));
+  function swapMenu(i) {
+    const group = SWAPS.find(g => g.some(([x]) => x === plainId(build.layers[current].cells[i])));
+    blockMenu(i, id => `${niceName(group[0][0])}: ${(group.find(([x]) => x === plainId(id)) || group[0])[1].toLowerCase()}.`, [
+      group.map(([x, text]) => ({ text, on: id => plainId(id) === x, apply: (layer, at) => { layer.cells[at] = x; } })),
+    ]);
   }
   // Shelf mushrooms: small or large, on the side of the block behind them
   function shelfMenu(i) {
@@ -2995,6 +3040,77 @@
   // ----- Notes -----
   // Like the wiki's text under a blueprint: notes about the whole build, and a note for each layer.
   // They're saved inside the build, so they go along when you save or share it.
+
+  // ----- Build tips: the things that should be common sense, worked out from the blocks a build uses -----
+  function buildTips(b = build) {
+    const labels = (() => { const keep = build; build = b; try { return layerLabels(); } finally { build = keep; } })();
+    const seen = new Map();   // kind -> set of layer labels
+    const note = (kind, n) => { if (!seen.has(kind)) seen.set(kind, new Set()); seen.get(kind).add(labels[n]); };
+    const FALLS = /^(sand|red_sand|gravel|suspicious_(sand|gravel)|concrete_powder_\w+|anvil_base|dragon_egg|scaffolding_side)$/;
+    const WALL = /~(wallsign|wallbanner|wallhead)$|^ladder|^item_frame|^glow_item_frame|^trip_wire_source|^vine$|^cocoa|^(\w+_)?shelf_mushroom|^coral_fan_hang/;
+    const FLOOR = /~(carpet|plate|amount\d|potted)$|^rail|redstone_dust|^repeater|^comparator|^snow~|^flower_pot$|^(\w+_)?candle|^bell_side$/;
+    const PLANT = /_stage|_crop|sapling|^flower_|tallgrass|short_grass|tall_grass|dry_grass|fern|double_plant|deadbush|^mushroom_(red|brown)$|^reeds|^cactus|bamboo|bush|petals|wildflowers|leaf_litter|^kelp|seagrass|^coral_plant|^coral_fan|^waterlily|torchflower|eyeblossom|propagule|^(crimson|warped)_(fungus|roots)|nether_sprouts|nether_wart|dripleaf|azalea_?bush|hanging_roots|spore_blossom|^weeping|^twisting|cave_vines|glow_lichen|pale_hanging_moss/;
+    const layers = b.layers.map((layer, n) => [layer, n]).filter(([layer]) => !layer.alt);
+    for (const [layer, n] of layers) {
+      const below = (() => { const keep = build; build = b; try { return layerBelow(n); } finally { build = keep; } })();
+      layer.cells.forEach((id, i) => {
+        if (id === "none") return;
+        const plain = plainId(id), [base, shape] = plain.split("~");
+        if (FALLS.test(base) && !shape) { note("falls", n); if (below && below.cells[i] === "none") note("fallsGap", n); }
+        if (/^(water|lava)_/.test(base)) note(base.startsWith("water") ? "water" : "lava", n);
+        if (/^concrete_powder/.test(base)) note("powder", n);
+        if (/^(ice|frosted_ice)$/.test(base)) note("ice", n);
+        if (hangs(id) && (Number(id.split("@")[1]) || 0) > 0 || WALL.test(plain)) note("wall", n);
+        else if (hangs(id) || FLOOR.test(plain)) note("floor", n);
+        if (PLANT.test(base) && !shape || shape === "potted") note(shape === "potted" ? "floor" : "plant", n);
+        if (/^(reeds|sugar_cane)/.test(base)) note("cane", n);
+        if (/^cactus/.test(base) && shape !== "potted") note("cactus", n);
+        if (/_stage|_crop/.test(base) && !/cocoa|nether_wart|sweet_berry|torchflower_crop|pitcher/.test(base)) note("crops", n);
+        if (/^nether_wart/.test(base)) note("wart", n);
+        if (shape === "stairs" || shape === "stairsflip") note("stairs", n);
+        if (shape === "stairsflip" || shape === "topslab" || isTrapdoor(id) && ((Number(id.split("@")[1]) || 0) & 4)) note("upper", n);
+        if (JOINING.includes(shape) || /_bars$/.test(base) || isDust(base)) note("joins", n);
+        if (isChest(id)) note("chest", n);
+        if (isDoor(id)) note("door", n);
+        if (BEDS.includes(base)) note("bed", n);
+        if (shape === "sidelog" || shape === "sideways") note("sideways", n);
+        if (/torch|lantern|glowstone|sea_lantern|shroomlight|froglight|redstone_lamp_on|lit_pumpkin|pumpkin_face_on|campfire_log_lit|end_rod|_lit~/.test(base) || /torch|lantern/.test(base)) note("light", n);
+        if (/^(leaves|.*_leaves)/.test(base)) note("leaves", n);
+        if (/^tnt/.test(base)) note("tnt", n);
+        if (/^coral_(blue|pink|purple|red|yellow)$|^coral_(plant|fan)_(blue|pink|purple|red|yellow)$/.test(base)) note("coral", n);
+        if (/(^|_)(planks|log|wood|wool|leaves|hay|bookshelf|carpet)/.test(base)) note("burns", n);
+      });
+    }
+    const where = kind => { const list = [...(seen.get(kind) || [])].map(l => String(l).replace(/^layers? /i, "")); return list.length > 4 ? ` (layers ${list.slice(0, 4).join(", ")} and more)` : list.length ? ` (layer${list.length > 1 ? "s" : ""} ${list.join(", ")})` : ""; };
+    const tips = [];
+    const add = (kind, text) => { if (seen.has(kind)) tips.push(text + where(kind)); };
+    tips.push(`Build from the bottom layer up, one layer at a time. ${layers.length > 12 ? "It's a tall build: scaffolding makes the high layers easier and is quick to take down. " : ""}In survival, gather everything on the List first.`);
+    add("fallsGap", "Some falling blocks (sand, gravel, concrete powder, anvils) sit over an empty square. Put a temporary block under them first and break it after the block above is placed, or they drop");
+    if (!seen.has("fallsGap")) add("falls", "Sand, gravel, concrete powder and anvils fall if nothing is under them. Place the blocks under them first");
+    add("water", "Place water last: it flows into every gap. Build all the walls around it first, then pour from a bucket at the source squares. Flowing water in the blueprint is only a guide to where it ends up");
+    add("lava", "Place lava last and carefully: it flows and sets wood, wool and leaves on fire within a few blocks");
+    if (seen.has("powder") && (seen.has("water"))) tips.push("Concrete powder turns into concrete when water touches it, so keep them apart or place the powder after the water is fenced off");
+    if (seen.has("ice") && seen.has("light")) tips.push("Ice melts near torches and other light in survival. Use packed or blue ice if it has to stay");
+    add("wall", "Torches, ladders, wall signs, buttons, banners, item frames and other wall pieces need the block behind them first. Place the wall, then the piece");
+    add("floor", "Carpets, pressure plates, rails, redstone, candles, snow layers and flower pots need a block under them first");
+    add("plant", "Plants need the right ground: flowers and saplings on grass or dirt, mushrooms in the dark, sea plants under water, Nether plants on nylium or soul soil. Saplings can grow into trees, so place them last if the space must stay clear");
+    add("crops", "Crops need farmland (till dirt or grass with a hoe), water within 4 blocks to stay wet, and light to grow");
+    add("wart", "Nether wart only grows on soul sand");
+    add("cane", "Sugar cane needs water right next to the block it stands on");
+    add("cactus", "Cactus breaks if any block touches its sides. Keep the squares around it empty");
+    add("stairs", "Stairs turn into corners by themselves when they touch other stairs. Place them in the order shown, and face them the way the picture shows (the low step faces you as you place it)");
+    add("upper", "Upside-down stairs, top slabs and top trapdoors: aim at the upper half of the block face when you place them");
+    add("joins", "Fences, walls, panes, bars and redstone join their neighbors by themselves. The picture shows how they end up once their neighbors are in place");
+    add("chest", "Two chests side by side join into one large chest. To keep them apart: in Java, sneak while placing the second one; in Bedrock, face them different ways or put a block between them");
+    add("door", "A door's hinge goes on the side of the square you aim at. A door placed right next to another door makes a double door, with the hinges on the outside");
+    add("bed", "Place a bed from the foot square: the head goes away from you");
+    add("sideways", "Sideways logs and pillars: aim at the side of the block they lie against, along the way they run");
+    add("leaves", "Leaves you place yourself never decay, so they're safe without logs");
+    add("coral", "Live coral dies within seconds out of water. Place it under water, or build it dry with dead coral");
+    add("tnt", "TNT goes off with redstone power or fire. Place it last and keep redstone away while building");
+    if (seen.has("lava") && seen.has("burns")) tips.push("This build has lava and blocks that burn. Keep at least 4 blocks of non-burning blocks between them");
+    return tips;
+  }
   function showNotes() {
     const body = openScreen("Notes");
     const box = (title, text, keep) => {
@@ -3013,8 +3129,16 @@
       if (list.length) build.tags = list; else delete build.tags;
       save();
     };
-    make("small", "", body, "Separate tags with commas. Search for them in My builds.");
+    make("small", "", body, "Separate tags with commas. Search for them in My builds.").style.display = "block";
     box("About this build", build.notes, text => build.notes = text);
+    const tips = buildTips();
+    if (tips.length) {
+      const fold = make("details", "packFold", body);
+      fold.open = true;
+      make("summary", "", fold, `Build tips (${tips.length}), from the blocks this build uses`);
+      const list = make("ul", "tips", fold);
+      tips.forEach(t => make("li", "", list, t));
+    }
     box(layerLabels()[current], build.layers[current].note, text => build.layers[current].note = text);
     const others = build.layers.map((layer, n) => [n, layer.note]).filter(([n, note]) => note && n !== current);
     if (others.length) {
@@ -3031,8 +3155,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.28 beta";
+  const APP_VERSION = "0.12.29 beta";
   const WHATS_NEW = [
+    "0.12.29: Notes show Build tips made from the blocks a build uses (what falls, water and lava, wall pieces, stairs, doors, beds and more, with the layers). My builds shows each build's size and leaves out tags its whole group shares. Pale hanging moss and mangrove propagules are one palette entry each (hold for tip or hanging). Dark mode follows your phone. New installs open a Start here build to learn on.",
     "0.12.28: tidier screens. In Change palette the search box comes first and the picture pack settings fold away. In Files the official packs fold away once you have builds. The List names wall banners properly.",
     "0.12.27: every block checked by exporting it to Bedrock and Java and reading it back. Lit candles and copper bulbs, buttons on walls, melon and pumpkin stems, compost levels, crop stages, cracked sniffer eggs, honey, books, structure block modes, seagrass, hanging propagules and moss, creaking hearts and crafters now keep their setting. Chains and standing banners look right in 3D. Bars always join like panes. A few duplicate or broken palette entries removed, a few names fixed.",
     "0.12.26: the straw between the pillow and the foot is the right way up too.",
@@ -3200,7 +3325,7 @@
         !(PLANT_HIDDEN.test(id) && textures[PLANT_SWAP[id.replace(/_(bottom|top)$/, "")]]))];   // grass and ferns: the wiki's pictures stand in
     const shaped = plain.flatMap(shapesFor);
     // the bamboo fence pictures already show up as the fence and gate made from them
-    const all = [...new Set([...plain.filter(id => id !== "straw_bed"), ...shaped.filter(id => !PLACEMENT_HIDDEN.test(id)), ...palette.filter(Boolean)])].filter(id => !/^bamboo_fence(_gate)?$|^missing_tile$|^(iron|(exposed_|weathered_|oxidized_)?copper)_bars$|^grass_side_snowed$|^firefly_bush_firefly$|^eyeblossom_blooming$|^pale_moss$|^polished_calcite_slab_side$|^sky_end_portal_colors$|^structure_air$|^flower_rose_blue$|^stripped_poplar_side_log$|^(repeater|comparator)_(on|off)$|^(leaf_litter|wildflowers|pink_petals)(_stem)?$/.test(id) && !AMOUNT_PLANTS.test(id) && !isLogSide(id)).sort();
+    const all = [...new Set([...plain.filter(id => id !== "straw_bed" && !SWAP_HIDDEN.has(id)), ...shaped.filter(id => !PLACEMENT_HIDDEN.test(id)), ...palette.filter(Boolean)])].filter(id => !/^bamboo_fence(_gate)?$|^missing_tile$|^(iron|(exposed_|weathered_|oxidized_)?copper)_bars$|^grass_side_snowed$|^firefly_bush_firefly$|^eyeblossom_blooming$|^pale_moss$|^polished_calcite_slab_side$|^sky_end_portal_colors$|^structure_air$|^flower_rose_blue$|^stripped_poplar_side_log$|^(repeater|comparator)_(on|off)$|^(leaf_litter|wildflowers|pink_petals)(_stem)?$/.test(id) && !AMOUNT_PLANTS.test(id) && !isLogSide(id)).sort();
     return all;
   }
 
@@ -3680,6 +3805,19 @@
   }
 
   let buildSearch = "";
+  // Small, medium or large, by how many blocks go into it (repeated layers counted each time)
+  const SIZE_CACHE = new WeakMap();
+  function blockCount(b) {
+    if (SIZE_CACHE.has(b) && b !== build) return SIZE_CACHE.get(b);   // the open build may have changed
+    let n = 0;
+    for (const layer of b.layers || []) if (!layer.alt) for (const id of layer.cells) if (id !== "none" && !isDoorTop(plainId(id))) n += layer.repeat || 1;
+    SIZE_CACHE.set(b, n);
+    return n;
+  }
+  function sizeLabel(b) {
+    const n = blockCount(b);
+    return `${n < 150 ? "Small" : n < 1500 ? "Medium" : "Large"}, ${n.toLocaleString()} block${n === 1 ? "" : "s"}`;
+  }
   function showBuilds() {
     const body = openScreen("My builds");
     // Search by name or tag; every word you type has to match
@@ -3728,6 +3866,8 @@
           const cats = [...new Set(inGroup.map(catOf))].sort((a, b) => (!a - !b) || a.localeCompare(b, undefined, { sensitivity: "base", numeric: true }));
           inGroup.sort((a, b) => cats.indexOf(catOf(a)) - cats.indexOf(catOf(b)));
         }
+        // Tags every build in the group shares say nothing new there, so only the rest show
+        const shared = inGroup.length > 1 ? (builds[inGroup[0]].tags || []).filter(t => inGroup.every(o => (builds[o].tags || []).includes(t))) : [];
         let lastCat = null;
         inGroup.forEach(other => {
           if (inGroup.some(catOf) && catOf(other) !== lastCat) { lastCat = catOf(other); make("h5", "subGroup", box, lastCat || "Other"); }
@@ -3748,7 +3888,8 @@
           };
           const text = make("span", "buildWords", row);
           make("span", "", text, other);
-          if ((builds[other].tags || []).length) make("small", "tags", text, builds[other].tags.join(" · "));
+          const own = (builds[other].tags || []).filter(t => !shared.includes(t));
+          make("small", "tags", text, [sizeLabel(builds[other]), ...own].join(" · "));
           row.onclick = () => {
             if (!selecting) return openBuild(other);
             if (picked.has(other)) picked.delete(other); else picked.add(other);
@@ -3888,6 +4029,13 @@
     const skip = make("input", "", welcome); skip.type = "checkbox"; skip.checked = !!read("hideWelcome", false);
     make("span", "", welcome, "Don't show this when StokkLaga opens");
     skip.onchange = () => write("hideWelcome", skip.checked);
+    const tryIt = make("button", "", body, Object.hasOwn(builds, "Start here") ? "Open the Start here build" : "Bring back the Start here build");
+    tryIt.style.cssText = "display:block;width:100%;height:44px;margin:0 0 12px;font-weight:bold";
+    tryIt.onclick = () => {
+      if (!Object.hasOwn(builds, "Start here")) { builds["Start here"] = startHere(); write("builds", builds); }
+      $("screen").hidden = true;
+      openBuild("Start here");
+    };
     const brand = make("div", "", "");
     brand.style.cssText = "display:flex;align-items:center;gap:12px;margin:4px 0 12px";
     const logo = make("img");
@@ -4350,7 +4498,7 @@
   // A cover with the facts, the materials list, then one section per layer with its grid, edge numbers and note.
   // It uses the same pictures as the grid, and the faint layer below, like the app.
   // Your own settings for a build's book (kept with the build): title, byline, picture, color and what goes in
-  const bookSettings = () => ({ title: "", by: read("bookAuthor", ""), subtitle: "", picture: "", color: "#163a5f", materials: true, notes: true,
+  const bookSettings = () => ({ title: "", by: read("bookAuthor", ""), subtitle: "", picture: "", color: "#163a5f", materials: true, notes: true, tips: true,
     ghosts: true, extras: true, checks: true, myNotes: "", ...(build.book || {}) });
   function makeBook() {
     const o = bookSettings();
@@ -4396,6 +4544,10 @@
         make("td", "", row, full ? `${full} stack${full > 1 ? "s" : ""}${left ? " + " + left : ""}` : "-");
         make("td", "", row, extra ? "+" + extra : "-");
       });
+    }
+    if (o.tips) {
+      const tips = buildTips();
+      if (tips.length) { const page = make("div", "page", book); make("h2", "", page, "Build tips"); const list = make("ul", "tips", page); tips.forEach(t => make("li", "", list, t)); }
     }
     // One section per layer
     build.layers.forEach((layer, n) => {
@@ -4463,7 +4615,7 @@
     };
     if (o.picture) make("button", "", picBar, "Remove").onclick = () => { keep("picture", ""); showBook(); };
     make("small", "", form, "Tip: in 3D, Save picture makes a good cover.");
-    for (const [key, label] of [["materials", "Materials list"], ["notes", "Build and layer notes"], ["ghosts", "Faint blocks from the layer below"], ["extras", "Optional and alternative layers"], ["checks", "☐ boxes to tick off each layer"]]) {
+    for (const [key, label] of [["materials", "Materials list"], ["notes", "Build and layer notes"], ["tips", "Build tips"], ["ghosts", "Faint blocks from the layer below"], ["extras", "Optional and alternative layers"], ["checks", "☐ boxes to tick off each layer"]]) {
       const l = make("label", "", form); make("span", "", l, label);
       const c = make("input", "", l); c.type = "checkbox"; c.checked = !!o[key]; c.onchange = () => keep(key, c.checked);
     }
