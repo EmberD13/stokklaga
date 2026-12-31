@@ -2298,11 +2298,23 @@
     if (textures["spare/items/end_crystal"]) textures.end_crystal = textures["spare/items/end_crystal"];
     if (textures.water_still) document.documentElement.style.setProperty("--water", `url("${textures.water_still}")`);   // drawn over waterlogged squares
     if (textures["spare/items/minecart_chest"]) textures.chest_minecart = textures["spare/items/minecart_chest"];
+    // Like the wiki, seen from the side (Matthew, 2026-12-31): the chest's lid over the cart's dotted side and two wheels,
+    // cut from the pack's chest front and minecart pictures
+    if (textures["spare/entity/minecart"] && textures.chest_front) try {
+      const [cart, chest] = [await picture(textures["spare/entity/minecart"]), await picture(textures.chest_front)];
+      const k = cart.width / 64, c = chest.width / 16;
+      const canvas = document.createElement("canvas"); canvas.width = canvas.height = 16;
+      const brush = canvas.getContext("2d"); brush.imageSmoothingEnabled = false;
+      brush.drawImage(chest, 1 * c, 1 * c, 14 * c, 6 * c, 1, 1, 14, 6);          // the lid and latch
+      brush.drawImage(cart, 20 * k, 2 * k, 16 * k, 8 * k, 0, 6, 16, 8);          // the cart's side
+      for (const x of [2, 12]) brush.drawImage(cart, 6 * k, 11 * k, 2 * k, 1 * k, x, 14, 2, 2);   // wheels
+      textures.chest_minecart = canvas.toDataURL();
+    } catch (e) { /* the item picture */ }
     if (textures.chest_minecart && textures.rail_normal) try {   // a cart standing on a rail: the rail, with the cart on top
       const [rail, cart] = [await picture(textures.rail_normal), await picture(textures.chest_minecart)];
       const canvas = document.createElement("canvas"); canvas.width = canvas.height = 32;
       const brush = canvas.getContext("2d"); brush.imageSmoothingEnabled = false;
-      brush.drawImage(rail, 0, 0, 32, 32); brush.drawImage(cart, 0, 0, 32, 32);
+      brush.drawImage(rail, 0, 0, 32, 32); brush.drawImage(cart, 5, 5, 22, 22);   // a little smaller, so the rail shows around it
       textures["chest_minecart~onrail"] = canvas.toDataURL();
     } catch (e) { /* the cart alone */ }
     for (const age of ["", "exposed_", "weathered_", "oxidized_"]) {
@@ -3549,8 +3561,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.68 beta";
+  const APP_VERSION = "0.12.69 beta";
   const WHATS_NEW = [
+    "0.12.69: the chest minecart is seen from the side, like the wiki; on a rail it is drawn a little smaller so the rail shows.",
     "0.12.68: the sculk sensor shows its side with its tendrils, like the wiki, in the palette and on the grid.",
     "0.12.67: sponge is one entry: hold it for Dry or Wet.",
     "0.12.66: the sculk shrieker shows its side with the bones and its dark mouth, like the wiki, in the palette and on the grid.",
