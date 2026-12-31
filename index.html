@@ -1254,6 +1254,8 @@
     }
     if (base === "calibrated_sculk_sensor_input_side" && !shape && textures.calibrated_icon) { element.dataset.block = id; element.style.backgroundImage = `url("${textures.calibrated_icon}")`; return; }
     if (base === "sculk_shrieker_side" && !shape && textures.shrieker_icon) { element.dataset.block = id; element.style.backgroundImage = `url("${textures.shrieker_icon}")`; return; }
+    const composterIcon = { composter_side: "composter_icon", compost: "compost_icon", compost_ready: "compost_ready_icon" }[base];
+    if (composterIcon && !shape && textures[composterIcon]) { element.dataset.block = id; element.style.backgroundImage = `url("${textures[composterIcon]}")`; return; }
     if (base === "cake_side" && !shape && textures.cake_icon) { element.dataset.block = id; element.style.backgroundImage = `url("${textures.cake_icon}")`; return; }
     if (base === "anvil_base" && !shape && textures.anvil_icon) { element.dataset.block = id; element.style.backgroundImage = `url("${textures.anvil_icon}")`; return; }
     // seen from above, like the rest of the grid (a workstation keeps its front: that's the side that matters)
@@ -1268,7 +1270,7 @@
     const stair = shape === "stairs" || shape === "stairsflip";
     if (stair && links < 0) links = ((turn + 3) % 4) * 10;   // palette: straight
     const turns = JOINING.includes(shape) || BEDS.includes(base) || shape === "carpet" || shape === "dust" || shape === "rail" || stair;
-    const key = turns ? `${id}|${links}` : torch && shape !== "wallbutton" && shape !== "button" ? `${base}|${shape}` : id;
+    const key = (turns ? `${id}|${links}` : torch && shape !== "wallbutton" && shape !== "button" ? `${base}|${shape}` : id) + (onGrid ? "" : "|palette");
     element.dataset.block = key;
     if (id === "none") { element.style.backgroundImage = "none"; return; }
     const built = BEDS.includes(base);
@@ -1353,6 +1355,9 @@
       writeCode(pen, shape === "wallmount" ? "1" : shape === "hanging" ? "2" : "0", size / 2, size * 0.62, size, false);
       pen.restore();
     });
+    if (base === "brewing_stand" && /^bottles[123]$/.test(shape || "")) return paintWithArt(element, `${plainId(id)}|bottles`, "brewing_stand", (pen, size) => {
+      writeCode(pen, shape.slice(-1), size / 2, size * 0.62, size, false);   // how many bottles it holds
+    });
     if (base === "bell_side" && onGrid) return paintWithArt(element, `${plainId(id)}|${turn & 3}`, "bell_side", (pen, size) => {
       // The pack's bell picture, turned like a door (upright = facing north), with its code: 0 standing, 1 hanging.
       // The digit is drawn turned back so it reads upright on the grid.
@@ -1388,6 +1393,7 @@
       const finish = picture => {
         const canvas = document.createElement("canvas");
         canvas.width = canvas.height = stair || /sea_pickle|candle/.test(base) ? 96 : picture ? picture.width : 16;   // stairs and sea pickles: big enough for the code
+        canvas.noCodes = !onGrid;
         draw(canvas, picture, base, shape, links);
         made[key] = canvas.toDataURL();
         if (element.dataset.block === key) paint(element, id, links);
@@ -1408,6 +1414,9 @@
   const candleItem = base => { const b = base.replace(/_lit$/, ""); return textures["item_candles_" + b] ? "item_candles_" + b : textures["spare/items/candles/" + b] ? "spare/items/candles/" + b : null; };
   // The pack's picture, big, with something drawn on top. Used for trapdoor and door codes.
   function paintWithArt(element, key, src, extra) {
+    // codes are for the grid only; palette pictures never carry them (Matthew, 2026-12-31)
+    const plain = !element.closest("#grid, .bookGrid");
+    if (plain) key += "|palette";
     element.dataset.block = key;
     if (made[key]) { element.style.backgroundImage = `url("${made[key]}")`; return; }
     element.style.backgroundImage = "none";
@@ -1418,6 +1427,7 @@
       const pen = canvas.getContext("2d");
       pen.imageSmoothingEnabled = false;
       pen.drawImage(picture, 0, 0, 96, 96);
+      canvas.noCodes = plain;
       extra(pen, 96, picture);
       made[key] = canvas.toDataURL();
       if (element.dataset.block === key) element.style.backgroundImage = `url("${made[key]}")`;
@@ -1426,6 +1436,7 @@
   }
   // White digits with a dark edge, centered on x
   function writeCode(pen, text, x, y, size, mirrored) {
+    if (pen.canvas.noCodes) return;
     pen.save();
     pen.translate(x, y);
     if (mirrored) pen.scale(-1, 1);
@@ -1946,6 +1957,7 @@
     if (TALL_PLANTS[base]) return TALL_PLANTS[base][1];
     if (shape === "topslab") return `${niceName(base)} top slab`;
     if (shape === "doubleslab") return `${niceName(base)} double slab`;
+    if (/^bottles\d$/.test(shape || "")) return `${niceName(base)} (${shape.slice(-1)} bottle${shape.slice(-1) > 1 ? "s" : ""})`;
     if (shape) return `${niceName(base)} ${shape}`;
     if (NICE_NAMES[id]) return NICE_NAMES[id];
     if (PICTURE_NAMES[id]) return PICTURE_NAMES[id];
@@ -2362,6 +2374,14 @@
     await build16("calibrated_icon", [["sculk_sensor_tendril_inactive", -5, -7], ["sculk_sensor_tendril_inactive", 5, -7], ["calibrated_sculk_sensor_amethyst", 0, -4], ["calibrated_sculk_sensor_input_side", 0, 0]]);
     // Sculk shrieker like the wiki: its side, with the dark mouth between the bones (Matthew, 2026-12-31)
     await build16("shrieker_icon", [["sculk_shrieker_side", 0, 0], ["sculk_shrieker_inner_top", 6, 6, 4, 2, 6, 6]]);
+    // Composter like the cauldron's picture: its rim seen from a little above over its side, with what's inside showing (Matthew, 2026-12-31)
+    for (const [icon, inside] of [["composter_icon", "composter_bottom"], ["compost_icon", "compost"], ["compost_ready_icon", "compost_ready"]])
+      await build16(icon, [[inside, 0, 0, 16, 16, 0, 0, 16, 5], ["composter_top", 0, 0, 16, 16, 0, 0, 16, 5], ["composter_side", 0, 5, 16, 11, 0, 5]]);
+    if (textures.composter_icon) try {   // the empty one: the inside in shadow, so the opening reads as a hole
+      const art = await picture(textures.composter_icon), canvas = document.createElement("canvas"); canvas.width = canvas.height = 16;
+      const pen = canvas.getContext("2d"); pen.drawImage(art, 0, 0); pen.fillStyle = "rgba(0, 0, 0, 0.45)"; pen.fillRect(2, 1, 12, 3);
+      textures.composter_icon = canvas.toDataURL();
+    } catch (e) { /* as it is */ }
     // Shelf mushrooms: the cap, cut from the model sheet
     for (const k of ["shelf_mushroom_large", "shelf_mushroom_small"]) if (textures[k] && !RAW_ART[k]) RAW_ART[k] = textures[k];   // 3D uses the model sheet
     for (const color of BED_COLORS) if (textures["bedsheet" + color] && !textures["bedleg" + color]) try {   // pieces added after the pack was loaded
@@ -2817,6 +2837,7 @@
       if (hangs(selected) && next === selected && here !== selected) snapTorch(layer, i);
       if (isStair(next) && next !== here && stairTurn) layer.cells[i] = `${next}@${stairTurn}`;   // faces the way the last one did
       if (isTrapdoor(next) && next !== here && trapdoorBits) layer.cells[i] = `${next}@${trapdoorBits}`;
+      if (/^bell_side(~hanging)?$/.test(next) && next !== here) layer.cells[i] = `${next}@2`;   // a new bell starts upright, bar on top (Matthew, 2026-12-31)
     }
     if (JSON.stringify(build.layers) !== before) {
       pairBeds(layer);
@@ -2970,6 +2991,7 @@
     if (b === "grindstone_side" && ["", "wallmount", "hanging"].includes(sh)) return [["", "On the floor (0)"], ["wallmount", "On a wall (1)"], ["hanging", "On the ceiling (2)"]];
     if (b === "end_crystal" && (sh === "" || sh === "nobase")) return [["", "With its base (0)"], ["nobase", "No base (1)"]];
     if (b === "chest_minecart" && (sh === "" || sh === "onrail")) return [["", "On its own"], ["onrail", "On a rail"]];
+    if (b === "brewing_stand" && /^(bottles[123])?$/.test(sh)) return [["", "No bottles"], ["bottles1", "1 bottle"], ["bottles2", "2 bottles"], ["bottles3", "3 bottles"]];
     if (STATUE.test(b) && STATUE_POSES.includes(sh)) return STATUE_POSES.map((x, n) => [x, `${["Standing", "Sitting", "Running", "Star"][n]} (${n})`]);
     if (b === "end_rod" && ["", "facingdown", "sideways"].includes(sh)) return [["", "Pointing up"], ["facingdown", "Pointing down"], ["sideways", "Sideways"]];
     if (/_banner$/.test(b) && (sh === "" || sh === "wallbanner")) return [["", "Standing"], ["wallbanner", "On a wall"]];
@@ -3575,8 +3597,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.72 beta";
+  const APP_VERSION = "0.12.73 beta";
   const WHATS_NEW = [
+    "0.12.73: codes show on the grid only, never in palette pictures. Composter shows its rim and what's inside, like the cauldron. A new bell starts upright (bar on top). The enchanting table has its open book in 3D. Brewing stands hold 0 to 3 bottles (hold to choose; the code shows how many).",
     "0.12.72: a filled cauldron on the grid is the cauldron with water, lava or powder snow in its opening; the bell's code shows on the grid only, not in the palette.",
     "0.12.71: the igloo basement cauldron holds water, and the camp tent notes say which biomes put a water cauldron in the tent. All other pack cauldrons were checked against the game files.",
     "0.12.70: the chest minecart is a little bigger on a rail, and the same size on the grid without one. Lectern with a book, filled cauldrons and other held states no longer show as extra palette entries.",
@@ -3796,7 +3819,7 @@
   // Every block the palette can offer, shapes included
   function catalogIds() {
     const plain = [...STARTERS, ...BED_ITEMS.filter(id => ["bed_head", "bed_foot"].every(half => textures[BED_ART[half + bedColor(id)]])), ...Object.keys(textures)
-      .filter(id => !/_(mers?|heightmap)$|^spare\/|^bedart_|^bedside_|^bedend_|^bedleg|^bedsheet|^chestsheet_|^dchestart_|^bannercloth_|^chest_minecart~(onrail|small)$|^anvil_icon$|^cake_icon$|^shrieker_icon$|^calibrated_icon$|^grindstone_top$/.test(id) &&
+      .filter(id => !/_(mers?|heightmap)$|^spare\/|^bedart_|^bedside_|^bedend_|^bedleg|^bedsheet|^chestsheet_|^dchestart_|^bannercloth_|^chest_minecart~(onrail|small)$|^anvil_icon$|^cake_icon$|^(composter|compost|compost_ready)_icon$|^shrieker_icon$|^calibrated_icon$|^grindstone_top$/.test(id) &&
         !(isDoorTop(id) && doorBottom(id)) && !isCarriedCopy(id) && !/^glass_pane_top/.test(id) &&
         (!HIDDEN.has(id) || /^(campfire_log|dispenser_front_vertical|dropper_front_vertical|observer_front|barrel_top|barrel_top_open|pumpkin_side)$/.test(id)) && !isTallTop(id) && !/^rail_\w+_powered$|^rail_normal_turned$|^redstone_dust_cross$|^sunflower_head$/.test(id) && !NOT_PALETTE.test(id) && (!/^(colormap|item|entity)_/.test(id) || NEW_ITEMS[id]) && !extraStep(id) &&      // the bottom stands for the whole door
         !(PLANT_HIDDEN.test(id) && textures[PLANT_SWAP[id.replace(/_(bottom|top)$/, "")]]))];   // grass and ferns: the wiki's pictures stand in
@@ -5264,6 +5287,7 @@
     if (pieces && has("candles")) set("candles", n - 1);
     if (pieces && has("turtle_egg_count")) set("turtle_egg_count", ["one_egg", "two_egg", "three_egg", "four_egg"][n - 1]);
     if (has("cluster_count")) { set("cluster_count", n - 1); set("dead_bit", /^dead_sea_pickle/.test(id)); }
+    if (game === "brewing_stand") { const b = Number((/^bottles(\d)$/.exec(shape || "") || [0, 0])[1]); set("brewing_stand_slot_a_bit", b >= 1); set("brewing_stand_slot_b_bit", b >= 2); set("brewing_stand_slot_c_bit", b >= 3); }
     if (game === "hopper") set("facing_direction", /^hopper_sideways/.test(plainId(id)) ? [3, 4, 2, 5][turn & 3] : 0);
     if (game === "end_rod") set("facing_direction", shape === "facingdown" ? 0 : shape === "sideways" ? [2, 5, 3, 4][turn & 3] : 1);
     if (game === "wall_banner") set("facing_direction", [3, 4, 2, 5][turn & 3]);
@@ -5875,6 +5899,10 @@
       if (game === "cushion") { const c = s.stokklaga_color || "red"; return have(c + "_cushion") ? c + "_cushion" : have("red_cushion") ? "red_cushion" : null; }
       if (game === "armor_stand" && have("armor_stand")) return "armor_stand";
       if ((game === "ender_crystal" || game === "end_crystal") && have("end_crystal")) return s.stokklaga_nobase ? "end_crystal~nobase" : "end_crystal";
+      if (game === "brewing_stand" && have("brewing_stand")) {   // bottles: the app keeps how many, not which stands hold them
+        const b = ["a", "b", "c"].filter(k => s["brewing_stand_slot_" + k + "_bit"]).length;
+        return b ? "brewing_stand~bottles" + b : "brewing_stand";
+      }
       if (game === "chest_minecart" && have("chest_minecart")) {
         const t = ((s.stokklaga_rotation || 0) >> 2) & 3;
         return (s.stokklaga_onrail ? "chest_minecart~onrail" : "chest_minecart") + (t ? "@" + t : "");
@@ -6208,6 +6236,7 @@
     if (name === "turtle_egg" && p.eggs) states.turtle_egg_count = ["one_egg", "two_egg", "three_egg", "four_egg"][Number(p.eggs) - 1] || "one_egg";
     if (name === "sea_pickle" && p.pickles) { states.cluster_count = Number(p.pickles) - 1; states.dead_bit = p.waterlogged === "false"; }
     if (/lantern$/.test(name) && p.hanging) states.hanging = p.hanging === "true";
+    if (name === "brewing_stand") ["a", "b", "c"].forEach((k, n) => { if (("has_bottle_" + n) in p) states["brewing_stand_slot_" + k + "_bit"] = p["has_bottle_" + n] === "true"; });
     if (/^(end_rod|hopper)$/.test(name) && p.facing) states.facing_direction = ["down", "up", "north", "south", "west", "east"].indexOf(p.facing);
     if (/_wall_banner$/.test(name) && p.facing) { states.facing_direction = { north: 2, south: 3, west: 4, east: 5 }[p.facing] ?? 3; Object.defineProperty(states, "stokklaga_wall", { value: true, enumerable: false }); }
     if (name === "grindstone" && p.face) states.attachment = { floor: "standing", ceiling: "hanging", wall: "side" }[p.face] || "standing";
@@ -6488,6 +6517,7 @@
     if (name === "turtle_egg" && "turtle_egg_count" in s) props.eggs = String(["one_egg", "two_egg", "three_egg", "four_egg"].indexOf(v("turtle_egg_count")) + 1 || 1);
     if (name === "sea_pickle" && "cluster_count" in s) { props.pickles = String(v("cluster_count") + 1); props.waterlogged = String(!v("dead_bit")); }
     if (/lantern$/.test(name) && "hanging" in s) props.hanging = String(!!v("hanging"));
+    if (name === "brewing_stand") ["a", "b", "c"].forEach((k, n) => { if (("brewing_stand_slot_" + k + "_bit") in s) props["has_bottle_" + n] = String(!!v("brewing_stand_slot_" + k + "_bit")); });
     if (/^(end_rod|hopper)$/.test(name) && "facing_direction" in s) props.facing = ["down", "up", "north", "south", "west", "east"][v("facing_direction")] || (name === "hopper" ? "down" : "up");
     if (/_wall_banner$/.test(name) && "facing_direction" in s) props.facing = ["north", "north", "north", "south", "west", "east"][v("facing_direction")];
     if (name === "bell") props.attachment = { standing: "floor", hanging: "ceiling", side: "single_wall", multiple: "double_wall" }[v("attachment")] || "floor";
@@ -7209,6 +7239,15 @@
   for (const k of ["bell_side", "bell_side~hanging"]) if (JAVA_MODELS[k]) JAVA_MODELS[k][1].push(
     [[5, 6, 5], [11, 13, 11], null, { n: [null, "bell_side", 0], e: [null, "bell_side", 0], s: [null, "bell_side", 0], w: [null, "bell_side", 0], u: [null, "bell_top", 0], d: [null, "bell_bottom", 0] }],
     [[4, 4, 4], [12, 6, 12], null, { n: [null, "bell_side", 0], e: [null, "bell_side", 0], s: [null, "bell_side", 0], w: [null, "bell_side", 0], u: [null, "bell_top", 0], d: [null, "bell_bottom", 0] }]);
+  // The enchanting table's book, open in a V above the table like the wiki shows (Matthew, 2026-12-31: "fine except in 3D").
+  // Covers and pages from the book's own picture (64 x 32: a sixteenth of it is 4 pixels across, 2 down).
+  const BK = "entity_enchanting_book";
+  const TABLE_BOOK = [
+    [[2, 14, 3], [8, 14.1, 13], [2, -30, 8, 14, 8], { d: [[0, 0, 1.5, 5], BK, 0], u: [[0, 0, 1.5, 5], BK, 0], n: [[0, 0, 0.1, 5], BK, 0], s: [[0, 0, 0.1, 5], BK, 0], w: [[0, 0, 0.1, 5], BK, 0] }],
+    [[8, 14, 3], [14, 14.1, 13], [2, 30, 8, 14, 8], { d: [[4, 0, 5.5, 5], BK, 0], u: [[4, 0, 5.5, 5], BK, 0], n: [[4, 0, 4.1, 5], BK, 0], s: [[4, 0, 4.1, 5], BK, 0], e: [[4, 0, 4.1, 5], BK, 0] }],
+    [[3, 14.1, 4], [8, 14.6, 12], [2, -30, 8, 14, 8], { u: [[0.25, 5.5, 1.5, 9.5], BK, 90], n: [[0.25, 5.5, 0.4, 9.5], BK, 0], s: [[0.25, 5.5, 0.4, 9.5], BK, 0], w: [[0.25, 5.5, 0.4, 9.5], BK, 0] }],
+    [[8, 14.1, 4], [13, 14.6, 12], [2, 30, 8, 14, 8], { u: [[3.25, 5.5, 4.5, 9.5], BK, 90], n: [[3.25, 5.5, 3.4, 9.5], BK, 0], s: [[3.25, 5.5, 3.4, 9.5], BK, 0], e: [[3.25, 5.5, 3.4, 9.5], BK, 0] }],
+  ];
   // A book on the lectern, lying on its sloped top (pictures from the enchanting table's book)
   const LECTERN_BOOK = [[3, 16, 4], [13, 16.6, 14], [0, -22.5, 8, 8, 8], { u: [[0, 5, 12, 9.5], "entity_enchanting_book", 180], n: [[0, 0, 3, 5], "entity_enchanting_book", 0],
     s: [[0, 0, 3, 5], "entity_enchanting_book", 0], e: [[0, 0, 3, 5], "entity_enchanting_book", 0], w: [[0, 0, 3, 5], "entity_enchanting_book", 0], d: [[0, 0, 3, 5], "entity_enchanting_book", 0] }];
@@ -7518,7 +7557,7 @@
     } else if (JAVA_MODELS[plain === "lectern~book" ? "lectern" : plain]) {
       const [y0, elements] = JAVA_MODELS[plain === "lectern~book" ? "lectern" : plain];
       const turns = /^(lectern|anvil_base|grindstone_side|stonecutter2_side|endframe_top|endframe_eye|bell_side|campfire_log|campfire_log_lit|soul_campfire_log|soul_campfire_log_lit|repeater_on|comparator_on|hopper_sideways|trip_wire_source|shelf_mushroom_small|shelf_mushroom_large|straw_bed)$/.test(base) ? turn & 3 : 0;
-      const parts = plain === "lectern~book" ? [...elements, LECTERN_BOOK] : elements;
+      const parts = plain === "lectern~book" ? [...elements, LECTERN_BOOK] : plain === "enchanting_table_side" && textures[BK] ? [...elements, ...TABLE_BOOK] : elements;
       out.quads = modelQuads(parts, y0 / 90 + turns);
     } else if (base === "bell_side" && shape === "hanging") {
       const bar = tx("log_big_oak" in textures ? "log_big_oak" : "planks_big_oak", "log_big_oak" in textures ? "log_big_oak" : "planks_big_oak"), bell = tx("bell_top", "bell_side", "bell_bottom");
