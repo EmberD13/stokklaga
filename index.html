@@ -2321,7 +2321,16 @@
       brush.rotate(Math.PI / 2);
       brush.drawImage(sheet, 6 * u, top * u, 16 * u, 16 * u, 0, 0, 16 * u, 16 * u);
       return [`bedart_${half}${color}`, canvas.toDataURL(), false];
-    });
+    }).concat(bedEdges(sheet, u, color));
+  }
+  // For 3D: the mattress's long side (upright, head end on the left), each end (upright), and a leg
+  function bedEdges(sheet, u, color) {
+    const cut = (w, h, draw) => { const c = document.createElement("canvas"); c.width = w * u; c.height = h * u; const b = c.getContext("2d"); b.imageSmoothingEnabled = false; draw(b); return c.toDataURL(); };
+    const side = top => cut(16, 6, b => { b.translate(0, 6 * u); b.rotate(-Math.PI / 2); b.drawImage(sheet, 0, top * u, 6 * u, 16 * u, 0, 0, 6 * u, 16 * u); });
+    const end = x => cut(16, 6, b => { b.translate(0, 6 * u); b.scale(1, -1); b.drawImage(sheet, x * u, 0, 16 * u, 6 * u, 0, 0, 16 * u, 6 * u); });
+    return [[`bedside_head${color}`, side(6), false], [`bedside_foot${color}`, side(22), false],
+      [`bedend_head${color}`, end(6), false], [`bedend_foot${color}`, end(22), false],
+      [`bedleg${color}`, cut(3, 3, b => b.drawImage(sheet, 0, 41 * u, 3 * u, 3 * u, 0, 0, 3 * u, 3 * u)), false]];
   }
 
   async function importTextures(files) {
@@ -3015,8 +3024,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.18 beta";
+  const APP_VERSION = "0.12.19 beta";
   const WHATS_NEW = [
+    "0.12.19: beds in 3D stand on legs, with the mattress sides and ends from the bed picture (load the picture pack again to get them).",
     "0.12.18: beds in 3D turn the right way, with the pillow at the head end; the straw bed uses its own shape (raised pillow).",
     "0.12.17: the straw bed works like the other beds: tap once to place both halves, they line up by themselves.",
     "0.12.16: sea pickles can be dead or alive (hold one; code 0 alive, 1 dead), kept in Bedrock and Java files. Nature pack: coral builds use real sea pickle counts.",
@@ -3168,7 +3178,7 @@
   // Every block the palette can offer, shapes included
   function catalogIds() {
     const plain = [...STARTERS, ...BED_ITEMS.filter(id => ["bed_head", "bed_foot"].every(half => textures[BED_ART[half + bedColor(id)]])), ...Object.keys(textures)
-      .filter(id => !/_(mers?|heightmap)$|^bedart_|^dchestart_/.test(id) &&
+      .filter(id => !/_(mers?|heightmap)$|^bedart_|^bedside_|^bedend_|^bedleg|^dchestart_/.test(id) &&
         !(isDoorTop(id) && doorBottom(id)) && !isCarriedCopy(id) && !/^glass_pane_top/.test(id) &&
         (!HIDDEN.has(id) || /^(campfire_log|dispenser_front_vertical|dropper_front_vertical|observer_front|barrel_top|barrel_top_open|pumpkin_side)$/.test(id)) && !isTallTop(id) && !/^rail_\w+_powered$|^rail_normal_turned$|^redstone_dust_cross$|^sunflower_head$/.test(id) && !NOT_PALETTE.test(id) && (!/^(colormap|item|entity)_/.test(id) || NEW_ITEMS[id]) && !extraStep(id) &&      // the bottom stands for the whole door
         !(PLANT_HIDDEN.test(id) && textures[PLANT_SWAP[id.replace(/_(bottom|top)$/, "")]]))];   // grass and ferns: the wiki's pictures stand in
@@ -6563,8 +6573,17 @@
         // the game's own straw bed shape; it points south as drawn
         out.quads = modelQuads(JAVA_MODELS["straw_bed~" + (head ? "head" : "foot")][1], [2, 3, 0, 1][points]);
       } else {
+        // A mattress 6 pixels thick on two 3-pixel legs at its own end, drawn with the head pointing east, then turned.
+        // Pictures cut from the bed sheet; pictures saved before 0.12.19 don't have them, so fall back to the top picture.
+        const half = head ? "head" : "foot";
+        const pick = (name, alt) => textures[name] ? name : alt;
         const wood = textures.planks_oak ? "planks_oak" : art;
-        out.quads = modelQuads([[[0, 0, 0], [16, 9, 16], null, { u: [[0, 0, 16, 16], art, ((points - 1 + 4) % 4) * 90], n: [null, wood, 0], s: [null, wood, 0], e: [null, wood, 0], w: [null, wood, 0], d: [null, wood, 0] }]], 0);
+        const side = pick(`bedside_${half}${bedColor(base)}`, art), end = pick(`bedend_${half}${bedColor(base)}`, art), leg = pick(`bedleg${bedColor(base)}`, wood);
+        const full = textures[side] && side !== art ? [0, 0, 16, 16] : [0, 0, 16, 6], back = full[3] === 16 ? [16, 0, 0, 16] : [16, 0, 0, 6];
+        const els = [[[0, 3, 0], [16, 9, 16], null, { u: [[0, 0, 16, 16], art, 0], d: [null, wood, 0], n: [full, side, 0], s: [back, side, 0], [head ? "e" : "w"]: [full, end, 0] }]];
+        const x0 = head ? 13 : 0;
+        for (const z0 of [0, 13]) els.push([[x0, 0, z0], [x0 + 3, 3, z0 + 3], null, Object.fromEntries(["n", "s", "e", "w", "d"].map(f => [f, [[0, 0, 16, 16], leg, 0]]))]);
+        out.quads = modelQuads(els, (points - 1 + 4) % 4);
       }
     }
     else if (/^farmland|^grass_path/.test(base)) out.boxes.push(box(0, 0, 0, 1, 15 / 16, 1, faces));
