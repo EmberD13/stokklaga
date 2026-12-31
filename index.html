@@ -601,7 +601,7 @@
   Object.values(builds).forEach(b => b && b.layers && b.layers.forEach(layer => { layer.cells = layer.cells.map(fromOldChest); }));
   let palette = read("palette", STARTERS.slice());
   // Older palettes had two bed halves. Now one "bed" picture places both.
-  palette = palette.map(id => /^bed_(head|foot)$/.test(id) ? "bed" : id);
+  palette = palette.map(id => /^bed_(head|foot)$/.test(id) ? "bed" : /^straw_bed~(head|foot)$/.test(id) ? "bed_straw" : id);
   palette = palette.map((id, n) => id === "bed" && palette.indexOf("bed") !== n ? "" : id);
   palette = palette.map(id => /door_.*(upper|top)$|^door_.*_upper$/.test(id) && !/trapdoor/.test(id)
     ? id.replace(/_upper$/, "_lower").replace(/_top$/, "_bottom") : id);
@@ -651,7 +651,7 @@
 
   // "" is the red bed. The others add the color to the end, like "bed_head_blue".
   const BED_COLORS = ["", "_white", "_orange", "_magenta", "_light_blue", "_yellow", "_lime", "_pink",
-    "_gray", "_light_gray", "_cyan", "_purple", "_blue", "_brown", "_green", "_black"];
+    "_gray", "_light_gray", "_cyan", "_purple", "_blue", "_brown", "_green", "_black", "_straw"];   // the straw bed works like the others
   const BED_ITEMS = BED_COLORS.map(color => "bed" + color);          // what sits in the palette
   const BEDS = BED_COLORS.flatMap(color => ["bed_head" + color, "bed_foot" + color]);   // what sits in squares
   const BED_ART = {};   // which picture each half uses
@@ -785,7 +785,7 @@
     if (id.includes("~")) return [];
     if (REDSTONE_SETTINGS[id]) return REDSTONE_SETTINGS[id].map(shape => `${id}~${shape}`);
     if (AMOUNT_PLANTS.test(id)) return [`${id}~amount1`];   // one entry: hold a placed one to set how many pieces
-    if (id === "straw_bed") return ["straw_bed~foot"];   // one entry: hold a placed one for head or foot
+    if (id === "straw_bed") return ["bed_straw"];   // placed like the other beds: tap for both halves
     if (id === "bell_side") return [];   // one bell in the palette: hold a placed one to make it hang and to turn it
     if (id === "lectern") return ["lectern~book"];          // a lectern with a book on it
     if (id === "cauldron_inner") return ["cauldron_inner~water", "cauldron_inner~lava", "cauldron_inner~powder_snow"];   // full cauldrons
@@ -2070,6 +2070,18 @@
     await build16("sculk_sensor_side", [["sculk_sensor_tendril_inactive", -5, -7], ["sculk_sensor_tendril_inactive", 5, -7], ["sculk_sensor_side", 0, 0]]);
     // Shelf mushrooms: the cap, cut from the model sheet
     for (const k of ["shelf_mushroom_large", "shelf_mushroom_small"]) if (textures[k] && !RAW_ART[k]) RAW_ART[k] = textures[k];   // 3D uses the model sheet
+    if (RAW_ART.straw_bed) try {   // straw bed: cut the head and foot tops from its sheet, pillow on the right like the other beds
+      const sheet = new Image(); sheet.src = RAW_ART.straw_bed; await sheet.decode();
+      const k = sheet.width / 16, size = 16 * Math.max(1, Math.round(sheet.width / 64));
+      for (const half of ["head", "foot"]) {
+        const canvas = document.createElement("canvas"); canvas.width = canvas.height = size;
+        const pen = canvas.getContext("2d"); pen.imageSmoothingEnabled = false;
+        pen.translate(size, 0); pen.rotate(Math.PI / 2);
+        if (half === "foot") pen.drawImage(sheet, 4 * k, 6.25 * k, 4 * k, 4 * k, 0, 0, size, size);
+        else { pen.drawImage(sheet, 2 * k, 3.25 * k, 4 * k, 2 * k, 0, 0, size, size / 2); pen.drawImage(sheet, 2 * k, 0, 4 * k, 2 * k, 0, size / 2, size, size / 2); }
+        textures["bedart_" + half + "_straw"] = canvas.toDataURL();
+      }
+    } catch (e) {}
     await build16("shelf_mushroom_large", [["shelf_mushroom_large", 0, 0, 14, 10, 1, 3]]);
     await build16("shelf_mushroom_small", [["shelf_mushroom_small", 0, 0, 10, 7, 3, 5]]);
     // Lightning rods sit against the left edge of their picture: move them to the middle
@@ -3003,8 +3015,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.16 beta";
+  const APP_VERSION = "0.12.17 beta";
   const WHATS_NEW = [
+    "0.12.17: the straw bed works like the other beds: tap once to place both halves, they line up by themselves.",
     "0.12.16: sea pickles can be dead or alive (hold one; code 0 alive, 1 dead), kept in Bedrock and Java files. Nature pack: coral builds use real sea pickle counts.",
     "0.12.15: lanterns can hang (hold: Standing or Hanging, code 0/1); sea pickles come in 1 to 4; end rods point up, down or sideways (code = the game's facing number); banners can hang on a wall; straw bed has a head and a foot; ice and stained glass are see-through in 3D; Bedrock and Java files keep candle, egg and pickle counts, hopper, end rod and wall banner directions.",
     "0.12.14: Nature pack notes updated (coral crust).",
@@ -4511,6 +4524,7 @@
     if (base === "dead_sea_pickle") return "sea_pickle";
     if (base === "end_rod" && (shape === "facingdown" || shape === "sideways")) return "end_rod";
     if (base === "straw_bed" && (shape === "head" || shape === "foot")) return "straw_bed";
+    if (/^bed_(head|foot)_straw$/.test(base)) return "straw_bed";
     if (/_sign$/.test(base) && !/hanging/.test(base) && NEW_ITEMS[base]) {
       const wood = base.replace(/_sign$/, "").replace(/^dark_oak$/, "darkoak");
       const game = shape === "wallsign" ? (wood === "oak" ? "wall_sign" : `${wood}_wall_sign`) : (wood === "oak" ? "standing_sign" : `${wood}_standing_sign`);
@@ -4650,7 +4664,7 @@
       set("minecraft:facing_direction", ["down", "up", "north", "south", "west", "east"][n]);
     }
     // Beds: the head and the foot, and which way the head points (from the foot)
-    if (game === "bed") {
+    if (game === "bed" || (game === "straw_bed" && BEDS.includes(plainBase))) {
       const head = /^bed_head/.test(plainBase), want = head ? "bed_foot" : "bed_head";
       const x = i % w, near = [[i + w, 2], [i - w, 0], [i + 1, 1], [i - 1, 3]]   // partner below, above, right, left
         .filter(([n], k) => n >= 0 && n < layer.cells.length && (k < 2 || Math.floor(n / w) === Math.floor(i / w)));
@@ -4659,6 +4673,7 @@
         // [where the partner is] -> the way the head points: south 0, west 1, north 2, east 3
         const towards = { 2: head ? 2 : 0, 0: head ? 0 : 2, 1: head ? 1 : 3, 3: head ? 3 : 1 }[partner[1]];
         set("direction", towards);
+        set("minecraft:cardinal_direction", CARDINAL[towards]);
       }
       set("head_piece_bit", head);
       Object.defineProperty(states, "javaName", { value: (plainBase.replace(/^bed(_head|_foot)?_?/, "") || "red") + "_bed", enumerable: false });
@@ -4744,7 +4759,7 @@
       // Bedrock keeps a banner's color in its extra data: 0 black ... 15 white, the reverse of Java's order
       const bannerColor = /_banner$/.test(base) && (!shape || shape === "wallbanner") ? BANNER_COLORS.indexOf(base.replace(/_banner$/, "")) : -1;
       if (bannerColor >= 0) banners.push({ at: (x * h + y) * d + z, x, y, z, base: 15 - bannerColor });
-      if (BEDS.includes(base)) { const c = BANNER_COLORS.indexOf(bedColor(base).slice(1) || "red"); beds.push({ at: (x * h + y) * d + z, x, y, z, color: c < 0 ? 14 : c }); }
+      if (BEDS.includes(base) && !/_straw$/.test(base)) { const c = BANNER_COLORS.indexOf(bedColor(base).slice(1) || "red"); beds.push({ at: (x * h + y) * d + z, x, y, z, color: c < 0 ? 14 : c }); }
       // A head on the floor keeps its turn in its extra data, in degrees (22.5 a step, like Java's rotation)
       if (HEADS[base] && !shape) { const t = Number((/@(\d+)$/.exec(id) || [])[1] || 0) & 15; skulls.push({ at: (x * h + y) * d + z, x, y, z, rot: t > 8 ? (t - 16) * 22.5 : t * 22.5 }); }
     }));
@@ -5070,10 +5085,7 @@
         if (have(color + "_banner")) return `${color}_banner~wallbanner${t ? "@" + t : ""}`;
       }
       if (LANTERN.test(game) && have(game)) return s.hanging ? `${game}~hanging` : game;
-      if (game === "straw_bed") {
-        const t = Math.max(0, ["south", "west", "north", "east"].indexOf(s["minecraft:cardinal_direction"]));
-        return `straw_bed~${s.head_piece_bit ? "head" : "foot"}${t ? "@" + t : ""}`;
-      }
+      if (game === "straw_bed") return s.head_piece_bit ? "bed_head_straw" : "bed_foot_straw";   // like other beds: the halves line up by themselves
       const amountOf = /^(\w+_)?candle$/.test(game) ? (s.candles || 0) + 1 : game === "turtle_egg" ? ["one_egg", "two_egg", "three_egg", "four_egg"].indexOf(s.turtle_egg_count) + 1 : game === "sea_pickle" ? (s.cluster_count || 0) + 1 : 0;
       if (amountOf) {   // candles, turtle eggs and sea pickles come in 1 to 4
         const id = game === "turtle_egg" ? "turtle_egg_not_cracked" : game;
@@ -5354,6 +5366,7 @@
       states.head_piece_bit = p.part === "head";
       states.direction = { south: 0, west: 1, north: 2, east: 3 }[p.facing] ?? 0;
     }
+    if (name === "straw_bed") { states.head_piece_bit = p.part === "head"; states["minecraft:cardinal_direction"] = p.facing || "south"; states.occupied_bit = false; }
     if (/^potted_/.test(name)) name = "flower_pot";
     name = name.replace(/^dark_oak_(standing_sign|wall_sign)$/, "darkoak_$1");
     if (/wall_sign$/.test(name) && p.facing) states.facing_direction = SIDES[p.facing];
@@ -5635,7 +5648,7 @@
     }
     if (s.javaName) name = s.javaName;   // beds and banners carry their color here
     if (/_bed$/.test(name)) {
-      props.facing = ["south", "west", "north", "east"][v("direction")] || "south";
+      props.facing = "minecraft:cardinal_direction" in s && !("direction" in s) ? v("minecraft:cardinal_direction") : ["south", "west", "north", "east"][v("direction")] || "south";
       props.part = v("head_piece_bit") ? "head" : "foot";
       props.occupied = "false";
     }
@@ -6541,7 +6554,8 @@
     }
     else if (/^bed(_|$)/.test(base)) {   // beds (not bedrock), in their own color
       const art = BED_ART[base] && textures[BED_ART[base]] ? BED_ART[base] : base;
-      out.boxes.push(box(0, 0, 0, 1, 9 / 16, 1, { top: art, side: textures.planks_oak ? "planks_oak" : art, bottom: textures.planks_oak ? "planks_oak" : art }));
+      if (/_straw$/.test(base)) out.boxes.push(box(0, 0, 0, 1, (isHead(base) ? 5 : 4) / 16, 1, { top: art, side: art, bottom: art }));
+      else out.boxes.push(box(0, 0, 0, 1, 9 / 16, 1, { top: art, side: textures.planks_oak ? "planks_oak" : art, bottom: textures.planks_oak ? "planks_oak" : art }));
     }
     else if (/^farmland|^grass_path/.test(base)) out.boxes.push(box(0, 0, 0, 1, 15 / 16, 1, faces));
     else if (LIQUID.test(base)) out.boxes.push({ ...box(0, 0, 0, 1, 14 / 16, 1, faces), liquid: true });
