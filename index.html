@@ -3015,8 +3015,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.17 beta";
+  const APP_VERSION = "0.12.18 beta";
   const WHATS_NEW = [
+    "0.12.18: beds in 3D turn the right way, with the pillow at the head end; the straw bed uses its own shape (raised pillow).",
     "0.12.17: the straw bed works like the other beds: tap once to place both halves, they line up by themselves.",
     "0.12.16: sea pickles can be dead or alive (hold one; code 0 alive, 1 dead), kept in Bedrock and Java files. Nature pack: coral builds use real sea pickle counts.",
     "0.12.15: lanterns can hang (hold: Standing or Hanging, code 0/1); sea pickles come in 1 to 4; end rods point up, down or sideways (code = the game's facing number); banners can hang on a wall; straw bed has a head and a foot; ice and stained glass are see-through in 3D; Bedrock and Java files keep candle, egg and pickle counts, hopper, end rod and wall banner directions.",
@@ -6554,8 +6555,17 @@
     }
     else if (/^bed(_|$)/.test(base)) {   // beds (not bedrock), in their own color
       const art = BED_ART[base] && textures[BED_ART[base]] ? BED_ART[base] : base;
-      if (/_straw$/.test(base)) out.boxes.push(box(0, 0, 0, 1, (isHead(base) ? 5 : 4) / 16, 1, { top: art, side: art, bottom: art }));
-      else out.boxes.push(box(0, 0, 0, 1, 9 / 16, 1, { top: art, side: textures.planks_oak ? "planks_oak" : art, bottom: textures.planks_oak ? "planks_oak" : art }));
+      // which way the head points, from where the other half is: 0 north, 1 east, 2 south, 3 west
+      const head = isHead(base), want = head ? base.replace("bed_head", "bed_foot") : base.replace("bed_foot", "bed_head");
+      const side = SIDES.findIndex(([dx, dz]) => { const o = at(dx, dz); return o && plainId(String(o.id ?? o)) === want; });
+      const points = side < 0 ? 1 : head ? (side + 2) % 4 : side;
+      if (/_straw$/.test(base) && JAVA_MODELS["straw_bed~" + (head ? "head" : "foot")]) {
+        // the game's own straw bed shape; it points south as drawn
+        out.quads = modelQuads(JAVA_MODELS["straw_bed~" + (head ? "head" : "foot")][1], [2, 3, 0, 1][points]);
+      } else {
+        const wood = textures.planks_oak ? "planks_oak" : art;
+        out.quads = modelQuads([[[0, 0, 0], [16, 9, 16], null, { u: [[0, 0, 16, 16], art, ((points - 1 + 4) % 4) * 90], n: [null, wood, 0], s: [null, wood, 0], e: [null, wood, 0], w: [null, wood, 0], d: [null, wood, 0] }]], 0);
+      }
     }
     else if (/^farmland|^grass_path/.test(base)) out.boxes.push(box(0, 0, 0, 1, 15 / 16, 1, faces));
     else if (LIQUID.test(base)) out.boxes.push({ ...box(0, 0, 0, 1, 14 / 16, 1, faces), liquid: true });
