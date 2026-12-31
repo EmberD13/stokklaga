@@ -1973,7 +1973,7 @@
   //   spot the game reads for plains). The pack has no color for redstone dust: the game works it
   //   out in its code, and at full power that is (255, 51, 0).
   // - the sunflower's top: its stem with the flower's face on it, facing you
-  const GAME_COLORS = [[/^redstone_dust_(line|cross)$/, [255, 51, 0]], [/^double_plant_(grass|fern)_(top|bottom)$/, [146, 188, 89]], [/^leaf_litter$/, [160, 125, 75]],
+  const GAME_COLORS = [[/^redstone_dust_(line|cross)$/, [255, 51, 0]], [/^(double_plant_(grass|fern)_(top|bottom)|bush)$/, [146, 188, 89]], [/^leaf_litter$/, [160, 125, 75]],
     [/^(pumpkin|melon)_stem_(connected|disconnected)$/, [224, 199, 28]]];   // grown stems: the game's code colors them this yellow
   async function prepareTextures() {
     // Keep the pack's own block pictures for 3D models before some are swapped for item pictures below
@@ -2190,6 +2190,7 @@
     // Stonecutter with its saw blade sticking out of the top
     await build16("stonecutter2_side", [["stonecutter2_saw", 0, -7], ["stonecutter2_side", 0, 0]]);
     // Grindstone: the wheel, held in the middle by its pivot, standing on a leg
+    if (textures.grindstone_side && !RAW_ART.grindstone_side) RAW_ART.grindstone_side = textures.grindstone_side;   // 3D's wheel uses the plain stone side
     await build16("grindstone_side", [["grindstone_side", 0, 0, 12, 12, 2, 0], ["grindstone_pivot", 0, 0, 6, 6, 5, 3], ["grindstone_pivot", 6, 0, 4, 4, 6, 12]]);
     // Grindstone seen from above, for the grid: the wheel's rim in the middle, the stand's two pivots holding it at its center (the game's model)
     await build16("grindstone_top", [["grindstone_round", 0, 0, 8, 12, 4, 2], ["grindstone_pivot", 8, 0, 2, 6, 2, 5], ["grindstone_pivot", 8, 0, 2, 6, 12, 5]]);
@@ -3285,9 +3286,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.47 beta";
+  const APP_VERSION = "0.12.48 beta";
   const WHATS_NEW = [
-    "0.12.47: grindstones on the grid are drawn from above, the way the game builds them: the wheel in the middle, held at its center by the stand on both sides.",
+    "0.12.48: grindstones on the grid are drawn from above, the way the game builds them: the wheel in the middle, held at its center by the stand on both sides. In 3D, the wheel's sides are no longer missing.",
     "0.12.46: grindstones can go on the floor, a wall or the ceiling (hold: code 0, 1, 2, and ↻ Turn), in 3D and in Bedrock and Java files. 3D: faces that sit close together no longer bleed through each other on phones (the camera's depth range follows the zoom).",
     "0.12.45: 3D fixes: nether wart, wheat, carrots, potatoes and beetroot use the game's crop shape (# instead of X); ice and glass are drawn farthest first and show no inside faces between two of the same block; spawners and vaults are see-through cages, so the blocks around them no longer show holes.",
     "0.12.44: wall banners in 3D hang at the game's height and size.",
