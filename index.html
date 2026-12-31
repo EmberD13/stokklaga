@@ -1875,7 +1875,14 @@
   const PLANT_SWAP = { tallgrass: "tallgrass_carried", fern: "fern_carried",
     double_plant_grass_carried: "double_plant_grass_bottom", double_plant_fern_carried: "double_plant_fern_bottom", grass_carried: "grass_top", grass_side_carried: "grass_top", seagrass_carried: "seagrass" };
   const PLANT_HIDDEN = /^(tallgrass|fern|double_plant_(grass|fern)_carried|grass_carried|grass_side_carried|seagrass_carried)$/;
+  // A palette entry is named for its block only: its state is picked in the hold menu (Matthew, 2026-12-31)
   function niceName(id) {
+    const name = rawName(id);
+    if (/^(comparator_on~compare|repeater_on~delay1)$/.test(id)) return name.replace(/ \(.*\)$/, "");
+    if (id.includes("~") || id.includes("@")) return name;
+    return name.replace(/ \((top|upright|facing up|facing down|still|with eye)\)$/, "").replace(/ top inactive$| (top|front|side)$/, "");
+  }
+  function rawName(id) {
     const [base, shape] = id.split("~");
     if (PLANT_NAMES[id]) return PLANT_NAMES[id];
     if (BED_ITEMS.includes(id) || BEDS.includes(id)) return bedName(id);
@@ -3028,6 +3035,8 @@
     [["sniffer_egg_not_cracked_south", "Not cracked"], ["sniffer_egg_slightly_cracked_south", "Slightly cracked"], ["sniffer_egg_very_cracked_south", "Very cracked"]],
     [["structure_block", "Save"], ["structure_block_load", "Load"], ["structure_block_corner", "Corner"], ["structure_block_data", "Data"], ["structure_block_export", "Export"]],
     [["lectern", "No book"], ["lectern~book", "With a book"]],
+    [["hopper", "Facing down"], ["hopper_sideways", "Sideways"]],
+    [["endframe_eye", "With an eye"], ["endframe_top", "Empty"]],
     [["daylight_detector_top", "Normal"], ["daylight_detector_inverted_top", "Inverted"]],
   ];
   const ICON_TOP = { hay_block_top: "hay_block_side",   // hay bales: the side is what you know them by (Matthew)
@@ -3519,8 +3528,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.60 beta";
+  const APP_VERSION = "0.12.61 beta";
   const WHATS_NEW = [
+    "0.12.61: palette names are just the block's name, with no (top), (upright) or (facing up): the state is in the hold menu. Hoppers and End portal frames are one entry each (hold: Facing down or Sideways; With an eye or Empty).",
     "0.12.60: anvils show their side on the grid too, turned the way they face.",
     "0.12.59: palette pictures stay right side up: beds stand with the pillow at the top, and turned blocks are never drawn sideways in the palette. The anvil's palette picture is its side.",
     "0.12.58: hay bales show their side in the palette. On the grid, a bale standing on end shows its end and one lying down shows its side.",
@@ -3728,7 +3738,7 @@
   // Every block the palette can offer, shapes included
   function catalogIds() {
     const plain = [...STARTERS, ...BED_ITEMS.filter(id => ["bed_head", "bed_foot"].every(half => textures[BED_ART[half + bedColor(id)]])), ...Object.keys(textures)
-      .filter(id => !/_(mers?|heightmap)$|^spare\/|^bedart_|^bedside_|^bedend_|^bedleg|^bedsheet|^chestsheet_|^dchestart_|^bannercloth_|^chest_minecart~onrail$|^anvil_icon$/.test(id) &&
+      .filter(id => !/_(mers?|heightmap)$|^spare\/|^bedart_|^bedside_|^bedend_|^bedleg|^bedsheet|^chestsheet_|^dchestart_|^bannercloth_|^chest_minecart~onrail$|^anvil_icon$|^grindstone_top$/.test(id) &&
         !(isDoorTop(id) && doorBottom(id)) && !isCarriedCopy(id) && !/^glass_pane_top/.test(id) &&
         (!HIDDEN.has(id) || /^(campfire_log|dispenser_front_vertical|dropper_front_vertical|observer_front|barrel_top|barrel_top_open|pumpkin_side)$/.test(id)) && !isTallTop(id) && !/^rail_\w+_powered$|^rail_normal_turned$|^redstone_dust_cross$|^sunflower_head$/.test(id) && !NOT_PALETTE.test(id) && (!/^(colormap|item|entity)_/.test(id) || NEW_ITEMS[id]) && !extraStep(id) &&      // the bottom stands for the whole door
         !(PLANT_HIDDEN.test(id) && textures[PLANT_SWAP[id.replace(/_(bottom|top)$/, "")]]))];   // grass and ferns: the wiki's pictures stand in
