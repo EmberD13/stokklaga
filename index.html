@@ -527,6 +527,15 @@
     const main = document.createElement("script");
     main.text = document.getElementById("mainCode").textContent;
     document.body.append(main);
+    // Fit the app to the screen's real height. Some phones report a wrong height right after a reload
+    // (the bottom bar and palette ended up below the screen), so measure again whenever it can change.
+    const fitHeight = () => { document.body.style.height = window.innerHeight + "px"; };
+    fitHeight();
+    window.addEventListener("resize", fitHeight);
+    if (window.visualViewport) window.visualViewport.addEventListener("resize", fitHeight);
+    window.addEventListener("pageshow", fitHeight);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") fitHeight(); });
+    setTimeout(fitHeight, 300); setTimeout(fitHeight, 1200);
     // Installed as an app: keep working offline
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost"))
       navigator.serviceWorker.register("sw.js").then(reg => {
@@ -3223,8 +3232,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.37 beta";
+  const APP_VERSION = "0.12.38 beta";
   const WHATS_NEW = [
+    "0.12.38: the screen measures its own height again after an update or reload, so the palette and bottom bar no longer get cut off.",
     "0.12.37: loading the picture pack now keeps every item and entity picture in it too, so pictures that later versions use are already on your phone, with no need to load the pack again.",
     "0.12.36: single candles in the official packs (ancient city and others) use the new candle picture too, and hold to change how many.",
     "0.12.35: StokkLaga also looks for a new version each time you switch back to it, not only when it opens.",
