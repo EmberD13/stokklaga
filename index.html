@@ -3275,8 +3275,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.43 beta";
+  const APP_VERSION = "0.12.44 beta";
   const WHATS_NEW = [
+    "0.12.44: wall banners in 3D hang at the game's height and size.",
     "0.12.43: monster spawners can be shown active: hold one for Inactive or Active (flames), on the grid and in 3D. The game has no setting for it, so files export it as a plain spawner.",
     "0.12.42: banners that hang on walls in the official packs (savanna villages, pillager outpost, End cities, woodland mansion) are now wall banners facing the right way. Add those packs again to update your copies.",
     "0.12.41: smaller candle flames, the size of the game's.",
@@ -6840,8 +6841,9 @@
     else if (shape === "wallbanner") {   // a banner on a wall: a bar at the top of its block, the cloth hanging down past the block below, like the game (north wall at @0, turning clockwise)
       const cloth = bannerCloth(base), tex = { top: cloth, bottom: cloth, side: cloth };
       const wood = textures.planks_oak ? "planks_oak" : cloth, bar = { top: wood, bottom: wood, side: wood };
-      out.boxes.push(turnBox(box(1 / 16, 0.9, 0, 15 / 16, 1, 2 / 16, bar), turn & 3));
-      out.boxes.push(turnBox(box(1 / 16, -0.6, 1 / 16, 15 / 16, 0.9, 2 / 16, tex), turn & 3));
+      // the game's wall banner model at 2/3 size: bar 0.77 to 0.85 up its block, cloth 20 by 40 pixels hanging to 0.9 below it
+      out.boxes.push(turnBox(box(1 / 12, 0.77, 0.02, 11 / 12, 0.85, 0.1, bar), turn & 3));
+      out.boxes.push(turnBox(box(1 / 12, -0.9, 0.1, 11 / 12, 0.77, 0.14, tex), turn & 3));
     }
     else if (base === "end_rod" && (shape === "facingdown" || shape === "sideways") && JAVA_MODELS.end_rod) {
       // the upright rod, flipped upside down, or laid on its side pointing north and then turned (0 north, 1 east, 2 south, 3 west)
