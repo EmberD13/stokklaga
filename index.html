@@ -1209,6 +1209,7 @@
     let [base, shape] = plainId(id).split("~");
     if (shape === "button") { if (turn) shape = "wallbutton"; }
     else if (torch) shape = turn ? "onwall" : "onfloor";
+    else if (!shape && /^(\w+_)?candle(_lit)?$/.test(base)) shape = "amount1";   // packs store a single candle without "~amount1"
     else if (!shape && isDust(base)) shape = "dust";
     else if (!shape && isRail(base)) shape = "rail";
     const stair = shape === "stairs" || shape === "stairsflip";
@@ -2601,6 +2602,7 @@
   }
   function rotate(i, quiet) {
     const layer = build.layers[current];
+    if (/^(\w+_)?candle(_lit)?$/.test(layer.cells[i])) layer.cells[i] += "~amount1";   // a single candle from a pack: same as 1 candle
     const [plain, turn] = layer.cells[i].split("@");
     if (BEDS.includes(plain)) return swapBed(layer, i);
     if (isStair(plain) && !quiet) return stairMenu(i);
@@ -3216,8 +3218,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.35 beta";
+  const APP_VERSION = "0.12.36 beta";
   const WHATS_NEW = [
+    "0.12.36: single candles in the official packs (ancient city and others) use the new candle picture too, and hold to change how many.",
     "0.12.35: StokkLaga also looks for a new version each time you switch back to it, not only when it opens.",
     "0.12.34: candles on the grid use the pack's item picture, as the wiki shows them, 1 to 4 side by side; lit candles show code 1. Load the picture pack again to get the candle pictures.",
     "0.12.33: walls, fences and panes join the full back of a stair (and both full sides of an inner corner), on the grid and in 3D, as in the game.",
