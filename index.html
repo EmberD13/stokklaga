@@ -2082,7 +2082,7 @@
         const pen = canvas.getContext("2d"); pen.imageSmoothingEnabled = false;
         pen.translate(size, 0); pen.rotate(Math.PI / 2);
         if (half === "foot") pen.drawImage(sheet, 4 * k, 6.25 * k, 4 * k, 4 * k, 0, 0, size, size);
-        else { pen.drawImage(sheet, 2 * k, 3.25 * k, 4 * k, 2 * k, 0, 0, size, size / 2); pen.drawImage(sheet, 2 * k, 0, 4 * k, 2 * k, 0, size / 2, size, size / 2); }
+        else { pen.drawImage(sheet, 2 * k, 0, 4 * k, 2 * k, 0, 0, size, size / 2); pen.drawImage(sheet, 2 * k, 3.25 * k, 4 * k, 2 * k, 0, size / 2, size, size / 2); }   // pillow, then blanket
         textures["bedart_" + half + "_straw"] = canvas.toDataURL();
       }
     } catch (e) {}
@@ -3028,8 +3028,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.22 beta";
+  const APP_VERSION = "0.12.23 beta";
   const WHATS_NEW = [
+    "0.12.23: bed sides in 3D show the whole side picture (white only at the pillow, then the color); the straw bed's grid picture has its pillow at the head end.",
     "0.12.22: 3D keeps pictures sharper (64 pixels), so the straw bed shows its red ties and loose straw like the game.",
     "0.12.21: the straw bed in 3D has its loose straw edges, from the game's own model.",
     "0.12.20: the picture pack now also keeps the pack's original bed and chest sheets, so new 3D pieces cut from them won't need the pack loaded again.",
@@ -6625,6 +6626,7 @@
         const size = Math.min(picture.width, picture.height);   // water and lava are tall strips: use the first frame
         const crop = /^crop:(\d+),(\d+),(\d+),(\d+):/.exec(name);   // one face cut from a skin sheet (heads)
         if (crop) pen.drawImage(picture, +crop[1], +crop[2], +crop[3], +crop[4], (slot % per) * VIEW_TILE, Math.floor(slot / per) * VIEW_TILE, VIEW_TILE, VIEW_TILE);
+        else if (picture.width > picture.height && !/^right:/.test(name)) pen.drawImage(picture, 0, 0, picture.width, picture.height, (slot % per) * VIEW_TILE, Math.floor(slot / per) * VIEW_TILE, VIEW_TILE, VIEW_TILE);   // wide strips (bed sides): all of it
         else pen.drawImage(picture, /^right:/.test(name) ? size : 0, 0, size, size, (slot % per) * VIEW_TILE, Math.floor(slot / per) * VIEW_TILE, VIEW_TILE, VIEW_TILE);
         done();
       };
