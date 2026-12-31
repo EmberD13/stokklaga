@@ -1162,8 +1162,10 @@
       else if (links === 2) { box(6, 0, 4, 2); box(6, 14, 4, 2); box(6, 6, 4, 4); box(7, 0, 2, 16); }
       else { box(0, 0, 2, 11); box(14, 0, 2, 11); box(6, 1, 4, 9); box(0, 1, 16, 3); box(0, 7, 16, 3); }
     }
-    else if (shape === "pane" && !(links > 0)) box(0, 0, 16, 16);   // standing alone, and in the palette: the glass itself, seen from the side
+    else if (shape === "pane" && /_bars$/.test(base) && !(links > 0)) box(0, 0, 16, 16);   // bars alone and in the palette: the bars themselves
     else if (shape === "pane") {
+      // a glass pane alone, and in the palette, is its edge standing up, like the wiki (Matthew, 2026-12-31: unlike glass blocks)
+      if (!(links > 0)) links = 5;
       // Like the wiki: the bar is one column of the pack's pane edge picture, with its dashes,
       // drawn two pixels wide. Up-down arms use it as it is; left-right arms use it turned a quarter.
       const strip = document.createElement("canvas");
@@ -1382,7 +1384,7 @@
         : /candle_lit$|^mob_spawner_active$/.test(base) ? loadFlameArt().then(() => finish(picture))
         : shape === "facingdown" || shape === "sideways" ? loadArt([base, FACING[base].face, base === "piston_top_sticky" && base]).then(() => finish(picture))
         : shape === "sidelog" ? loadArt([logTop(base)]).then(() => finish(picture)) : finish(picture);
-      picture.src = source(built ? BED_ART[base] : shape === "pane" && links > 0 ? paneArt(base) : shape === "dust" ? dustArt(links)
+      picture.src = source(built ? BED_ART[base] : shape === "pane" && (links > 0 || !/_bars$/.test(base)) ? paneArt(base) : shape === "dust" ? dustArt(links)
         : shape === "rail" ? railArt(base, links) : shape === "facingdown" ? FACING[base].down : shape === "sideways" ? FACING[base].side
         : /^amount\d$/.test(shape || "") && /candle/.test(base) && candleItem(base) || base);   // beds and panes use the pack's own art
     }
@@ -3537,8 +3539,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.62 beta";
+  const APP_VERSION = "0.12.63 beta";
   const WHATS_NEW = [
+    "0.12.63: glass panes look different from glass blocks: in the palette, and alone on the grid, a pane is its edge standing up, like the wiki.",
     "0.12.62: hoppers use the item picture on the grid too: upright with code 0 when facing down, on its side with code 1 when sideways, turned the way it feeds.",
     "0.12.61: palette names are just the block's name, with no (top), (upright) or (facing up): the state is in the hold menu. Hoppers and End portal frames are one entry each (hold: Facing down or Sideways; With an eye or Empty).",
     "0.12.60: anvils show their side on the grid too, turned the way they face.",
