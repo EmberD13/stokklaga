@@ -1077,8 +1077,14 @@
         for (let i = 3; i < d.length; i += 4) if (d[i]) { const x = (i >> 2) % 16, y = (i >> 2) >> 4; left = Math.min(left, x); right = Math.max(right, x + 1); top = Math.min(top, y); }
         if (right <= left) return;
         const w = right - left, h = 16 - top;
-        const centers = { 1: [8], 2: [5, 11], 3: [4, 8, 12], 4: [3, 6.5, 9.5, 13] }[n];
-        centers.forEach(c => brush.drawImage(look, left, top, w, h, Math.round(c - w / 2) * u, top * u, w * u, h * u));
+        if (w <= 3) {   // the block picture: a thin candle, n of them spread out
+          const centers = { 1: [8], 2: [5, 11], 3: [4, 8, 12], 4: [3, 6.5, 9.5, 13] }[n];
+          centers.forEach(c => brush.drawImage(look, left, top, w, h, Math.round(c - w / 2) * u, top * u, w * u, h * u));
+        } else {        // the item picture, as the wiki shows it: n of them side by side, slimmer when there are more
+          const slot = Math.min(w, Math.floor(16 / n));
+          for (let k = 0; k < n; k++) brush.drawImage(look, left, top, w, h, Math.round((16 - slot * n) / 2 + k * slot) * u, top * u, slot * u, h * u);
+        }
+        if (/_lit$/.test(base)) writeCode(brush, "1", 8 * u, 10 * u, 16 * u, false);   // lit: code 1
       } else {
         // Turtle eggs: one big egg, two side by side, then a stack of three or four
         const spots = { 1: [[3, 6, 10]], 2: [[0, 8, 8], [8, 8, 8]], 3: [[4, 1, 8], [0, 8, 8], [8, 8, 8]], 4: [[0, 0, 8], [8, 0, 8], [0, 8, 8], [8, 8, 8]] }[n];
@@ -1277,7 +1283,7 @@
       element.style.backgroundImage = "none";
       const finish = picture => {
         const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = stair || /sea_pickle/.test(base) ? 96 : picture ? picture.width : 16;   // stairs and sea pickles: big enough for the code
+        canvas.width = canvas.height = stair || /sea_pickle|candle/.test(base) ? 96 : picture ? picture.width : 16;   // stairs and sea pickles: big enough for the code
         draw(canvas, picture, base, shape, links);
         made[key] = canvas.toDataURL();
         if (element.dataset.block === key) paint(element, id, links);
@@ -1288,7 +1294,8 @@
         : shape === "facingdown" || shape === "sideways" ? loadArt([base, FACING[base].face, base === "piston_top_sticky" && base]).then(() => finish(picture))
         : shape === "sidelog" ? loadArt([logTop(base)]).then(() => finish(picture)) : finish(picture);
       picture.src = source(built ? BED_ART[base] : shape === "pane" && links > 0 ? paneArt(base) : shape === "dust" ? dustArt(links)
-        : shape === "rail" ? railArt(base, links) : shape === "facingdown" ? FACING[base].down : shape === "sideways" ? FACING[base].side : base);   // beds and panes use the pack's own art
+        : shape === "rail" ? railArt(base, links) : shape === "facingdown" ? FACING[base].down : shape === "sideways" ? FACING[base].side
+        : /^amount\d$/.test(shape || "") && /candle/.test(base) && textures["item_candles_" + base.replace(/_lit$/, "")] ? "item_candles_" + base.replace(/_lit$/, "") : base);   // beds and panes use the pack's own art
     }
   }
 
@@ -2363,7 +2370,7 @@
       if (chest && !Object.values(CHEST_KINDS).includes(chest[1].toLowerCase())) continue;
       const list = /(?:^|\/)resource_pack\/(blocks\.json|textures\/terrain_texture\.json)$/.exec(path);
       const colormap = /textures\/colormap\/(grass|dry_foliage)\.png$/i.exec(path);
-      const item = new RegExp(`textures/items/(${[...Object.values(ITEM_ART), ...Object.values(NEW_ITEMS)].join("|")})\\.png$`, "i").exec(path)
+      const item = new RegExp(`textures/items/(${[...Object.values(ITEM_ART), ...Object.values(NEW_ITEMS), "candles/[a-z_]*candle"].join("|")})\\.png$`, "i").exec(path)
         || /textures\/entity\/(skulls\/(?:skeleton|wither_skeleton|zombie|creeper)|piglin\/piglin|dragon\/dragon|steve|banner\/banner)\.(?:png|tga)$/i.exec(path);
       const book = /textures\/entity\/enchanting_table_book\.png$/i.exec(path);
       const portal = /textures\/(entity\/end_portal|environment\/end_portal_colors)\.png$/i.exec(path);   // the End portal's stars and their colors
@@ -3207,8 +3214,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.33 beta";
+  const APP_VERSION = "0.12.34 beta";
   const WHATS_NEW = [
+    "0.12.34: candles on the grid use the pack's item picture, as the wiki shows them, 1 to 4 side by side; lit candles show code 1. Load the picture pack again to get the candle pictures.",
     "0.12.33: walls, fences and panes join the full back of a stair (and both full sides of an inner corner), on the grid and in 3D, as in the game.",
     "0.12.32: the ✏️ drawing tools button moved off the grid to the bottom bar, beside Change palette, so it no longer covers blocks.",
     "0.12.31: when a new version arrives in the background, a bar offers to update, so the app no longer stays on the old copy until it's closed twice.",
