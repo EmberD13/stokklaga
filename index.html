@@ -1217,7 +1217,7 @@
   // @4 west, @8 north, @12 east (each step is 22.5 degrees clockwise)
   const SIXTEEN = id => { const p = plainId(id); return !p.includes("~") && (/_sign$/.test(p) && !/hanging/.test(p) && !!NEW_ITEMS[p] || /_banner$/.test(p) || !!HEADS[p]); };
   const PETALS = /^(leaf_litter|wildflowers|pink_petals)~amount\d$/;
-  const turnable = id => SIXTEEN(id) || plainId(id) === "bell_side~hanging" || /~wallbanner$|^straw_bed~(head|foot)$/.test(plainId(id)) || /^shelf_mushroom_(small|large)$/.test(plainId(id)) || FRONT_TURN.test(plainId(id)) || PETALS.test(plainId(id)) || /glazed_terracotta|~stairs(flip)?$|~sideways$|~sidelog$|~wallsign$|~wallhead$|^hopper_sideways$|^(furnace|smoker|blast_furnace)_front_(on|off)$|^crafter_(north|south|east|west)$|^(melon|pumpkin)_stem_connected$|^(melon|pumpkin)_stem_connected$|^(repeater|comparator)_on~/.test(id) || hangs(id) || isTrapdoor(id) || isChest(id);
+  const turnable = id => SIXTEEN(id) || plainId(id) === "bell_side~hanging" || /^grindstone_side~(hanging|wallmount)$/.test(plainId(id)) || /~wallbanner$|^straw_bed~(head|foot)$/.test(plainId(id)) || /^shelf_mushroom_(small|large)$/.test(plainId(id)) || FRONT_TURN.test(plainId(id)) || PETALS.test(plainId(id)) || /glazed_terracotta|~stairs(flip)?$|~sideways$|~sidelog$|~wallsign$|~wallhead$|^hopper_sideways$|^(furnace|smoker|blast_furnace)_front_(on|off)$|^crafter_(north|south|east|west)$|^(melon|pumpkin)_stem_connected$|^(melon|pumpkin)_stem_connected$|^(repeater|comparator)_on~/.test(id) || hangs(id) || isTrapdoor(id) || isChest(id);
   // For a torch, lever or button the number is the wall it hangs on: 1 top, 2 right, 3 bottom, 4 left. None means floor.
   const WALL_TURN = [0, 180, 270, 0, 90];
 
@@ -1281,6 +1281,12 @@
       const k = sheet.width / 16;
       if (shape === "foot") pen.drawImage(sheet, 4 * k, 6.25 * k, 4 * k, 4 * k, 0, 0, size, size);
       else { pen.drawImage(sheet, 2 * k, 3.25 * k, 4 * k, 2 * k, 0, 0, size, size / 2); pen.drawImage(sheet, 2 * k, 0, 4 * k, 2 * k, 0, size / 2, size, size / 2); }
+    });
+    if (base === "grindstone_side" && (!shape || shape === "hanging" || shape === "wallmount") && element.closest("#grid, .bookGrid")) return paintWithArt(element, `${plainId(id)}|${turn & 3}`, "grindstone_side", (pen, size) => {
+      // the code says where it's fixed: 0 floor, 1 wall, 2 ceiling (the game's face). The digit is turned back so it reads upright.
+      pen.save(); pen.translate(size / 2, size / 2); pen.rotate(-(turn & 3) * Math.PI / 2); pen.translate(-size / 2, -size / 2);
+      writeCode(pen, shape === "wallmount" ? "1" : shape === "hanging" ? "2" : "0", size / 2, size * 0.62, size, false);
+      pen.restore();
     });
     if (base === "bell_side") return paintWithArt(element, `${plainId(id)}|${turn & 3}`, "bell_side", (pen, size) => {
       // The pack's bell picture, turned like a door (upright = facing north), with its code: 0 standing, 1 hanging.
@@ -2747,7 +2753,7 @@
   }
   // Ways to place one block (top or bottom slab, a sign on a wall, a log lying down, a repeater's delay...):
   // one palette entry each, and holding a placed one picks the way. Saved ids stay the same as before.
-  const PLACEMENT_HIDDEN = /~(topslab|facingdown|sideways|wallsign|wallhead|sidelog|delay[234]|subtract|hanging|wallbanner|head)$/;
+  const PLACEMENT_HIDDEN = /~(topslab|facingdown|sideways|wallsign|wallhead|sidelog|delay[234]|subtract|hanging|wallbanner|head|wallmount)$/;
   const LANTERN = /^(soul_|(exposed_|weathered_|oxidized_)?copper_)?lantern$/;
   function placements(id) {
     const [b, sh = ""] = plainId(id).split("~");
@@ -2757,6 +2763,7 @@
     if (HEADS[b] && (sh === "" || sh === "wallhead")) return [["", "On the floor"], ["wallhead", "On a wall"]];
     if (isLogSide(b) && (sh === "" || sh === "sidelog")) return [["", "Upright"], ["sidelog", "Lying down"]];
     if (LANTERN.test(b) && (sh === "" || sh === "hanging")) return [["", "Standing"], ["hanging", "Hanging"]];
+    if (b === "grindstone_side" && ["", "wallmount", "hanging"].includes(sh)) return [["", "On the floor (0)"], ["wallmount", "On a wall (1)"], ["hanging", "On the ceiling (2)"]];
     if (b === "end_rod" && ["", "facingdown", "sideways"].includes(sh)) return [["", "Pointing up"], ["facingdown", "Pointing down"], ["sideways", "Sideways"]];
     if (/_banner$/.test(b) && (sh === "" || sh === "wallbanner")) return [["", "Standing"], ["wallbanner", "On a wall"]];
     if (b === "straw_bed" && (sh === "head" || sh === "foot")) return [["foot", "Foot"], ["head", "Head"]];
@@ -2767,6 +2774,7 @@
   function paletteEntry(id) {
     const plain = plainId(id), [b, sh] = plain.split("~");
     if (plain === "bell_side~hanging") return "bell_side";
+    if (/^grindstone_side~(hanging|wallmount)$/.test(plain)) return "grindstone_side";
     if (/^snow~layers\d$/.test(plain)) return "snow~carpet";
     if (/candle_lit$/.test(b) && /^amount\d$/.test(sh || "")) return `${b.replace(/_lit$/, "")}~amount1`;   // lit is a setting of the candle
     if (/^amount[234]$/.test(sh || "")) return `${b}~amount1`;
@@ -3275,8 +3283,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.45 beta";
+  const APP_VERSION = "0.12.46 beta";
   const WHATS_NEW = [
+    "0.12.46: grindstones can go on the floor, a wall or the ceiling (hold: code 0, 1, 2, and ↻ Turn), in 3D and in Bedrock and Java files. 3D: faces that sit close together no longer bleed through each other on phones (the camera's depth range follows the zoom).",
     "0.12.45: 3D fixes: nether wart, wheat, carrots, potatoes and beetroot use the game's crop shape (# instead of X); ice and glass are drawn farthest first and show no inside faces between two of the same block; spawners and vaults are see-through cages, so the blocks around them no longer show holes.",
     "0.12.44: wall banners in 3D hang at the game's height and size.",
     "0.12.43: monster spawners can be shown active: hold one for Inactive or Active (flames), on the grid and in 3D. The game has no setting for it, so files export it as a plain spawner.",
@@ -4833,6 +4842,7 @@
     let [base, shape] = plainId(id).split("~");
     if (base === "snow" && (shape === "carpet" || /^layers\d$/.test(shape))) return "snow_layer";
     if (base === "bell_side" && shape === "hanging") return "bell";
+    if (base === "grindstone_side" && (shape === "hanging" || shape === "wallmount")) return "grindstone";
     if (base === "lectern" && shape === "book") return "lectern";
     if (base === "redstone_lamp_on" && !shape) return "lit_redstone_lamp";
     if (base === "redstone_lamp_off" && !shape) return "redstone_lamp";
@@ -4939,7 +4949,7 @@
     const petals = /~amount(\d)$/.exec(plainId(id));
     if (petals && /^(leaf_litter|wildflowers|pink_petals)$/.test(game)) set("growth", Number(petals[1]) - 1);   // 0 = one piece
     // Bells and pots count direction from north (0 north, 1 east, 2 south, 3 west); the rest from south, like the app
-    if (turnable(id) && (FRONT_TURN.test(plainId(id)) || plainId(id) === "bell_side~hanging") && has("direction"))
+    if (turnable(id) && (FRONT_TURN.test(plainId(id)) || /^(bell_side|grindstone_side)~(hanging|wallmount)$/.test(plainId(id))) && has("direction"))
       set("direction", /^(bell|decorated_pot)$/.test(game) ? [2, 3, 0, 1][turn & 3] : turn & 3);
     if (/glazed_terracotta/.test(game) && has("facing_direction")) set("facing_direction", [3, 4, 2, 5][turn & 3]);
     if (game === "end_portal_frame") set("end_portal_eye_bit", plainId(id).split("~")[0] === "endframe_eye");
@@ -4955,7 +4965,8 @@
       // the middle is a lever on the floor; on a wall, Bedrock names the way it points (away from its wall)
       set("lever_direction", turn >= 1 && turn <= 4 ? OPPOSITE[["north", "east", "south", "west"][turn - 1]] : "up_north_south");
     }
-    if (plainId(id) === "bell_side~hanging") set("attachment", "hanging");   // 0 south, 1 west, 2 north, 3 east
+    if (plainId(id) === "bell_side~hanging") set("attachment", "hanging");
+    if (game === "grindstone" && has("attachment")) set("attachment", /~hanging$/.test(plainId(id)) ? "hanging" : /~wallmount$/.test(plainId(id)) ? "side" : "standing");   // 0 south, 1 west, 2 north, 3 east
     if (has("moisturized_amount") && /wet/.test(id)) set("moisturized_amount", 7);
     if (has("upper_block_bit")) {
       const upper = /_upper|_top/.test(plainId(id));
@@ -5483,6 +5494,7 @@
       if (game === "water" && s.liquid_depth > 0 && have("water_flow")) return "water_flow";   // flowing or falling
       if (game === "water" && have("water_still")) return "water_still";
       if (game === "bell" && s.attachment === "hanging" && ours.has("bell_side~hanging")) return "bell_side~hanging";
+      if (game === "grindstone" && (s.attachment === "hanging" || s.attachment === "side")) return s.attachment === "hanging" ? "grindstone_side~hanging" : "grindstone_side~wallmount";
       if (game === "lava" && s.liquid_depth > 0 && have("lava_flow")) return "lava_flow";
       if (game === "lava" && have("lava_still")) return "lava_still";
       if (game === "podzol" && have("dirt_podzol_top")) return "dirt_podzol_top";
@@ -5769,6 +5781,7 @@
     if (/lantern$/.test(name) && p.hanging) states.hanging = p.hanging === "true";
     if (/^(end_rod|hopper)$/.test(name) && p.facing) states.facing_direction = ["down", "up", "north", "south", "west", "east"].indexOf(p.facing);
     if (/_wall_banner$/.test(name) && p.facing) { states.facing_direction = { north: 2, south: 3, west: 4, east: 5 }[p.facing] ?? 3; Object.defineProperty(states, "stokklaga_wall", { value: true, enumerable: false }); }
+    if (name === "grindstone" && p.face) states.attachment = { floor: "standing", ceiling: "hanging", wall: "side" }[p.face] || "standing";
     if (name === "bell" && p.attachment) states.attachment = { floor: "standing", ceiling: "hanging", single_wall: "side", double_wall: "multiple" }[p.attachment] || "standing";
     if (/^(door$|.*_door$)/.test(name) === false && (p.half === "upper" || p.half === "lower") && !/trapdoor|stairs/.test(name)) states.upper_block_bit = p.half === "upper";
     if (/^(beehive|bee_nest|chiseled_bookshelf|loom|grindstone|tripwire_hook)$/.test(name) && p.facing) states.direction = Math.max(0, ["south", "west", "north", "east"].indexOf(p.facing));
@@ -6025,6 +6038,7 @@
     if (/_wall_banner$/.test(name) && "facing_direction" in s) props.facing = ["north", "north", "north", "south", "west", "east"][v("facing_direction")];
     if (name === "bell") props.attachment = { standing: "floor", hanging: "ceiling", side: "single_wall", multiple: "double_wall" }[v("attachment")] || "floor";
     if (/^(beehive|bee_nest|chiseled_bookshelf|loom|grindstone|tripwire_hook)$/.test(name) && "direction" in s) props.facing = ["south", "west", "north", "east"][v("direction") & 3];
+    if (name === "grindstone" && "attachment" in s) props.face = { standing: "floor", hanging: "ceiling", side: "wall", multiple: "wall" }[v("attachment")] || "floor";
     if (/^(decorated_pot|bell)$/.test(name) && "direction" in s) props.facing = ["north", "east", "south", "west"][v("direction") & 3];
     if ("extinguished" in s) props.lit = String(!v("extinguished"));
     if (name === "sweet_berry_bush" && "growth" in s) props.age = String(Math.min(3, v("growth")));
@@ -6972,6 +6986,21 @@
         out.quads = modelQuads([[[0, 0, 0], [16, 16, 16], null, { d: [all, base, 0], u: [all, back, 0], n: [all, side, 180], s: [all, side, 180], w: [all, side, 180], e: [all, side, 180] }]], 0);
       else
         out.quads = modelQuads([[[0, 0, 0], [16, 16, 16], null, { u: [all, base, 0], d: [all, back, 0], n: [all, side, 0], s: [all, side, 0], w: [all, side, 0], e: [all, side, 0] }]], 0);
+    } else if (base === "grindstone_side" && (shape === "hanging" || shape === "wallmount") && JAVA_MODELS.grindstone_side) {
+      // on the ceiling: the game's model turned upside down (x 180); on a wall: tipped over (x 90), legs against the wall behind
+      const [y0, elements] = JAVA_MODELS.grindstone_side;
+      const flip = shape === "hanging";
+      const moved = elements.map(([f, t, tilt, faces]) => {
+        const pt = ([x, y, z]) => flip ? [x, 16 - y, 16 - z] : [x, z, 16 - y];
+        const a = pt(f), b = pt(t);
+        const from = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.min(a[2], b[2])], to = [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.max(a[2], b[2])];
+        const map = flip ? { u: "d", d: "u", n: "s", s: "n", e: "e", w: "w" } : { u: "n", d: "s", n: "d", s: "u", e: "e", w: "w" };
+        const spin = flip ? 180 : 90;
+        const nf = {};
+        for (const [k, v] of Object.entries(faces)) if (v) nf[map[k]] = k === "e" || k === "w" ? [v[0], v[1], ((v[2] || 0) + (k === "e" ? spin : 360 - spin)) % 360] : v;
+        return [from, to, tilt, nf];
+      });
+      out.quads = modelQuads(moved, flip ? turn & 3 : y0 / 90 + (turn & 3));
     } else if (JAVA_MODELS[plain === "lectern~book" ? "lectern" : plain]) {
       const [y0, elements] = JAVA_MODELS[plain === "lectern~book" ? "lectern" : plain];
       const turns = /^(lectern|anvil_base|grindstone_side|stonecutter2_side|endframe_top|endframe_eye|bell_side|campfire_log|campfire_log_lit|soul_campfire_log|soul_campfire_log_lit|repeater_on|comparator_on|hopper_sideways|trip_wire_source|shelf_mushroom_small|shelf_mushroom_large|straw_bed)$/.test(base) ? turn & 3 : 0;
@@ -7201,7 +7230,8 @@
     const { eye, f, s, u } = viewCamera(v);
     const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
     const look = [s[0], u[0], -f[0], 0, s[1], u[1], -f[1], 0, s[2], u[2], -f[2], 0, -dot(s, eye), -dot(u, eye), dot(f, eye), 1];
-    const near = 0.1, far = 1000, t = 1 / Math.tan(0.45);
+    // phones often have a 16-bit depth buffer: the near plane moves out with the camera so faces close together stay in order
+    const d = v.dist || 20, near = Math.min(2, Math.max(0.05, d * 0.03)), far = d + 700, t = 1 / Math.tan(0.45);
     const proj = [t / aspect, 0, 0, 0, 0, t, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, 2 * far * near / (near - far), 0];
     const out = new Array(16).fill(0);
     for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) out[c * 4 + r] += proj[k * 4 + r] * look[c * 4 + k];
