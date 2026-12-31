@@ -2373,7 +2373,7 @@
           brush.drawImage(sheet, 2 * k8, 37 * k8, 28 * k8, 6 * k8, 0, 7, 16, 4);         // the side, under the rim
           brush.drawImage(sheet, 2 * k8, 21 * k8, 18 * k8, 6 * k8, 2, 11, 12, 3);        // the hull below it
         }
-        if (lid) { const c = lid.width / 16; brush.drawImage(lid, 1 * c, 1 * c, 14 * c, 8 * c, 1, w[0] === "bamboo" ? 2 : 1, 8, 6); }   // the chest, at the rear (the left end; the bow is on the right)
+        if (lid) { const c = lid.width / 16; brush.drawImage(lid, 1 * c, 1 * c, 14 * c, 8 * c, 2, w[0] === "bamboo" ? 2 : 1, 12, 6); }   // the chest on top, facing out, like the wiki
         textures[id] = canvas.toDataURL();
       } catch (e) { /* the item picture */ }
     }
@@ -3670,8 +3670,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.77 beta";
+  const APP_VERSION = "0.12.78 beta";
   const WHATS_NEW = [
+    "0.12.78: the chest boat picture shows the chest on top, facing out, like the wiki (in 3D it still sits at the rear).",
     "0.12.77: a boat facing north looks on the grid just like its palette picture; ↻ Turn turns the picture from there.",
     "0.12.76: a chest boat carries its chest at the rear, facing the bow, on the grid and in 3D.",
     "0.12.75: a new boat starts facing north, pointing up the grid; ↻ Turn still turns it.",
