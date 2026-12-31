@@ -1227,7 +1227,7 @@
   const isTrapdoor = id => /trapdoor$/.test(plainId(id));
   // Blocks whose front or pieces face a way (hold turns them). Their picture's top points away from the front,
   // so unturned the front faces the bottom of the grid (south), like furnaces.
-  const FRONT_TURN = /^(chest_minecart(~onrail)?|(exposed_|weathered_|oxidized_)?copper_golem_statue(~(sitting|running|star))?|lectern~book|trip_wire_source|pumpkin_face_(off|on)|anvil_base|lectern|loom_front|(beehive|bee_nest)_front(_honey)?|(soul_)?campfire_log(_lit)?|chiseled_bookshelf_\w+|decorated_pot_side|endframe_eye|endframe_top|\w+_shelf|stonecutter2_side|vault_front_off|calibrated_sculk_sensor_input_side|grindstone_side|bell_side)$/;
+  const FRONT_TURN = /^((chest_|furnace_|hopper_|tnt_|command_block_|spawner_)?minecart(~onrail)?|\w+_(chest_)?(boat|raft)|(exposed_|weathered_|oxidized_)?copper_golem_statue(~(sitting|running|star))?|lectern~book|trip_wire_source|pumpkin_face_(off|on)|anvil_base|lectern|loom_front|(beehive|bee_nest)_front(_honey)?|(soul_)?campfire_log(_lit)?|chiseled_bookshelf_\w+|decorated_pot_side|endframe_eye|endframe_top|\w+_shelf|stonecutter2_side|vault_front_off|calibrated_sculk_sensor_input_side|grindstone_side|bell_side)$/;
   // Standing signs, banners and heads on the floor turn in 16 steps, like the game: @0 faces south,
   // @4 west, @8 north, @12 east (each step is 22.5 degrees clockwise)
   const SIXTEEN = id => { const p = plainId(id); return !p.includes("~") && (p === "armor_stand" || /_sign$/.test(p) && !/hanging/.test(p) && !!NEW_ITEMS[p] || /_banner$/.test(p) || !!HEADS[p]); };
@@ -1335,13 +1335,17 @@
     if (base === "end_crystal" && shape === "nobase" && element.closest("#grid, .bookGrid")) return paintWithArt(element, "end_crystal|1", "end_crystal", (pen, size) => {
       writeCode(pen, "1", size / 2, size * 0.62, size, false);   // 1: no base under it
     });
-    if (base === "chest_minecart" && !shape && onGrid && textures["chest_minecart~small"]) {
+    if (CART_RE.test(base) && !shape && onGrid && textures[base + "~small"]) {
       element.dataset.block = id; element.style.transform = turn & 3 ? `rotate(${(turn & 3) * 90}deg)` : "";
-      element.style.backgroundImage = `url("${textures["chest_minecart~small"]}")`; return;
+      element.style.backgroundImage = `url("${textures[base + "~small"]}")`; return;
     }
-    if (base === "chest_minecart" && shape === "onrail" && textures["chest_minecart~onrail"]) {
+    if (CART_RE.test(base) && shape === "onrail" && textures[base + "~onrail"]) {
       element.dataset.block = id; element.style.transform = turn & 3 ? `rotate(${(turn & 3) * 90}deg)` : "";
-      element.style.backgroundImage = `url("${textures["chest_minecart~onrail"]}")`; return;
+      element.style.backgroundImage = `url("${textures[base + "~onrail"]}")`; return;
+    }
+    if (!shape && boatOf(base) && textures[base]) {   // a boat: its side, turned on the grid only
+      element.dataset.block = id; element.style.transform = onGrid && turn & 3 ? `rotate(${(turn & 3) * 90}deg)` : "";
+      element.style.backgroundImage = `url("${textures[base]}")`; return;
     }
     if (STATUE.test(base) && STATUE_POSES.includes(shape || "") && element.closest("#grid, .bookGrid")) return paintWithArt(element, `${plainId(id)}|${turn & 3}`, base, (pen, size) => {
       // the code is the pose: 0 standing, 1 sitting, 2 running, 3 star. Turned back so it reads upright.
@@ -1782,7 +1786,7 @@
   }
 
   // Things that aren't a full block: walls, fences and panes don't reach out to these
-  const NOT_FULL = /_cushion$|^armor_stand$|^end_crystal|^chest_minecart|copper_golem_statue|~potted|~amount|^snow~layers[1-7]$|tallgrass|short_grass|tall_grass|dry_grass|double_plant|fern|seagrass|^flower_|_pot$|sapling|^mushroom_(red|brown)$|shelf_mushroom|^bush$|firefly_bush|deadbush|berry_bush|_stage|_crop|^reeds$|^kelp|coral_(fan|plant)|sea_pickle|^web$|(?<!sea_)lantern$|candle|^cake|^rail_|ladder|torch|chain\d|lightning_rod|end_rod|^bell|campfire|hopper|vines|^vine|waterlily|^(crimson|warped|hanging)_roots|sprouts|fungus|dripleaf|azalea_plant|petals|wildflowers|leaf_litter|eyeblossom|pitcher|torchflower|^cactus_|chorus_flower|bamboo_(leaf|singleleaf|small_leaf|stem|sapling)|^snow$|chest|trapdoor|sign|banner|lectern|brewing|anvil|enchanting|grindstone|stonecutter|water|lava|skull/;
+  const NOT_FULL = /_cushion$|^armor_stand$|^end_crystal|^(chest_|furnace_|hopper_|tnt_|command_block_|spawner_)?minecart|_(boat|raft)$|copper_golem_statue|~potted|~amount|^snow~layers[1-7]$|tallgrass|short_grass|tall_grass|dry_grass|double_plant|fern|seagrass|^flower_|_pot$|sapling|^mushroom_(red|brown)$|shelf_mushroom|^bush$|firefly_bush|deadbush|berry_bush|_stage|_crop|^reeds$|^kelp|coral_(fan|plant)|sea_pickle|^web$|(?<!sea_)lantern$|candle|^cake|^rail_|ladder|torch|chain\d|lightning_rod|end_rod|^bell|campfire|hopper|vines|^vine|waterlily|^(crimson|warped|hanging)_roots|sprouts|fungus|dripleaf|azalea_plant|petals|wildflowers|leaf_litter|eyeblossom|pitcher|torchflower|^cactus_|chorus_flower|bamboo_(leaf|singleleaf|small_leaf|stem|sapling)|^snow$|chest|trapdoor|sign|banner|lectern|brewing|anvil|enchanting|grindstone|stonecutter|water|lava|skull/;
   const connectable = id => isSolid(id) && !NOT_FULL.test(plainId(id));
   // ----- Stairs: the pack's picture, a bar on the back (the full side), and a two-digit code -----
   // The number after @ is how many quarter turns. Unturned, the back faces left, like the L picture's
@@ -1853,7 +1857,7 @@
       const w = build.columns;
       const next = [i >= w ? i - w : -1, i % w < w - 1 ? i + 1 : -1,
                     i + w < layer.cells.length ? i + w : -1, i % w > 0 ? i - 1 : -1];
-      const test = isDust(layer.cells[i]) ? dustJoins : c => isRail(c) || plainId(c) === "chest_minecart~onrail";
+      const test = isDust(layer.cells[i]) ? dustJoins : c => isRail(c) || /minecart~onrail$/.test(plainId(c));
       const n = next.reduce((bits, at, side) => at >= 0 && test(layer.cells[at]) ? bits | (1 << side) : bits, 0);
       if (isDust(layer.cells[i])) return n;
       return railShape(n, /^rail_normal$/.test(plainId(layer.cells[i])));
@@ -1914,6 +1918,7 @@
   const PLANT_HIDDEN = /^(tallgrass|fern|double_plant_(grass|fern)_carried|grass_carried|grass_side_carried|seagrass_carried)$/;
   // A palette entry is named for its block only: its state is picked in the hold menu (Matthew, 2026-12-31)
   function niceName(id) {
+    if (isCart(id) || boatOf(id)) return shopName(plainId(id).split("~")[0]);   // the wiki's names: "Minecart with chest", "Oak boat with chest"
     const name = rawName(id);
     if (/^(comparator_on~compare|repeater_on~delay1)$/.test(id)) return name.replace(/ \(.*\)$/, "");
     if (id.includes("~") || id.includes("@")) return name;
@@ -2320,29 +2325,58 @@
     if (textures["spare/items/armor_stand"]) textures.armor_stand = textures["spare/items/armor_stand"];
     if (textures["spare/items/end_crystal"]) textures.end_crystal = textures["spare/items/end_crystal"];
     if (textures.water_still) document.documentElement.style.setProperty("--water", `url("${textures.water_still}")`);   // drawn over waterlogged squares
-    if (textures["spare/items/minecart_chest"]) textures.chest_minecart = textures["spare/items/minecart_chest"];
-    // Like the wiki, seen from the side (Matthew, 2026-12-31): the chest's lid over the cart's dotted side and two wheels,
-    // cut from the pack's chest front and minecart pictures
-    if (textures["spare/entity/minecart"] && textures.chest_front) try {
-      const [cart, chest] = [await picture(textures["spare/entity/minecart"]), await picture(textures.chest_front)];
-      const k = cart.width / 64, c = chest.width / 16;
-      const canvas = document.createElement("canvas"); canvas.width = canvas.height = 16;
-      const brush = canvas.getContext("2d"); brush.imageSmoothingEnabled = false;
-      brush.drawImage(chest, 1 * c, 1 * c, 14 * c, 6 * c, 1, 1, 14, 6);          // the lid and latch
-      brush.drawImage(cart, 20 * k, 2 * k, 16 * k, 8 * k, 0, 6, 16, 8);          // the cart's side
-      for (const x of [2, 12]) brush.drawImage(cart, 6 * k, 11 * k, 2 * k, 1 * k, x, 14, 2, 2);   // wheels
-      textures.chest_minecart = canvas.toDataURL();
-    } catch (e) { /* the item picture */ }
-    if (textures.chest_minecart && textures.rail_normal) try {   // a cart standing on a rail: the rail, with the cart on top
-      const [rail, cart] = [await picture(textures.rail_normal), await picture(textures.chest_minecart)];
-      const canvas = document.createElement("canvas"); canvas.width = canvas.height = 32;
-      const brush = canvas.getContext("2d"); brush.imageSmoothingEnabled = false;
-      brush.drawImage(rail, 0, 0, 32, 32); brush.drawImage(cart, 3, 3, 26, 26);   // a little smaller, so the rail shows around it
-      textures["chest_minecart~onrail"] = canvas.toDataURL();
-      const alone = document.createElement("canvas"); alone.width = alone.height = 32;   // on the grid without a rail: the same size
-      const pen = alone.getContext("2d"); pen.imageSmoothingEnabled = false; pen.drawImage(cart, 3, 3, 26, 26);
-      textures["chest_minecart~small"] = alone.toDataURL();
-    } catch (e) { /* the cart alone */ }
+    // Minecarts, like the wiki, seen from the side (Matthew, 2026-12-31): what it carries over the cart's dotted side and two wheels,
+    // cut from the pack's own block and minecart pictures; the item picture when the cart's picture is missing
+    const CART_TOPS = { chest_minecart: ["chest_front", 1, 6], furnace_minecart: ["furnace_front_off", 8, 6], hopper_minecart: ["hopper_outside", 1, 6],
+      tnt_minecart: ["tnt_side", 0, 4], command_block_minecart: ["command_block_front", 5, 6], spawner_minecart: ["mob_spawner", 1, 6] };
+    const CART_ITEMS = { minecart: "minecart_normal", chest_minecart: "minecart_chest", furnace_minecart: "minecart_furnace", hopper_minecart: "minecart_hopper",
+      tnt_minecart: "minecart_tnt", command_block_minecart: "minecart_command_block", spawner_minecart: "minecart_normal" };
+    for (const [k] of CARTS) {
+      if (textures["spare/items/" + CART_ITEMS[k]]) textures[k] = textures["spare/items/" + CART_ITEMS[k]];
+      const [topTex, row, tall] = CART_TOPS[k] || [];
+      if (textures["spare/entity/minecart"] && (!topTex || textures[topTex])) try {
+        const cart = await picture(textures["spare/entity/minecart"]), top = topTex && await picture(textures[topTex]);
+        const k4 = cart.width / 64;
+        const canvas = document.createElement("canvas"); canvas.width = canvas.height = 16;
+        const brush = canvas.getContext("2d"); brush.imageSmoothingEnabled = false;
+        if (top) { const c = top.width / 16; brush.drawImage(top, 1 * c, row * c, 14 * c, tall * c, 1, 1, 14, 6); }   // what rides in it
+        brush.drawImage(cart, 20 * k4, 2 * k4, 16 * k4, 8 * k4, 0, 6, 16, 8);          // the cart's side
+        for (const x of [2, 12]) brush.drawImage(cart, 6 * k4, 11 * k4, 2 * k4, 1 * k4, x, 14, 2, 2);   // wheels
+        textures[k] = canvas.toDataURL();
+      } catch (e) { /* the item picture */ }
+      if (textures[k] && textures.rail_normal) try {   // a cart standing on a rail: the rail, with the cart on top
+        const [rail, cart] = [await picture(textures.rail_normal), await picture(textures[k])];
+        const canvas = document.createElement("canvas"); canvas.width = canvas.height = 32;
+        const brush = canvas.getContext("2d"); brush.imageSmoothingEnabled = false;
+        brush.drawImage(rail, 0, 0, 32, 32); brush.drawImage(cart, 3, 3, 26, 26);   // a little smaller, so the rail shows around it
+        textures[k + "~onrail"] = canvas.toDataURL();
+        const alone = document.createElement("canvas"); alone.width = alone.height = 32;   // on the grid without a rail: the same size
+        const pen = alone.getContext("2d"); pen.imageSmoothingEnabled = false; pen.drawImage(cart, 3, 3, 26, 26);
+        textures[k + "~small"] = alone.toDataURL();
+      } catch (e) { /* the cart alone */ }
+    }
+    // Boats, like the wiki, seen from the side: the rim over the narrower hull, a chest on top for chest boats;
+    // cut from the pack's boat pictures (rafts: the bamboo deck), the item picture when those are missing
+    for (const w of BOATS) for (const chest of [false, true]) {
+      const id = boatId(w[0], chest), item = textures["spare/items/" + (w[0] === "dark_oak" ? (chest ? "dark_oak_chest_boat" : "boat_darkoak") : !chest && /^(oak|spruce|birch|jungle|acacia)$/.test(w[0]) ? "boat_" + w[0] : id)];
+      if (item) textures[id] = item;
+      const sheetKey = "spare/entity/boat/" + (chest ? "chest_boat_" + w[4] : w[3]);
+      if (!textures[sheetKey] || (chest && !textures.chest_front)) continue;
+      try {
+        const sheet = await picture(textures[sheetKey]), k8 = sheet.width / 128, lid = chest && await picture(textures.chest_front);
+        const canvas = document.createElement("canvas"); canvas.width = canvas.height = 16;
+        const brush = canvas.getContext("2d"); brush.imageSmoothingEnabled = false;
+        if (w[0] === "bamboo") {
+          brush.drawImage(sheet, 4 * k8, 0, 56 * k8, 4 * k8, 0, 8, 16, 3);               // the raft's side
+          brush.drawImage(sheet, 4 * k8, 4 * k8, 56 * k8, 8 * k8, 1, 11, 14, 2);         // its underside
+        } else {
+          brush.drawImage(sheet, 2 * k8, 37 * k8, 28 * k8, 6 * k8, 0, 7, 16, 4);         // the side, under the rim
+          brush.drawImage(sheet, 2 * k8, 21 * k8, 18 * k8, 6 * k8, 2, 11, 12, 3);        // the hull below it
+        }
+        if (lid) { const c = lid.width / 16; brush.drawImage(lid, 1 * c, 1 * c, 14 * c, 8 * c, 4, w[0] === "bamboo" ? 2 : 1, 8, 6); }   // the chest
+        textures[id] = canvas.toDataURL();
+      } catch (e) { /* the item picture */ }
+    }
     for (const age of ["", "exposed_", "weathered_", "oxidized_"]) {
       const sheet = textures["spare/entity/copper_golem/copper_golem" + (age ? "_" + age.slice(0, -1) : "")];
       if (!sheet) continue;
@@ -2451,8 +2485,22 @@
   const isCushion = id => CUSHIONS.includes(id);
   const STATUE = /^(exposed_|weathered_|oxidized_)?copper_golem_statue$/;
   const STATUE_POSES = ["", "sitting", "running", "star"];
-  const ENTITY_GAME = /^(armor_stand|cushion|ender_crystal|end_crystal|chest_minecart)$/;
-  const isCart = id => /^chest_minecart(~onrail)?$/.test(plainId(id));
+  // Minecarts: one palette entry, the kind in the hold menu; what rides in the cart, as a block (for 3D)
+  const CARTS = [["minecart", "Empty", null], ["chest_minecart", "Chest", "chest_front"], ["furnace_minecart", "Furnace", "furnace_front_off"],
+    ["hopper_minecart", "Hopper", "hopper"], ["tnt_minecart", "TNT", "tnt_side"], ["command_block_minecart", "Command block", "command_block_front"], ["spawner_minecart", "Monster spawner", "mob_spawner"]];
+  const CART_RE = /^(chest_|furnace_|hopper_|tnt_|command_block_|spawner_)?minecart$/;
+  const cartOf = id => { const [b, sh] = plainId(id).split("~"); return CART_RE.test(b) && (!sh || sh === "onrail") ? b : null; };
+  const isCart = id => !!cartOf(id);
+  // Boats: one palette entry per wood, with or without a chest in the hold menu.
+  // [ours, name, Bedrock Variant, the pack's boat picture, its chest boat picture, Java 1.20 Type]
+  // (Variant: 7 bamboo is in the pack's own files; the others follow the wiki, poplar as the newest)
+  const BOATS = [["oak", "Oak", 0, "boat_oak", "oak", "oak"], ["spruce", "Spruce", 1, "boat_spruce", "spruce", "spruce"], ["birch", "Birch", 2, "boat_birch", "birch", "birch"],
+    ["jungle", "Jungle", 3, "boat_jungle", "jungle", "jungle"], ["acacia", "Acacia", 4, "boat_acacia", "acacia", "acacia"], ["dark_oak", "Dark oak", 5, "boat_darkoak", "darkoak", "dark_oak"],
+    ["mangrove", "Mangrove", 6, "mangrove_boat", "mangrove", "mangrove"], ["bamboo", "Bamboo", 7, "bamboo_raft", "bamboo", "bamboo"], ["cherry", "Cherry", 8, "cherry_boat", "cherry", "cherry"],
+    ["pale_oak", "Pale oak", 9, "pale_oak_boat", "pale_oak", "oak"], ["poplar", "Poplar", 10, "poplar_boat", "poplar", "oak"]];
+  const boatId = (w, chest) => w === "bamboo" ? (chest ? "bamboo_chest_raft" : "bamboo_raft") : `${w}_${chest ? "chest_" : ""}boat`;
+  const boatOf = id => { const m = /^(\w+?)_(chest_)?(boat|raft)$/.exec(plainId(id)); const w = m && BOATS.find(b => b[0] === m[1]); return w && boatId(w[0], !!m[2]) === plainId(id) ? { wood: w, chest: !!m[2] } : null; };
+  const ENTITY_GAME = /^(armor_stand|cushion|ender_crystal|end_crystal|(chest_|furnace_|hopper_|tnt_|command_block_|spawner_)?minecart|(chest_)?boat|\w+_(chest_)?(boat|raft))$/;
   const isCrystal = id => /^end_crystal(~nobase)?$/.test(plainId(id));
   const GEO_MODELS = {"end_crystal":[[[-4,0,-4],[20,8,20],null,{"u":[[3.0,8.0,6.0,14.0],"@",0],"d":[[6.0,8.0,9.0,14.0],"@",0],"s":[[3.0,14.0,6.0,16.0],"@",0],"n":[[9.0,14.0,12.0,16.0],"@",0],"w":[[0.0,14.0,3.0,16.0],"@",0],"e":[[6.0,14.0,9.0,16.0],"@",0]}],[[1.0,13.0,1.0],[15.0,27.0,15.0],[1,45,8,20,8],{"u":[[2.0,0.0,4.0,4.0],"@",0],"d":[[4.0,0.0,6.0,4.0],"@",0],"s":[[2.0,4.0,4.0,8.0],"@",0],"n":[[6.0,4.0,8.0,8.0],"@",0],"w":[[0.0,4.0,2.0,8.0],"@",0],"e":[[4.0,4.0,6.0,8.0],"@",0]}],[[3.5,15.5,3.5],[12.5,24.5,12.5],[0,45,8,20,8],{"u":[[10.0,0.0,12.0,4.0],"@",0],"d":[[12.0,0.0,14.0,4.0],"@",0],"s":[[10.0,4.0,12.0,8.0],"@",0],"n":[[14.0,4.0,16.0,8.0],"@",0],"w":[[8.0,4.0,10.0,8.0],"@",0],"e":[[12.0,4.0,14.0,8.0],"@",0]}]],"end_crystal~nobase":[[[1.0,13.0,1.0],[15.0,27.0,15.0],[1,45,8,20,8],{"u":[[2.0,0.0,4.0,4.0],"@",0],"d":[[4.0,0.0,6.0,4.0],"@",0],"s":[[2.0,4.0,4.0,8.0],"@",0],"n":[[6.0,4.0,8.0,8.0],"@",0],"w":[[0.0,4.0,2.0,8.0],"@",0],"e":[[4.0,4.0,6.0,8.0],"@",0]}],[[3.5,15.5,3.5],[12.5,24.5,12.5],[0,45,8,20,8],{"u":[[10.0,0.0,12.0,4.0],"@",0],"d":[[12.0,0.0,14.0,4.0],"@",0],"s":[[10.0,4.0,12.0,8.0],"@",0],"n":[[14.0,4.0,16.0,8.0],"@",0],"w":[[8.0,4.0,10.0,8.0],"@",0],"e":[[12.0,4.0,14.0,8.0],"@",0]}]],"chest_minecart":[[[2,1,0],[14,2.5,16],null,{"u":[[0.5,6.0,5.5,14.0],"@",0],"d":[[0.5,6.0,5.5,14.0],"@",0],"s":[[0.5,6.0,5.5,14.0],"@",0],"n":[[0.5,6.0,5.5,14.0],"@",0],"w":[[0.5,6.0,5.5,14.0],"@",0],"e":[[0.5,6.0,5.5,14.0],"@",0]}],[[2,1,0],[3.5,9,16],null,{"u":[[0.5,1.0,4.5,5.0],"@",0],"d":[[0.5,1.0,4.5,5.0],"@",0],"s":[[0.5,1.0,4.5,5.0],"@",0],"n":[[0.5,1.0,4.5,5.0],"@",0],"w":[[0.5,1.0,4.5,5.0],"@",0],"e":[[0.5,1.0,4.5,5.0],"@",0]}],[[12.5,1,0],[14,9,16],null,{"u":[[0.5,1.0,4.5,5.0],"@",0],"d":[[0.5,1.0,4.5,5.0],"@",0],"s":[[0.5,1.0,4.5,5.0],"@",0],"n":[[0.5,1.0,4.5,5.0],"@",0],"w":[[0.5,1.0,4.5,5.0],"@",0],"e":[[0.5,1.0,4.5,5.0],"@",0]}],[[3.5,1,0],[12.5,9,1.5],null,{"u":[[0.5,1.0,4.5,5.0],"@",0],"d":[[0.5,1.0,4.5,5.0],"@",0],"s":[[0.5,1.0,4.5,5.0],"@",0],"n":[[0.5,1.0,4.5,5.0],"@",0],"w":[[0.5,1.0,4.5,5.0],"@",0],"e":[[0.5,1.0,4.5,5.0],"@",0]}],[[3.5,1,14.5],[12.5,9,16],null,{"u":[[0.5,1.0,4.5,5.0],"@",0],"d":[[0.5,1.0,4.5,5.0],"@",0],"s":[[0.5,1.0,4.5,5.0],"@",0],"n":[[0.5,1.0,4.5,5.0],"@",0],"w":[[0.5,1.0,4.5,5.0],"@",0],"e":[[0.5,1.0,4.5,5.0],"@",0]}]],"cushion":[[[0,0,0],[16,4,16],null,{"u":[[4.0,0.0,8.0,4.0],"@",0],"d":[[8.0,0.0,12.0,4.0],"@",0],"s":[[4.0,4.0,8.0,5.0],"@",0],"n":[[12.0,4.0,16.0,5.0],"@",0],"w":[[0.0,4.0,4.0,5.0],"@",0],"e":[[8.0,4.0,12.0,5.0],"@",0]}]],"armor_stand":[[[2.0,0.0,2.0],[14.0,1.0,14.0],null,{"u":[[3.0,8.0,6.0,11.0],"@",0],"d":[[6.0,8.0,9.0,11.0],"@",0],"s":[[3.0,11.0,6.0,11.25],"@",0],"n":[[9.0,11.0,12.0,11.25],"@",0],"w":[[0.0,11.0,3.0,11.25],"@",0],"e":[[6.0,11.0,9.0,11.25],"@",0]}],[[2.0,21.0,6.5],[14.0,24.0,9.5],null,{"u":[[0.75,6.5,3.75,7.25],"@",0],"d":[[3.75,6.5,6.75,7.25],"@",0],"s":[[0.75,7.25,3.75,8.0],"@",0],"n":[[4.5,7.25,7.5,8.0],"@",0],"w":[[0.0,7.25,0.75,8.0],"@",0],"e":[[3.75,7.25,4.5,8.0],"@",0]}],[[9.0,14.0,7.0],[11.0,21.0,9.0],null,{"u":[[4.5,0.0,5.0,0.5],"@",0],"d":[[5.0,0.0,5.5,0.5],"@",0],"s":[[4.5,0.5,5.0,2.25],"@",0],"n":[[5.5,0.5,6.0,2.25],"@",0],"w":[[4.0,0.5,4.5,2.25],"@",0],"e":[[5.0,0.5,5.5,2.25],"@",0]}],[[5.0,14.0,7.0],[7.0,21.0,9.0],null,{"u":[[12.5,4.0,13.0,4.5],"@",0],"d":[[13.0,4.0,13.5,4.5],"@",0],"s":[[12.5,4.5,13.0,6.25],"@",0],"n":[[13.5,4.5,14.0,6.25],"@",0],"w":[[12.0,4.5,12.5,6.25],"@",0],"e":[[13.0,4.5,13.5,6.25],"@",0]}],[[4.0,12.0,7.0],[12.0,14.0,9.0],null,{"u":[[0.5,12.0,2.5,12.5],"@",0],"d":[[2.5,12.0,4.5,12.5],"@",0],"s":[[0.5,12.5,2.5,13.0],"@",0],"n":[[3.0,12.5,5.0,13.0],"@",0],"w":[[0.0,12.5,0.5,13.0],"@",0],"e":[[2.5,12.5,3.0,13.0],"@",0]}],[[7.0,24.0,7.0],[9.0,31.0,9.0],null,{"u":[[0.5,0.0,1.0,0.5],"@",0],"d":[[1.0,0.0,1.5,0.5],"@",0],"s":[[0.5,0.5,1.0,2.25],"@",0],"n":[[1.5,0.5,2.0,2.25],"@",0],"w":[[0.0,0.5,0.5,2.25],"@",0],"e":[[1.0,0.5,1.5,2.25],"@",0]}],[[1.0,12.0,7.0],[3.0,24.0,9.0],null,{"u":[[8.5,4.0,9.0,4.5],"@",0],"d":[[9.0,4.0,9.5,4.5],"@",0],"s":[[8.5,4.5,9.0,7.5],"@",0],"n":[[9.5,4.5,10.0,7.5],"@",0],"w":[[8.0,4.5,8.5,7.5],"@",0],"e":[[9.0,4.5,9.5,7.5],"@",0]}],[[5.1,1.0,7.0],[7.1,12.0,9.0],null,{"u":[[10.5,4.0,11.0,4.5],"@",0],"d":[[11.0,4.0,11.5,4.5],"@",0],"s":[[10.5,4.5,11.0,7.25],"@",0],"n":[[11.5,4.5,12.0,7.25],"@",0],"w":[[10.0,4.5,10.5,7.25],"@",0],"e":[[11.0,4.5,11.5,7.25],"@",0]}],[[13.0,12.0,7.0],[15.0,24.0,9.0],null,{"u":[[6.5,0.0,7.0,0.5],"@",0],"d":[[7.0,0.0,7.5,0.5],"@",0],"s":[[6.5,0.5,7.0,3.5],"@",0],"n":[[7.5,0.5,8.0,3.5],"@",0],"w":[[6.0,0.5,6.5,3.5],"@",0],"e":[[7.0,0.5,7.5,3.5],"@",0]}],[[8.9,1.0,7.0],[10.9,12.0,9.0],null,{"u":[[2.5,0.0,3.0,0.5],"@",0],"d":[[3.0,0.0,3.5,0.5],"@",0],"s":[[2.5,0.5,3.0,3.25],"@",0],"n":[[3.5,0.5,4.0,3.25],"@",0],"w":[[2.0,0.5,2.5,3.25],"@",0],"e":[[3.0,0.5,3.5,3.25],"@",0]}]],"golem":[[[4,5,5],[12,11,11],null,{"u":[[1.5,3.75,3.5,5.25],"@",0],"d":[[3.5,3.75,5.5,5.25],"@",0],"s":[[1.5,5.25,3.5,6.75],"@",0],"n":[[5.0,5.25,7.0,6.75],"@",0],"w":[[0.0,5.25,1.5,6.75],"@",0],"e":[[3.5,5.25,5.0,6.75],"@",0]}],[[4,11,3],[12,16,13],null,{"u":[[2.5,0.0,4.5,2.5],"@",0],"d":[[4.5,0.0,6.5,2.5],"@",0],"s":[[2.5,2.5,4.5,3.75],"@",0],"n":[[7.0,2.5,9.0,3.75],"@",0],"w":[[0.0,2.5,2.5,3.75],"@",0],"e":[[4.5,2.5,7.0,3.75],"@",0]}],[[7,10,12],[9,13,14],null,{"u":[[14.5,0.0,15.0,0.5],"@",0],"d":[[15.0,0.0,15.5,0.5],"@",0],"s":[[14.5,0.5,15.0,1.25],"@",0],"n":[[15.5,0.5,16.0,1.25],"@",0],"w":[[14.0,0.5,14.5,1.25],"@",0],"e":[[15.0,0.5,15.5,1.25],"@",0]}],[[7,16,7],[9,20,9],null,{"u":[[9.75,2.0,10.25,2.5],"@",0],"d":[[10.25,2.0,10.75,2.5],"@",0],"s":[[9.75,2.5,10.25,3.5],"@",0],"n":[[10.75,2.5,11.25,3.5],"@",0],"w":[[9.25,2.5,9.75,3.5],"@",0],"e":[[10.25,2.5,10.75,3.5],"@",0]}],[[6,20,6],[10,24,10],null,{"u":[[10.25,0.0,11.25,1.0],"@",0],"d":[[11.25,0.0,12.25,1.0],"@",0],"s":[[10.25,1.0,11.25,2.0],"@",0],"n":[[12.25,1.0,13.25,2.0],"@",0],"w":[[9.25,1.0,10.25,2.0],"@",0],"e":[[11.25,1.0,12.25,2.0],"@",0]}],[[12,2,6],[15,12,10],null,{"u":[[10.0,4.0,10.75,5.0],"@",0],"d":[[10.75,4.0,11.5,5.0],"@",0],"s":[[10.0,5.0,10.75,7.5],"@",0],"n":[[11.75,5.0,12.5,7.5],"@",0],"w":[[9.0,5.0,10.0,7.5],"@",0],"e":[[10.75,5.0,11.75,7.5],"@",0]}],[[1,2,6],[4,12,10],null,{"u":[[13.5,4.0,14.25,5.0],"@",0],"d":[[14.25,4.0,15.0,5.0],"@",0],"s":[[13.5,5.0,14.25,7.5],"@",0],"n":[[15.25,5.0,16.0,7.5],"@",0],"w":[[12.5,5.0,13.5,7.5],"@",0],"e":[[14.25,5.0,15.25,7.5],"@",0]}],[[7.9,0,5.99],[11.9,5,9.99],null,{"u":[[1.0,6.75,2.0,7.75],"@",0],"d":[[2.0,6.75,3.0,7.75],"@",0],"s":[[1.0,7.75,2.0,9.0],"@",0],"n":[[3.0,7.75,4.0,9.0],"@",0],"w":[[0.0,7.75,1.0,9.0],"@",0],"e":[[2.0,7.75,3.0,9.0],"@",0]}],[[4.1,0,6],[8.1,5,10],null,{"u":[[5.0,6.75,6.0,7.75],"@",0],"d":[[6.0,6.75,7.0,7.75],"@",0],"s":[[5.0,7.75,6.0,9.0],"@",0],"n":[[7.0,7.75,8.0,9.0],"@",0],"w":[[4.0,7.75,5.0,9.0],"@",0],"e":[[6.0,7.75,7.0,9.0],"@",0]}]],"golem~sitting":[[[5,6,4.2],[11,7,10.2],null,{"u":[[2.25,4.75,3.75,6.25],"@",0],"d":[[3.75,4.75,5.25,6.25],"@",0],"s":[[2.25,6.25,3.75,6.5],"@",0],"n":[[5.25,6.25,6.75,6.5],"@",0],"w":[[0.75,6.25,2.25,6.5],"@",0],"e":[[3.75,6.25,5.25,6.5],"@",0]}],[[4,0,3.2],[12,6,9.2],null,{"u":[[1.5,3.75,3.5,5.25],"@",0],"d":[[3.5,3.75,5.5,5.25],"@",0],"s":[[1.5,5.25,3.5,6.75],"@",0],"n":[[5.0,5.25,7.0,6.75],"@",0],"w":[[0.0,5.25,1.5,6.75],"@",0],"e":[[3.5,5.25,5.0,6.75],"@",0]}],[[4,1,9.2],[12,7,12.2],[2,-180,8,4,10],{"u":[[1.5,4.5,3.5,5.25],"@",0],"d":[[3.5,4.5,5.5,5.25],"@",0],"s":[[1.5,5.25,3.5,6.75],"@",0],"n":[[4.25,5.25,6.25,6.75],"@",0],"w":[[0.75,5.25,1.5,6.75],"@",0],"e":[[3.5,5.25,4.25,6.75],"@",0]}],[[7,12,7.175],[9,16,9.175],null,{"u":[[9.75,2.0,10.25,2.5],"@",0],"d":[[10.25,2.0,10.75,2.5],"@",0],"s":[[9.75,2.5,10.25,3.5],"@",0],"n":[[10.75,2.5,11.25,3.5],"@",0],"w":[[9.25,2.5,9.75,3.5],"@",0],"e":[[10.25,2.5,10.75,3.5],"@",0]}],[[6,16,6.175],[10,20,10.175],null,{"u":[[10.25,0.0,11.25,1.0],"@",0],"d":[[11.25,0.0,12.25,1.0],"@",0],"s":[[10.25,1.0,11.25,2.0],"@",0],"n":[[12.25,1.0,13.25,2.0],"@",0],"w":[[9.25,1.0,10.25,2.0],"@",0],"e":[[11.25,1.0,12.25,2.0],"@",0]}],[[4,7,3.2],[12,12,13.2],null,{"u":[[2.5,0.0,4.5,2.5],"@",0],"d":[[4.5,0.0,6.5,2.5],"@",0],"s":[[2.5,2.5,4.5,3.75],"@",0],"n":[[7.0,2.5,9.0,3.75],"@",0],"w":[[0.0,2.5,2.5,3.75],"@",0],"e":[[4.5,2.5,7.0,3.75],"@",0]}],[[7,6,12.2],[9,9,14.2],null,{"u":[[14.5,0.0,15.0,0.5],"@",0],"d":[[15.0,0.0,15.5,0.5],"@",0],"s":[[14.5,0.5,15.0,1.25],"@",0],"n":[[15.5,0.5,16.0,1.25],"@",0],"w":[[14.0,0.5,14.5,1.25],"@",0],"e":[[15.0,0.5,15.5,1.25],"@",0]}],[[12.075,-0.516,5.352],[15.075,9.484,9.352],[0,-35,12,8.51073,7.355],{"u":[[10.0,4.0,10.75,5.0],"@",0],"d":[[10.75,4.0,11.5,5.0],"@",0],"s":[[10.0,5.0,10.75,7.5],"@",0],"n":[[11.75,5.0,12.5,7.5],"@",0],"w":[[9.0,5.0,10.0,7.5],"@",0],"e":[[10.75,5.0,11.75,7.5],"@",0]}],[[0.925,-0.354,5.355],[3.925,9.646,9.355],[0,-35,4,8.60145,7.456],{"u":[[13.5,4.0,14.25,5.0],"@",0],"d":[[14.25,4.0,15.0,5.0],"@",0],"s":[[13.5,5.0,14.25,7.5],"@",0],"n":[[15.25,5.0,16.0,7.5],"@",0],"w":[[12.5,5.0,13.5,7.5],"@",0],"e":[[14.25,5.0,15.25,7.5],"@",0]}],[[8.05,-1.975,5],[12.05,3.025,9],[0,-90,10.05,4,9],{"u":[[1.0,6.75,2.0,7.75],"@",0],"d":[[2.0,6.75,3.0,7.75],"@",0],"s":[[1.0,7.75,2.0,9.0],"@",0],"n":[[3.0,7.75,4.0,9.0],"@",0],"w":[[0.0,7.75,1.0,9.0],"@",0],"e":[[2.0,7.75,3.0,9.0],"@",0]}],[[3.95,-1.975,5],[7.95,3.025,9],[0,-90,5.95,4,9],{"u":[[5.0,6.75,6.0,7.75],"@",0],"d":[[6.0,6.75,7.0,7.75],"@",0],"s":[[5.0,7.75,6.0,9.0],"@",0],"n":[[7.0,7.75,8.0,9.0],"@",0],"w":[[4.0,7.75,5.0,9.0],"@",0],"e":[[6.0,7.75,7.0,9.0],"@",0]}]],"golem~running":[[[4,4.8,5],[12,10.8,11],[0,6.92,8,4.8,7.5],{"u":[[1.5,3.75,3.5,5.25],"@",0],"d":[[3.5,3.75,5.5,5.25],"@",0],"s":[[1.5,5.25,3.5,6.75],"@",0],"n":[[5.0,5.25,7.0,6.75],"@",0],"w":[[0.0,5.25,1.5,6.75],"@",0],"e":[[3.5,5.25,5.0,6.75],"@",0]}],[[4.3,10.6,5],[12.3,15.6,15],null,{"u":[[2.5,0.0,4.5,2.5],"@",0],"d":[[4.5,0.0,6.5,2.5],"@",0],"s":[[2.5,2.5,4.5,3.75],"@",0],"n":[[7.0,2.5,9.0,3.75],"@",0],"w":[[0.0,2.5,2.5,3.75],"@",0],"e":[[4.5,2.5,7.0,3.75],"@",0]}],[[7.3,9.6,14],[9.3,12.6,16],null,{"u":[[14.5,0.0,15.0,0.5],"@",0],"d":[[15.0,0.0,15.5,0.5],"@",0],"s":[[14.5,0.5,15.0,1.25],"@",0],"n":[[15.5,0.5,16.0,1.25],"@",0],"w":[[14.0,0.5,14.5,1.25],"@",0],"e":[[15.0,0.5,15.5,1.25],"@",0]}],[[7.3,15.6,9],[9.3,19.6,11],null,{"u":[[9.75,2.0,10.25,2.5],"@",0],"d":[[10.25,2.0,10.75,2.5],"@",0],"s":[[9.75,2.5,10.25,3.5],"@",0],"n":[[10.75,2.5,11.25,3.5],"@",0],"w":[[9.25,2.5,9.75,3.5],"@",0],"e":[[10.25,2.5,10.75,3.5],"@",0]}],[[6.3,19.6,8],[10.3,23.6,12],null,{"u":[[10.25,0.0,11.25,1.0],"@",0],"d":[[11.25,0.0,12.25,1.0],"@",0],"s":[[10.25,1.0,11.25,2.0],"@",0],"n":[[12.25,1.0,13.25,2.0],"@",0],"w":[[9.25,1.0,10.25,2.0],"@",0],"e":[[11.25,1.0,12.25,2.0],"@",0]}],[[12.4,2,7],[15.4,12,11],[0,57.5,12.4,11,9],{"u":[[10.0,4.0,10.75,5.0],"@",0],"d":[[10.75,4.0,11.5,5.0],"@",0],"s":[[10.0,5.0,10.75,7.5],"@",0],"n":[[11.75,5.0,12.5,7.5],"@",0],"w":[[9.0,5.0,10.0,7.5],"@",0],"e":[[10.75,5.0,11.75,7.5],"@",0]}],[[1.4,2,6],[4.4,12,10],[0,-50,4.4,11,8],{"u":[[13.5,4.0,14.25,5.0],"@",0],"d":[[14.25,4.0,15.0,5.0],"@",0],"s":[[13.5,5.0,14.25,7.5],"@",0],"n":[[15.25,5.0,16.0,7.5],"@",0],"w":[[12.5,5.0,13.5,7.5],"@",0],"e":[[14.25,5.0,15.25,7.5],"@",0]}],[[7.9,0,5.99],[11.9,5,9.99],[0,-50,10,5,8.9],{"u":[[1.0,6.75,2.0,7.75],"@",0],"d":[[2.0,6.75,3.0,7.75],"@",0],"s":[[1.0,7.75,2.0,9.0],"@",0],"n":[[3.0,7.75,4.0,9.0],"@",0],"w":[[0.0,7.75,1.0,9.0],"@",0],"e":[[2.0,7.75,3.0,9.0],"@",0]}],[[4.1,0,6],[8.1,5,10],[0,45,6,5,8],{"u":[[5.0,6.75,6.0,7.75],"@",0],"d":[[6.0,6.75,7.0,7.75],"@",0],"s":[[5.0,7.75,6.0,9.0],"@",0],"n":[[7.0,7.75,8.0,9.0],"@",0],"w":[[4.0,7.75,5.0,9.0],"@",0],"e":[[6.0,7.75,7.0,9.0],"@",0]}]],"golem~star":[[[4,5,5],[12,11,11],null,{"u":[[1.5,3.75,3.5,5.25],"@",0],"d":[[3.5,3.75,5.5,5.25],"@",0],"s":[[1.5,5.25,3.5,6.75],"@",0],"n":[[5.0,5.25,7.0,6.75],"@",0],"w":[[0.0,5.25,1.5,6.75],"@",0],"e":[[3.5,5.25,5.0,6.75],"@",0]}],[[4,11,3],[12,16,13],null,{"u":[[2.5,0.0,4.5,2.5],"@",0],"d":[[4.5,0.0,6.5,2.5],"@",0],"s":[[2.5,2.5,4.5,3.75],"@",0],"n":[[7.0,2.5,9.0,3.75],"@",0],"w":[[0.0,2.5,2.5,3.75],"@",0],"e":[[4.5,2.5,7.0,3.75],"@",0]}],[[7,10,12],[9,13,14],null,{"u":[[14.5,0.0,15.0,0.5],"@",0],"d":[[15.0,0.0,15.5,0.5],"@",0],"s":[[14.5,0.5,15.0,1.25],"@",0],"n":[[15.5,0.5,16.0,1.25],"@",0],"w":[[14.0,0.5,14.5,1.25],"@",0],"e":[[15.0,0.5,15.5,1.25],"@",0]}],[[7,16,7],[9,20,9],null,{"u":[[9.75,2.0,10.25,2.5],"@",0],"d":[[10.25,2.0,10.75,2.5],"@",0],"s":[[9.75,2.5,10.25,3.5],"@",0],"n":[[10.75,2.5,11.25,3.5],"@",0],"w":[[9.25,2.5,9.75,3.5],"@",0],"e":[[10.25,2.5,10.75,3.5],"@",0]}],[[6,20,6],[10,24,10],null,{"u":[[10.25,0.0,11.25,1.0],"@",0],"d":[[11.25,0.0,12.25,1.0],"@",0],"s":[[10.25,1.0,11.25,2.0],"@",0],"n":[[12.25,1.0,13.25,2.0],"@",0],"w":[[9.25,1.0,10.25,2.0],"@",0],"e":[[11.25,1.0,12.25,2.0],"@",0]}],[[9.5,5,6],[12.5,15,10],[2,110,11,10,8],{"u":[[10.0,4.0,10.75,5.0],"@",0],"d":[[10.75,4.0,11.5,5.0],"@",0],"s":[[10.0,5.0,10.75,7.5],"@",0],"n":[[11.75,5.0,12.5,7.5],"@",0],"w":[[9.0,5.0,10.0,7.5],"@",0],"e":[[10.75,5.0,11.75,7.5],"@",0]}],[[3.5,5,6],[6.5,15,10],[2,-110,5,10,8],{"u":[[13.5,4.0,14.25,5.0],"@",0],"d":[[14.25,4.0,15.0,5.0],"@",0],"s":[[13.5,5.0,14.25,7.5],"@",0],"n":[[15.25,5.0,16.0,7.5],"@",0],"w":[[12.5,5.0,13.5,7.5],"@",0],"e":[[14.25,5.0,15.25,7.5],"@",0]}],[[8.65,0.5,5.99],[12.65,5.5,9.99],[2,15,10.65,3,7.99],{"u":[[1.0,6.75,2.0,7.75],"@",0],"d":[[2.0,6.75,3.0,7.75],"@",0],"s":[[1.0,7.75,2.0,9.0],"@",0],"n":[[3.0,7.75,4.0,9.0],"@",0],"w":[[0.0,7.75,1.0,9.0],"@",0],"e":[[2.0,7.75,3.0,9.0],"@",0]}],[[3.35,0.5,6],[7.35,5.5,10],[2,-15,5.35,3,8],{"u":[[5.0,6.75,6.0,7.75],"@",0],"d":[[6.0,6.75,7.0,7.75],"@",0],"s":[[5.0,7.75,6.0,9.0],"@",0],"n":[[7.0,7.75,8.0,9.0],"@",0],"w":[[4.0,7.75,5.0,9.0],"@",0],"e":[[6.0,7.75,7.0,9.0],"@",0]}]]};
   // An entity standing in a square, for the game files: what it is, its turn (degrees) and color
@@ -2462,7 +2510,11 @@
     if (isCushion(plain)) return { kind: "cushion", color: plain.replace(/_cushion$/, ""), yaw: 0 };
     // End crystals (Bedrock calls them ender_crystal) and chest minecarts; a cart on a rail also needs the rail block in its square
     if (isCrystal(plain)) return { kind: "ender_crystal", java: "end_crystal", yaw: 0, nobase: plain !== "end_crystal" };
-    if (isCart(plain)) return { kind: "chest_minecart", yaw: (turn & 3) * 90, block: plain === "chest_minecart~onrail" ? "rail_normal" : null };
+    if (isCart(plain)) { const k = cartOf(plain);   // Bedrock has no furnace or spawner minecart: there it is an empty one
+      return { kind: /^(furnace|spawner)_/.test(k) ? "minecart" : k, java: k, yaw: (turn & 3) * 90, block: /~onrail$/.test(plain) ? "rail_normal" : null }; }
+    const boat = boatOf(plain);   // Java 1.21.2 gave each wood its own boat; before that, one boat with a Type
+    if (boat) return { kind: boat.chest ? "chest_boat" : "boat", variant: boat.wood[2], yaw: (turn & 3) * 90,
+      ...(javaDataVersion() >= 4080 ? { java: plain } : { java: boat.chest ? "chest_boat" : "boat", javaType: boat.wood[5] }) };
     return null;
   }
   // Block picture → the pack's item picture (textures/items) that shows the whole block
@@ -2880,6 +2932,8 @@
     if (spikeParts(plain) && !quiet) return spikeMenu(i);
     if (/^shelf_mushroom_(small|large)$/.test(plain) && !quiet) return shelfMenu(i);
     if (/^creaking_heart_(top|side)_/.test(plain) && !quiet) return creakingMenu(i);
+    if (isCart(plain) && !quiet) return cartMenu(i);
+    if (boatOf(plain) && !quiet) return boatMenu(i);
     if (SWAPS.some(g => g.some(([x]) => x === plain)) && !quiet) return swapMenu(i);
     if (!quiet && placements(plain)) return placementMenu(i);
     if (!quiet && canBeWet(plain)) return blockMenu(i, id => `${shopName(plainId(id))}: ${isWet(layer, i) ? "waterlogged" : "dry"}.`,
@@ -2990,7 +3044,7 @@
     if (LANTERN.test(b) && (sh === "" || sh === "hanging")) return [["", "Standing"], ["hanging", "Hanging"]];
     if (b === "grindstone_side" && ["", "wallmount", "hanging"].includes(sh)) return [["", "On the floor (0)"], ["wallmount", "On a wall (1)"], ["hanging", "On the ceiling (2)"]];
     if (b === "end_crystal" && (sh === "" || sh === "nobase")) return [["", "With its base (0)"], ["nobase", "No base (1)"]];
-    if (b === "chest_minecart" && (sh === "" || sh === "onrail")) return [["", "On its own"], ["onrail", "On a rail"]];
+    if (CART_RE.test(b) && (sh === "" || sh === "onrail")) return [["", "On its own"], ["onrail", "On a rail"]];
     if (b === "brewing_stand" && /^(bottles[123])?$/.test(sh)) return [["", "No bottles"], ["bottles1", "1 bottle"], ["bottles2", "2 bottles"], ["bottles3", "3 bottles"]];
     if (STATUE.test(b) && STATUE_POSES.includes(sh)) return STATUE_POSES.map((x, n) => [x, `${["Standing", "Sitting", "Running", "Star"][n]} (${n})`]);
     if (b === "end_rod" && ["", "facingdown", "sideways"].includes(sh)) return [["", "Pointing up"], ["facingdown", "Pointing down"], ["sideways", "Sideways"]];
@@ -3011,7 +3065,7 @@
     if (plain === "bell_side~hanging") return "bell_side";
     if (/^grindstone_side~(hanging|wallmount)$/.test(plain)) return "grindstone_side";
     if (STATUE.test(b) && STATUE_POSES.includes(sh || "")) return b;
-    if (plain === "end_crystal~nobase" || plain === "chest_minecart~onrail") return b;
+    if (plain === "end_crystal~nobase" || (isCart(plain) && sh === "onrail")) return b;
     if (/^snow~layers\d$/.test(plain)) return "snow~carpet";
     if (/candle_lit$/.test(b) && /^amount\d$/.test(sh || "")) return `${b.replace(/_lit$/, "")}~amount1`;   // lit is a setting of the candle
     if (/^amount[234]$/.test(sh || "")) return `${b}~amount1`;
@@ -3149,6 +3203,25 @@
     blockMenu(i, id => `${title}: ${(group.find(([x]) => x === plainId(id)) || group[0])[1].toLowerCase()}.` + (canTurn ? " ↻ Turn points it; the grid shows the way." : ""), [
       group.map(([x, text]) => ({ text, on: id => plainId(id) === x, apply: (layer, at) => { const t = turnOf(layer.cells[at]); layer.cells[at] = turnable(x) && t && t !== "0" ? `${x}@${t}` : x; } })),
       ...(canTurn ? [[{ text: "↻ Turn", apply: (layer, at) => { const [x, t] = layer.cells[at].split("@"); const n = ((Number(t) || 0) + 1) % 4; layer.cells[at] = n ? `${x}@${n}` : x; } }]] : []),
+    ]);
+  }
+  // Minecart: what it carries, on a rail or not, and which way it points
+  function cartMenu(i) {
+    const parts = id => { const [b, sh] = plainId(id).split("~"); return { k: b, rail: sh === "onrail", t: Number(id.split("@")[1]) || 0 }; };
+    const put = (k, rail, t) => k + (rail ? "~onrail" : "") + (t ? "@" + t : "");
+    blockMenu(i, id => { const p = parts(id); return `${niceName(p.k)}, ${p.rail ? "on a rail" : "on its own"}. ↻ Turn points it; the grid shows the way.`; }, [
+      CARTS.map(([k, text]) => ({ text, on: id => parts(id).k === k, apply: (layer, at) => { const p = parts(layer.cells[at]); layer.cells[at] = put(k, p.rail, p.t); } })),
+      [false, true].map(rail => ({ text: rail ? "On a rail" : "On its own", on: id => parts(id).rail === rail, apply: (layer, at) => { const p = parts(layer.cells[at]); layer.cells[at] = put(p.k, rail, p.t); } })),
+      [{ text: "↻ Turn", apply: (layer, at) => { const p = parts(layer.cells[at]); layer.cells[at] = put(p.k, p.rail, (p.t + 1) % 4); } }],
+    ]);
+  }
+  // Boat: with or without a chest, and which way it points
+  function boatMenu(i) {
+    const parts = id => ({ ...boatOf(id), t: Number(id.split("@")[1]) || 0 });
+    const put = (w, chest, t) => boatId(w, chest) + (t ? "@" + t : "");
+    blockMenu(i, id => `${niceName(plainId(id))}. ↻ Turn points it; the grid shows the way.`, [
+      [false, true].map(chest => ({ text: chest ? "With a chest" : "No chest", on: id => parts(id).chest === chest, apply: (layer, at) => { const p = parts(layer.cells[at]); layer.cells[at] = put(p.wood[0], chest, p.t); } })),
+      [{ text: "↻ Turn", apply: (layer, at) => { const p = parts(layer.cells[at]); layer.cells[at] = put(p.wood[0], p.chest, (p.t + 1) % 4); } }],
     ]);
   }
   // Creaking heart: off, dormant or awake, and upright or lying down (like a log)
@@ -3597,8 +3670,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.73 beta";
+  const APP_VERSION = "0.12.74 beta";
   const WHATS_NEW = [
+    "0.12.74: every minecart (empty, chest, furnace, hopper, TNT, command block, monster spawner) is one Minecart entry: hold it to pick what it carries, on a rail or not. Boats and rafts of every wood, with or without a chest. Seen from the side like the wiki, turned on the grid, drawn in 3D, kept in Bedrock and Java files. Bedrock has no furnace or spawner minecart, so those export as empty ones.",
     "0.12.73: codes show on the grid only, never in palette pictures. Composter shows its rim and what's inside, like the cauldron. A new bell starts upright (bar on top). The enchanting table has its open book in 3D. Brewing stands hold 0 to 3 bottles (hold to choose; the code shows how many).",
     "0.12.72: a filled cauldron on the grid is the cauldron with water, lava or powder snow in its opening; the bell's code shows on the grid only, not in the palette.",
     "0.12.71: the igloo basement cauldron holds water, and the camp tent notes say which biomes put a water cauldron in the tent. All other pack cauldrons were checked against the game files.",
@@ -3819,7 +3893,7 @@
   // Every block the palette can offer, shapes included
   function catalogIds() {
     const plain = [...STARTERS, ...BED_ITEMS.filter(id => ["bed_head", "bed_foot"].every(half => textures[BED_ART[half + bedColor(id)]])), ...Object.keys(textures)
-      .filter(id => !/_(mers?|heightmap)$|^spare\/|^bedart_|^bedside_|^bedend_|^bedleg|^bedsheet|^chestsheet_|^dchestart_|^bannercloth_|^chest_minecart~(onrail|small)$|^anvil_icon$|^cake_icon$|^(composter|compost|compost_ready)_icon$|^shrieker_icon$|^calibrated_icon$|^grindstone_top$/.test(id) &&
+      .filter(id => !/_(mers?|heightmap)$|^spare\/|^bedart_|^bedside_|^bedend_|^bedleg|^bedsheet|^chestsheet_|^dchestart_|^bannercloth_|^(chest_|furnace_|hopper_|tnt_|command_block_|spawner_)?minecart~(onrail|small)$|^(chest_|furnace_|hopper_|tnt_|command_block_|spawner_)minecart$|_chest_(boat|raft)$|^anvil_icon$|^cake_icon$|^(composter|compost|compost_ready)_icon$|^shrieker_icon$|^calibrated_icon$|^grindstone_top$/.test(id) &&
         !(isDoorTop(id) && doorBottom(id)) && !isCarriedCopy(id) && !/^glass_pane_top/.test(id) &&
         (!HIDDEN.has(id) || /^(campfire_log|dispenser_front_vertical|dropper_front_vertical|observer_front|barrel_top|barrel_top_open|pumpkin_side)$/.test(id)) && !isTallTop(id) && !/^rail_\w+_powered$|^rail_normal_turned$|^redstone_dust_cross$|^sunflower_head$/.test(id) && !NOT_PALETTE.test(id) && (!/^(colormap|item|entity)_/.test(id) || NEW_ITEMS[id]) && !extraStep(id) &&      // the bottom stands for the whole door
         !(PLANT_HIDDEN.test(id) && textures[PLANT_SWAP[id.replace(/_(bottom|top)$/, "")]]))];   // grass and ferns: the wiki's pictures stand in
@@ -4068,7 +4142,9 @@
     const [base, shape] = id.split("~");
     if (STATUE.test(base)) return niceName(base);
     if (base === "end_crystal") return "End crystal";
-    if (base === "chest_minecart") return "Minecart with chest";
+    if (CART_RE.test(base)) return { minecart: "Minecart", chest_minecart: "Minecart with chest", furnace_minecart: "Minecart with furnace", hopper_minecart: "Minecart with hopper",
+      tnt_minecart: "Minecart with TNT", command_block_minecart: "Minecart with command block", spawner_minecart: "Minecart with monster spawner" }[base];
+    if (boatOf(base)) { const b = boatOf(base); return b.wood[0] === "bamboo" ? `Bamboo raft${b.chest ? " with chest" : ""}` : `${b.wood[1]} boat${b.chest ? " with chest" : ""}`; }
     let match;
     const crop = !shape && CROP_ITEMS.find(([test]) => test.test(base));
     if (crop) return crop[1];
@@ -5205,7 +5281,8 @@
     if (isCushion(base)) return "cushion";
     if (base === "armor_stand") return "armor_stand";
     if (base === "end_crystal") return "ender_crystal";
-    if (base === "chest_minecart") return "chest_minecart";
+    if (CART_RE.test(base)) return /^(furnace|spawner)_/.test(base) ? "minecart" : base;
+    if (boatOf(base)) return boatOf(base).chest ? "chest_boat" : "boat";
     if (base === "snow" && (shape === "carpet" || /^layers\d$/.test(shape))) return "snow_layer";
     if (base === "bell_side" && shape === "hanging") return "bell";
     if (base === "grindstone_side" && (shape === "hanging" || shape === "wallmount")) return "grindstone";
@@ -5533,6 +5610,7 @@
         n.tag(9, "Motion"); n.byte(5); n.int(3); n.float(0); n.float(0); n.float(0);
         n.tag(4, "UniqueID"); n.long(-(BigInt(Date.now()) * 1000n + BigInt(k)));
         if (e.kind === "cushion") { n.tag(3, "Variant"); n.int(BANNER_COLORS.indexOf(e.color)); }
+        if (e.variant != null) { n.tag(3, "Variant"); n.int(e.variant); }   // a boat's wood
         n.byte(0);
       });
       n.tag(10, "palette");
@@ -5817,9 +5895,9 @@
       if (!ENTITY_GAME.test(kind) || !e.Pos) continue;
       const [x, y, z] = e.Pos.map(Math.floor), i = (x * h + y) * d + z;
       if (x < 0 || y < 0 || z < 0 || x >= w || y >= h || z >= d) continue;
-      const here = list[indices[i]], onRail = kind === "chest_minecart" && here && /(^|:)rail$/.test(here.name);
+      const here = list[indices[i]], onRail = CART_RE.test(kind) && here && /(^|:)rail$/.test(here.name);
       if (here && !/(^|:)air$/.test(here.name) && !onRail) continue;
-      list.push(entityEntry(kind, (e.Rotation || [])[0] || 0, kind === "cushion" ? BANNER_COLORS[(Number(e.Variant) || 0) & 15] : null, { onrail: onRail })); indices[i] = list.length - 1;
+      list.push(entityEntry(kind, (e.Rotation || [])[0] || 0, kind === "cushion" ? BANNER_COLORS[(Number(e.Variant) || 0) & 15] : null, { onrail: onRail, variant: /^(chest_)?boat$/.test(kind) ? Number(e.Variant) || 0 : null })); indices[i] = list.length - 1;
     }
     // the second layer holds water inside waterlogged blocks
     const second = data.structure.block_indices[1] || [], pal = data.structure.palette.default.block_palette;
@@ -5832,6 +5910,7 @@
     const states = {};
     if (more.onrail) Object.defineProperty(states, "stokklaga_onrail", { value: true, enumerable: false });
     if (more.nobase) Object.defineProperty(states, "stokklaga_nobase", { value: true, enumerable: false });
+    if (more.variant != null) Object.defineProperty(states, "stokklaga_variant", { value: more.variant, enumerable: false });
     Object.defineProperty(states, "stokklaga_rotation", { value: Math.round((((yaw % 360) + 360) % 360) / 22.5) & 15, enumerable: false });
     if (color) Object.defineProperty(states, "stokklaga_color", { value: color, enumerable: false });
     return { name: "minecraft:" + kind, states };
@@ -5903,9 +5982,15 @@
         const b = ["a", "b", "c"].filter(k => s["brewing_stand_slot_" + k + "_bit"]).length;
         return b ? "brewing_stand~bottles" + b : "brewing_stand";
       }
-      if (game === "chest_minecart" && have("chest_minecart")) {
+      if (CART_RE.test(game) && have(game)) {
         const t = ((s.stokklaga_rotation || 0) >> 2) & 3;
-        return (s.stokklaga_onrail ? "chest_minecart~onrail" : "chest_minecart") + (t ? "@" + t : "");
+        return game + (s.stokklaga_onrail ? "~onrail" : "") + (t ? "@" + t : "");
+      }
+      if (/^(chest_)?boat$/.test(game) || boatOf(game)) {   // Bedrock: Variant; Java 1.20: Type; Java now: the wood is in the name
+        const t = ((s.stokklaga_rotation || 0) >> 2) & 3, v = s.stokklaga_variant;
+        const w = boatOf(game) ? boatOf(game).wood : BOATS.find(b => b[2] === v || b[5] === v || b[0] === v) || BOATS[0];
+        const id = boatId(w[0], /chest/.test(game));
+        if (have(id)) return id + (t ? "@" + t : "");
       }
       if (/^waxed_/.test(game)) {   // wax doesn't change the look
         const bare = game === "waxed_copper" ? "copper_block" : game.slice(6);
@@ -6458,10 +6543,10 @@
         if (!ENTITY_GAME.test(kind) || !e.blockPos) continue;
         const [x, y, z] = e.blockPos, i = (x * h + y) * d + z;
         if (x < 0 || y < 0 || z < 0 || x >= w || y >= h || z >= d) continue;
-        const here = list[grid[i]], onRail = kind === "chest_minecart" && grid[i] >= 0 && here && /(^|:)rail$/.test(here.name || "");
+        const here = list[grid[i]], onRail = CART_RE.test(kind) && grid[i] >= 0 && here && /(^|:)rail$/.test(here.name || "");
         if (grid[i] >= 0 && here && !/(^|:)air$/.test(here.name || "") && !onRail) continue;
         list.push(entityEntry(kind, ((e.nbt.Rotation || [])[0]) || 0, kind === "cushion" ? String(e.nbt.color || "white") : null,
-          { onrail: onRail, nobase: kind === "end_crystal" && e.nbt.ShowBottom === 0 })); grid[i] = list.length - 1;
+          { onrail: onRail, nobase: kind === "end_crystal" && e.nbt.ShowBottom === 0, variant: /^(chest_)?boat$/.test(kind) ? String(e.nbt.Type || "oak") : null })); grid[i] = list.length - 1;
       }
       return blocksToBuild(title, "Imported .nbt", w, h, d, list, (x, y, z) => grid[(x * h + y) * d + z]);
     }
@@ -6714,7 +6799,8 @@
           const at = [e.x + 0.5, e.y, e.z + 0.5];
           return { pos: [9, [6, at]], blockPos: [9, [3, [e.x, e.y, e.z]]], nbt: [10, { id: [8, "minecraft:" + (e.java || e.kind)], Pos: [9, [6, at]], Rotation: [9, [5, [e.yaw, 0]]],
             ...(e.kind === "cushion" ? { color: [8, e.color], block_pos: [11, [e.x, e.y - 1, e.z]] } : {}),
-            ...(e.kind === "ender_crystal" ? { ShowBottom: [1, e.nobase ? 0 : 1] } : {}) }] };
+            ...(e.kind === "ender_crystal" ? { ShowBottom: [1, e.nobase ? 0 : 1] } : {}),
+            ...(e.javaType ? { Type: [8, e.javaType] } : {}) }] };
         })]] };
     } else {
       // Litematica packs the numbers tightly, crossing from one long to the next
@@ -7252,6 +7338,12 @@
   const LECTERN_BOOK = [[3, 16, 4], [13, 16.6, 14], [0, -22.5, 8, 8, 8], { u: [[0, 5, 12, 9.5], "entity_enchanting_book", 180], n: [[0, 0, 3, 5], "entity_enchanting_book", 0],
     s: [[0, 0, 3, 5], "entity_enchanting_book", 0], e: [[0, 0, 3, 5], "entity_enchanting_book", 0], w: [[0, 0, 3, 5], "entity_enchanting_book", 0], d: [[0, 0, 3, 5], "entity_enchanting_book", 0] }];
   // Corners of each face as seen from outside: top left, top right, bottom right, bottom left (the game's own order)
+  // A block riding in a cart or boat: smaller, in the middle of the square, lifted off the floor
+  function rideAlong(out, shapes, scale, lift) {
+    const xz = v => 0.5 + (v - 0.5) * scale;
+    for (const c of shapes.boxes || []) out.boxes.push({ ...c, x0: xz(c.x0), x1: xz(c.x1), z0: xz(c.z0), z1: xz(c.z1), y0: lift + c.y0 * scale, y1: lift + c.y1 * scale });
+    for (const q of shapes.quads || []) (out.quads = out.quads || []).push({ ...q, pts: q.pts.map(([px, py, pz]) => [xz(px), lift + py * scale, xz(pz)]) });
+  }
   function modelQuads(elements, ySteps) {
     const quads = [];
     for (const [from, to, tilt, faces] of elements) {
@@ -7381,7 +7473,7 @@
       out.quads.push(...bannerQuads(base, [16 / 12, -14.4, 1.6], [176 / 12, 12.32, 2.24], turn & 3));
     }
     else if (!shape && isRail(base)) {   // a rail lies flat, its picture turned to join the rails (and carts on rails) beside it, like on the grid
-      const joins = c => !!c && (isRail(c) || plainId(c) === "chest_minecart~onrail");
+      const joins = c => !!c && (isRail(c) || /minecart~onrail$/.test(plainId(c)));
       const n = SIDES.reduce((bits, [dx, dz], side) => joins(at(dx, dz)) ? bits | (1 << side) : bits, 0);
       const links = railShape(n, base === "rail_normal");
       const spin = links === 10 ? 90 : ({ 6: 0, 12: 90, 9: 180, 3: 270 })[links] || 0;
@@ -7532,16 +7624,28 @@
     } else if (isCrystal(plain) || isCart(plain)) {
       // End crystal (the pack's model: its bedrock base and the crystal in its glass) and chest minecart (the cart, a chest inside)
       const sheet = isCrystal(plain) ? "spare/entity/endercrystal/endercrystal" : "spare/entity/minecart";
-      const model = GEO_MODELS[isCart(plain) ? "chest_minecart" : plain];
+      const model = GEO_MODELS[isCart(plain) ? "chest_minecart" : plain];   // every minecart is the same cart
       const els = model.map(([a, b, t, fs]) => [a, b, t, Object.fromEntries(Object.entries(fs).map(([k, [uv, , spin]]) => [k, [uv, sheet, spin]]))]);
       if (textures[sheet]) out.quads = modelQuads(els, isCart(plain) ? turn & 3 : 0);
       else out.boxes.push(box(0.15, 0, 0.15, 0.85, isCart(plain) ? 0.55 : 1, 0.85, tx(base, base)));
-      if (isCart(plain)) {
-        const chest = viewShapes("chest_front" + (turn & 3 ? "@" + (turn & 3) : ""), x, y, z, map);
-        for (const c of chest.boxes || []) out.boxes.push({ ...c, x0: 0.5 + (c.x0 - 0.5) * 0.7, x1: 0.5 + (c.x1 - 0.5) * 0.7, z0: 0.5 + (c.z0 - 0.5) * 0.7, z1: 0.5 + (c.z1 - 0.5) * 0.7,
-          y0: 0.16 + c.y0 * 0.7, y1: 0.16 + c.y1 * 0.7 });
+      if (isCart(plain)) {   // what it carries: the block, smaller, sitting in the cart
+        const fill = (CARTS.find(c => c[0] === cartOf(plain)) || [])[2];
+        if (fill) rideAlong(out, viewShapes(fill + (turn & 3 ? "@" + (turn & 3) : ""), x, y, z, map), 0.7, 0.16);
         if (shape === "onrail") { const r = viewShapes("rail_normal", x, y, z, map); out.boxes.push(...(r.boxes || [])); out.quads = [...(out.quads || []), ...(r.quads || [])]; out.crosses = [...(out.crosses || []), ...(r.crosses || [])]; }
       }
+    } else if (boatOf(plain)) {
+      // a boat: floor, two long sides and two ends (a raft: one thick deck), from the pack's boat picture; a chest boat carries a chest
+      const b = boatOf(plain), sheet = "spare/entity/boat/" + (b.chest ? "chest_boat_" + b.wood[4] : b.wood[3]);
+      const k = 16 / 128, kv = 16 / (b.chest ? 128 : 64);   // the picture's pixels, in the model's 16ths
+      const uv = (u1, v1, u2, v2) => [u1 * k, v1 * kv, u2 * k, v2 * kv];
+      const all = area => Object.fromEntries(["u", "d", "n", "s", "e", "w"].map(f => [f, [area, sheet, 0]]));
+      const els = b.wood[0] === "bamboo" ? [[[0, 0, 2], [16, 3, 14], null, { ...all(uv(4, 0, 60, 4)), u: [uv(0, 4, 64, 24), sheet, 0], d: [uv(0, 4, 64, 24), sheet, 0] }]]
+        : [[[0, 0, 3], [16, 1, 13], null, all(uv(3, 3, 31, 19))],
+           [[0, 1, 2], [16, 6, 3], null, all(uv(2, 37, 30, 43))], [[0, 1, 13], [16, 6, 14], null, all(uv(2, 37, 30, 43))],
+           [[0, 1, 3], [1, 6, 13], null, all(uv(2, 21, 20, 27))], [[15, 1, 3], [16, 6, 13], null, all(uv(2, 21, 20, 27))]];
+      if (textures[sheet]) out.quads = modelQuads(els, turn & 3);
+      else out.boxes.push(box(0, 0, 0.15, 1, 0.35, 0.85, tx(base, base)));
+      if (b.chest) rideAlong(out, viewShapes("chest_front" + (turn & 3 ? "@" + (turn & 3) : ""), x, y, z, map), 0.6, 0.1);
     } else if ((STATUE.test(base) && STATUE_POSES.includes(shape || "")) || (plain === "armor_stand") || isCushion(plain)) {
       // the pack's own entity models: copper golem (4 poses), armor stand, cushion
       const age = (/^(exposed|weathered|oxidized)_/.exec(base) || [])[1];
