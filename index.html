@@ -914,6 +914,13 @@
   function draw(canvas, picture, base, shape, links) {
     const brush = canvas.getContext("2d");
     const u = canvas.width / 16;   // one Minecraft pixel
+    if (base === "mob_spawner_active" && !shape) {   // an active spawner: the cage with small flames inside, like the game
+      brush.imageSmoothingEnabled = false;
+      brush.drawImage(picture, 0, 0, 16 * u, 16 * u);
+      if (flameArt && flameArt.width) for (const [x, y] of [[3, 2], [10, 4], [6, 8], [12, 10], [3, 12]])
+        brush.drawImage(flameArt, 0, 0, flameArt.width, flameArt.width, x * u, y * u, 2 * u, 3 * u);
+      return;
+    }
     const box = (x, y, w, h) => brush.rect(x * u, y * u, w * u, h * u);
     if (shape === "stairs" || shape === "stairsflip") {
       const size = canvas.width, facing = Math.floor(links / 10) % 4, code = links % 10;
@@ -1193,7 +1200,8 @@
   }
 
   function source(base) {
-    if (base === "soul_campfire_log" && !textures[base] && textures.campfire_log) return textures.campfire_log;   // out, a soul campfire looks like any campfire
+    if (base === "soul_campfire_log" && !textures[base] && textures.campfire_log) return textures.campfire_log;
+    if (base === "mob_spawner_active" && !textures[base] && textures.mob_spawner) return textures.mob_spawner;   // active: the same cage, with flames drawn on   // out, a soul campfire looks like any campfire
     if (base === "dead_sea_pickle" && !textures[base] && textures.sea_pickle) return textures.sea_pickle;   // same picture; a code tells them apart
     return textures[base] || encodeURIComponent(base) + ".png";
   }
@@ -1247,6 +1255,11 @@
       pen.fillStyle = "#efe3c4"; pen.fillRect(3.8 * u, 1.6 * u, 4 * u, 5.8 * u); pen.fillRect(8.2 * u, 1.6 * u, 4 * u, 5.8 * u);
       pen.fillStyle = "#b9a982"; for (let r = 2.6; r < 7; r += 1.2) { pen.fillRect(4.4 * u, r * u, 2.8 * u, 0.4 * u); pen.fillRect(8.8 * u, r * u, 2.8 * u, 0.4 * u); }
     });
+    if (base === "mob_spawner_active" && !shape) return void loadFlameArt().then(() => paintWithArt(element, "mob_spawner_active", "mob_spawner", (pen, size) => {
+      // an active spawner: the cage with small flames inside, like the game
+      const u = size / 16; pen.imageSmoothingEnabled = false;
+      if (flameArt && flameArt.width) for (const [x, y] of [[3, 2], [10, 4], [6, 8], [12, 10], [3, 12]]) pen.drawImage(flameArt, 0, 0, flameArt.width, flameArt.width, x * u, y * u, 2 * u, 3 * u);
+    }));
     if (LANTERN.test(base) && (!shape || shape === "hanging") && element.closest("#grid, .bookGrid")) return paintWithArt(element, `${base}|lantern|${shape || ""}`, base, (pen, size) => {
       writeCode(pen, shape === "hanging" ? "1" : "0", size / 2, size * 0.62, size, false);   // 0 standing, 1 hanging (the game's hanging state)
     });
@@ -1311,7 +1324,7 @@
       const picture = new Image();
       picture.onload = () => REDSTONE_SHAPES.test(shape || "") ? loadTorchArt().then(() => finish(picture))
         : shape === "potted" ? loadPotArt().then(() => finish(picture))
-        : /candle_lit$/.test(base) ? loadFlameArt().then(() => finish(picture))
+        : /candle_lit$|^mob_spawner_active$/.test(base) ? loadFlameArt().then(() => finish(picture))
         : shape === "facingdown" || shape === "sideways" ? loadArt([base, FACING[base].face, base === "piston_top_sticky" && base]).then(() => finish(picture))
         : shape === "sidelog" ? loadArt([logTop(base)]).then(() => finish(picture)) : finish(picture);
       picture.src = source(built ? BED_ART[base] : shape === "pane" && links > 0 ? paneArt(base) : shape === "dust" ? dustArt(links)
@@ -1359,8 +1372,9 @@
   // The fire picture (first frame of the campfire's flames), for lit candles
   let flameArt = null;
   function loadFlameArt() {
-    if (flameArt) return Promise.resolve();
-    return new Promise(done => { const p = new Image(); p.onload = p.onerror = () => { flameArt = p; done(); }; p.src = source("campfire"); });
+    if (flameArt && flameArt.width) return Promise.resolve();
+    if (!source("campfire")) return Promise.resolve();   // no pictures yet: try again next time
+    return new Promise(done => { const p = new Image(); p.onload = () => { flameArt = p; done(); }; p.onerror = () => done(); p.src = source("campfire"); });
   }
   // The flower pot picture, for potted plants
   let potArt = null;
@@ -1877,7 +1891,7 @@
     coral_fan_purple: "Bubble coral fan", mushroom_block_inside: "Mushroom block (inside)", mushroom_block_skin_red: "Red mushroom block", mushroom_block_skin_brown: "Brown mushroom block", deepslate_top: "Deepslate (top)",     turtle_egg_not_cracked: "Turtle egg", dead_sea_pickle: "Dead sea pickle", bell_side: "Bell", conduit_base: "Conduit", cocoa_stage_2: "Cocoa",
     piston_top_normal: "Piston (facing up)", piston_top_sticky: "Sticky piston (facing up)",
     comparator_off: "Comparator", comparator_on: "Comparator (on)", repeater_off: "Repeater", repeater_on: "Repeater (on)",
-    campfire_log_lit: "Campfire", campfire_log: "Campfire (out)", soul_campfire_log_lit: "Soul campfire", soul_campfire_log: "Soul campfire (out)", flower_rose_blue: "Blue rose", seagrass_doubletall_bottom_a: "Tall seagrass",
+    campfire_log_lit: "Campfire", campfire_log: "Campfire (out)", mob_spawner_active: "Monster spawner (active)", soul_campfire_log_lit: "Soul campfire", soul_campfire_log: "Soul campfire (out)", flower_rose_blue: "Blue rose", seagrass_doubletall_bottom_a: "Tall seagrass",
   };
   // Pack pictures that aren't a block you'd pick: side and back faces, growth steps, animation pieces, test pictures
   const NOT_PALETTE = new RegExp([
@@ -2815,6 +2829,7 @@
     [["mangrove_propagule", "On the ground"], ["mangrove_propagule_hanging", "Hanging"]],
     [["campfire_log_lit", "Lit"], ["campfire_log", "Out"]],
     [["soul_campfire_log_lit", "Lit"], ["soul_campfire_log", "Out"]],
+    [["mob_spawner", "Inactive"], ["mob_spawner_active", "Active (flames)"]],
   ];
   const SWAP_HIDDEN = new Set(SWAPS.flatMap(g => g.slice(1).map(([x]) => x)));
   function swapMenu(i) {
@@ -3180,6 +3195,7 @@
         if (/torch|lantern|glowstone|sea_lantern|shroomlight|froglight|redstone_lamp_on|lit_pumpkin|pumpkin_face_on|campfire_log_lit|end_rod|_lit~/.test(base) || /torch|lantern/.test(base)) note("light", n);
         if (/^(leaves|.*_leaves)/.test(base)) note("leaves", n);
         if (/^tnt/.test(base)) note("tnt", n);
+        if (/^mob_spawner/.test(base)) note("spawner", n);
         if (/^coral_(blue|pink|purple|red|yellow)$|^coral_(plant|fan)_(blue|pink|purple|red|yellow)$/.test(base)) note("coral", n);
         if (/(^|_)(planks|log|wood|wool|leaves|hay|bookshelf|carpet)/.test(base)) note("burns", n);
       });
@@ -3197,6 +3213,7 @@
     add("wall", "Torches, ladders, wall signs, buttons, banners, item frames and other wall pieces need the block behind them first. Place the wall, then the piece");
     add("floor", "Carpets, pressure plates, rails, redstone, candles, snow layers and flower pots need a block under them first");
     add("plant", "Plants need the right ground: flowers and saplings on grass or dirt, mushrooms in the dark, sea plants under water, Nether plants on nylium or soul soil. Saplings can grow into trees, so place them last if the space must stay clear");
+    add("spawner", "Monster spawners: survival players can't pick one up or place one, even with Silk Touch. In Creative, use a spawn egg on it to set the mob. The file doesn't save which mob it spawns, so write that in the notes. Active (flames) only shows a spawner that's running");
     add("crops", "Crops need farmland (till dirt or grass with a hoe), water within 4 blocks to stay wet, and light to grow");
     add("wart", "Nether wart only grows on soul sand");
     add("cane", "Sugar cane needs water right next to the block it stands on");
@@ -3258,8 +3275,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.42 beta";
+  const APP_VERSION = "0.12.43 beta";
   const WHATS_NEW = [
+    "0.12.43: monster spawners can be shown active: hold one for Inactive or Active (flames), on the grid and in 3D. The game has no setting for it, so files export it as a plain spawner.",
     "0.12.42: banners that hang on walls in the official packs (savanna villages, pillager outpost, End cities, woodland mansion) are now wall banners facing the right way. Add those packs again to update your copies.",
     "0.12.41: smaller candle flames, the size of the game's.",
     "0.12.40: lit candles show a small flame on each wick, on the grid and in 3D. Campfires and soul campfires are one palette entry each: hold for Lit or Out, and ↻ Turn.",
@@ -4837,6 +4855,7 @@
     if (/^pumpkin_stem_/.test(base)) return "pumpkin_stem";
     if (base === "deepslate_top") return "deepslate";
     if (base === "soul_campfire_log") return "soul_campfire";
+    if (base === "mob_spawner_active") return "mob_spawner";
     if (/^torchflower_crop_stage_/.test(base)) return "torchflower_crop";
     if (base === "cave_vines_head_berries") return "cave_vines_head_with_berries";
     if (/^cave_vines_(head|body)$/.test(base)) return "cave_vines";
@@ -6791,6 +6810,12 @@
     return textures[wool] ? wool : base;
   }
   function viewShapes(id, x, y, z, map) {
+    if (id === "mob_spawner_active") {   // an active spawner: the cage, with small flames inside
+      const cage = viewShapes("mob_spawner", x, y, z, map);
+      const out = { ...cage, boxes: [...cage.boxes], crosses: [...(cage.crosses || [])], quads: [...(cage.quads || [])] };
+      for (const [cx, cz, y0] of [[0.3, 0.3, 0.15], [0.7, 0.35, 0.5], [0.4, 0.7, 0.35], [0.65, 0.7, 0.1]]) out.crosses.push({ tex: "campfire", cx, cz, y0, h: 0.28 });
+      return out;
+    }
     const [plain, bits] = id.split("@");
     const turn = Number(bits) || 0;
     const [base, shape] = plain.split("~");
