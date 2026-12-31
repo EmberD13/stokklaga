@@ -1298,10 +1298,12 @@
         : shape === "sidelog" ? loadArt([logTop(base)]).then(() => finish(picture)) : finish(picture);
       picture.src = source(built ? BED_ART[base] : shape === "pane" && links > 0 ? paneArt(base) : shape === "dust" ? dustArt(links)
         : shape === "rail" ? railArt(base, links) : shape === "facingdown" ? FACING[base].down : shape === "sideways" ? FACING[base].side
-        : /^amount\d$/.test(shape || "") && /candle/.test(base) && textures["item_candles_" + base.replace(/_lit$/, "")] ? "item_candles_" + base.replace(/_lit$/, "") : base);   // beds and panes use the pack's own art
+        : /^amount\d$/.test(shape || "") && /candle/.test(base) && candleItem(base) || base);   // beds and panes use the pack's own art
     }
   }
 
+  // A candle's item picture (what the wiki shows), from this version's list or the spare pictures kept at import
+  const candleItem = base => { const b = base.replace(/_lit$/, ""); return textures["item_candles_" + b] ? "item_candles_" + b : textures["spare/items/candles/" + b] ? "spare/items/candles/" + b : null; };
   // The pack's picture, big, with something drawn on top. Used for trapdoor and door codes.
   function paintWithArt(element, key, src, extra) {
     element.dataset.block = key;
@@ -2377,7 +2379,10 @@
         || /textures\/entity\/(skulls\/(?:skeleton|wither_skeleton|zombie|creeper)|piglin\/piglin|dragon\/dragon|steve|banner\/banner)\.(?:png|tga)$/i.exec(path);
       const book = /textures\/entity\/enchanting_table_book\.png$/i.exec(path);
       const portal = /textures\/(entity\/end_portal|environment\/end_portal_colors)\.png$/i.exec(path);   // the End portal's stars and their colors
-      const match = bed || chest || (book && [path, "entity_enchanting_book", "png"]) || (portal && [path, "sky_" + portal[1].split("/")[1], "png"]) || (colormap && [path, "colormap_" + colormap[1], "png"]) || (item && [path, "item_" + item[1].replace("/", "_"), /\.tga$/i.test(path) ? "tga" : "png"]) || /textures\/blocks\/(?:.*\/)?([^\/]+)\.(png|tga)$/i.exec(path);
+      let match = bed || chest || (book && [path, "entity_enchanting_book", "png"]) || (portal && [path, "sky_" + portal[1].split("/")[1], "png"]) || (colormap && [path, "colormap_" + colormap[1], "png"]) || (item && [path, "item_" + item[1].replace("/", "_"), /\.tga$/i.test(path) ? "tga" : "png"]) || /textures\/blocks\/(?:.*\/)?([^\/]+)\.(png|tga)$/i.exec(path);
+      // Every other item and entity picture is kept too, as "spare/…", so later versions of StokkLaga can use them without a new load
+      const spare = !match && !list && /textures\/((?:items|entity)\/[^.]+)\.png$/i.exec(path);
+      if (spare) match = [path, "spare/" + spare[1].toLowerCase(), "png"];
       if (!match && !list) continue;
       const header = await view(where, 30);
       const start = where + 30 + header.getUint16(26, true) + header.getUint16(28, true);
@@ -3218,8 +3223,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.36 beta";
+  const APP_VERSION = "0.12.37 beta";
   const WHATS_NEW = [
+    "0.12.37: loading the picture pack now keeps every item and entity picture in it too, so pictures that later versions use are already on your phone, with no need to load the pack again.",
     "0.12.36: single candles in the official packs (ancient city and others) use the new candle picture too, and hold to change how many.",
     "0.12.35: StokkLaga also looks for a new version each time you switch back to it, not only when it opens.",
     "0.12.34: candles on the grid use the pack's item picture, as the wiki shows them, 1 to 4 side by side; lit candles show code 1. Load the picture pack again to get the candle pictures.",
@@ -3389,7 +3395,7 @@
   // Every block the palette can offer, shapes included
   function catalogIds() {
     const plain = [...STARTERS, ...BED_ITEMS.filter(id => ["bed_head", "bed_foot"].every(half => textures[BED_ART[half + bedColor(id)]])), ...Object.keys(textures)
-      .filter(id => !/_(mers?|heightmap)$|^bedart_|^bedside_|^bedend_|^bedleg|^bedsheet|^chestsheet_|^dchestart_/.test(id) &&
+      .filter(id => !/_(mers?|heightmap)$|^spare\/|^bedart_|^bedside_|^bedend_|^bedleg|^bedsheet|^chestsheet_|^dchestart_/.test(id) &&
         !(isDoorTop(id) && doorBottom(id)) && !isCarriedCopy(id) && !/^glass_pane_top/.test(id) &&
         (!HIDDEN.has(id) || /^(campfire_log|dispenser_front_vertical|dropper_front_vertical|observer_front|barrel_top|barrel_top_open|pumpkin_side)$/.test(id)) && !isTallTop(id) && !/^rail_\w+_powered$|^rail_normal_turned$|^redstone_dust_cross$|^sunflower_head$/.test(id) && !NOT_PALETTE.test(id) && (!/^(colormap|item|entity)_/.test(id) || NEW_ITEMS[id]) && !extraStep(id) &&      // the bottom stands for the whole door
         !(PLANT_HIDDEN.test(id) && textures[PLANT_SWAP[id.replace(/_(bottom|top)$/, "")]]))];   // grass and ferns: the wiki's pictures stand in
@@ -3403,7 +3409,7 @@
   // What the builder's pictures came from, whether the phone keeps them, and whether Mojang has a newer pack
   function packInUse(parent) {
     const box = make("div", "packInUse", parent);
-    const info = read("picturePack", null), count = Object.keys(textures).length;
+    const info = read("picturePack", null), count = Object.keys(textures).filter(k => !k.startsWith("spare/")).length;
     make("p", "", box, info ? `Pictures in use: ${info.file} (${info.count} pictures, loaded ${new Date(info.time).toLocaleDateString()}). They stay on this phone; you don't load them again unless the phone clears them or you want a newer version.`
       : count > 200 ? `Pictures in use: ${count} pictures saved on this phone.` : "No pack loaded yet: blocks show as letters until you import one.");
     make("p", "small", box, "Each address keeps its own pictures: the website, the home screen app and a saved copy of the page each need the pack once. Using a different browser also needs it again.");
