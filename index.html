@@ -1282,7 +1282,7 @@
       if (shape === "foot") pen.drawImage(sheet, 4 * k, 6.25 * k, 4 * k, 4 * k, 0, 0, size, size);
       else { pen.drawImage(sheet, 2 * k, 3.25 * k, 4 * k, 2 * k, 0, 0, size, size / 2); pen.drawImage(sheet, 2 * k, 0, 4 * k, 2 * k, 0, size / 2, size, size / 2); }
     });
-    if (base === "grindstone_side" && (!shape || shape === "hanging" || shape === "wallmount") && element.closest("#grid, .bookGrid")) return paintWithArt(element, `${plainId(id)}|${turn & 3}`, "grindstone_side", (pen, size) => {
+    if (base === "grindstone_side" && (!shape || shape === "hanging" || shape === "wallmount") && element.closest("#grid, .bookGrid")) return paintWithArt(element, `${plainId(id)}|${turn & 3}`, textures.grindstone_top ? "grindstone_top" : "grindstone_side", (pen, size) => {
       // the code says where it's fixed: 0 floor, 1 wall, 2 ceiling (the game's face). The digit is turned back so it reads upright.
       pen.save(); pen.translate(size / 2, size / 2); pen.rotate(-(turn & 3) * Math.PI / 2); pen.translate(-size / 2, -size / 2);
       writeCode(pen, shape === "wallmount" ? "1" : shape === "hanging" ? "2" : "0", size / 2, size * 0.62, size, false);
@@ -2191,6 +2191,8 @@
     await build16("stonecutter2_side", [["stonecutter2_saw", 0, -7], ["stonecutter2_side", 0, 0]]);
     // Grindstone: the wheel, held in the middle by its pivot, standing on a leg
     await build16("grindstone_side", [["grindstone_side", 0, 0, 12, 12, 2, 0], ["grindstone_pivot", 0, 0, 6, 6, 5, 3], ["grindstone_pivot", 6, 0, 4, 4, 6, 12]]);
+    // Grindstone seen from above, for the grid: the wheel's rim in the middle, the stand's two pivots holding it at its center (the game's model)
+    await build16("grindstone_top", [["grindstone_round", 0, 0, 8, 12, 4, 2], ["grindstone_pivot", 8, 0, 2, 6, 2, 5], ["grindstone_pivot", 8, 0, 2, 6, 12, 5]]);
     // Sculk sensor with two of its tendrils sticking up
     await build16("sculk_sensor_side", [["sculk_sensor_tendril_inactive", -5, -7], ["sculk_sensor_tendril_inactive", 5, -7], ["sculk_sensor_side", 0, 0]]);
     // Shelf mushrooms: the cap, cut from the model sheet
@@ -3283,8 +3285,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.46 beta";
+  const APP_VERSION = "0.12.47 beta";
   const WHATS_NEW = [
+    "0.12.47: grindstones on the grid are drawn from above, the way the game builds them: the wheel in the middle, held at its center by the stand on both sides.",
     "0.12.46: grindstones can go on the floor, a wall or the ceiling (hold: code 0, 1, 2, and ↻ Turn), in 3D and in Bedrock and Java files. 3D: faces that sit close together no longer bleed through each other on phones (the camera's depth range follows the zoom).",
     "0.12.45: 3D fixes: nether wart, wheat, carrots, potatoes and beetroot use the game's crop shape (# instead of X); ice and glass are drawn farthest first and show no inside faces between two of the same block; spawners and vaults are see-through cages, so the blocks around them no longer show holes.",
     "0.12.44: wall banners in 3D hang at the game's height and size.",
