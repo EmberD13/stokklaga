@@ -2373,7 +2373,7 @@
           brush.drawImage(sheet, 2 * k8, 37 * k8, 28 * k8, 6 * k8, 0, 7, 16, 4);         // the side, under the rim
           brush.drawImage(sheet, 2 * k8, 21 * k8, 18 * k8, 6 * k8, 2, 11, 12, 3);        // the hull below it
         }
-        if (lid) { const c = lid.width / 16; brush.drawImage(lid, 1 * c, 1 * c, 14 * c, 8 * c, 4, w[0] === "bamboo" ? 2 : 1, 8, 6); }   // the chest
+        if (lid) { const c = lid.width / 16; brush.drawImage(lid, 1 * c, 1 * c, 14 * c, 8 * c, 1, w[0] === "bamboo" ? 2 : 1, 8, 6); }   // the chest, at the rear (the left end; the bow is on the right)
         textures[id] = canvas.toDataURL();
       } catch (e) { /* the item picture */ }
     }
@@ -3670,8 +3670,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.75 beta";
+  const APP_VERSION = "0.12.76 beta";
   const WHATS_NEW = [
+    "0.12.76: a chest boat carries its chest at the rear, facing the bow, on the grid and in 3D.",
     "0.12.75: a new boat starts facing north, pointing up the grid; ↻ Turn still turns it.",
     "0.12.74: every minecart (empty, chest, furnace, hopper, TNT, command block, monster spawner) is one Minecart entry: hold it to pick what it carries, on a rail or not. Boats and rafts of every wood, with or without a chest. Seen from the side like the wiki, turned on the grid, drawn in 3D, kept in Bedrock and Java files. Bedrock has no furnace or spawner minecart, so those export as empty ones.",
     "0.12.73: codes show on the grid only, never in palette pictures. Composter shows its rim and what's inside, like the cauldron. A new bell starts upright (bar on top). The enchanting table has its open book in 3D. Brewing stands hold 0 to 3 bottles (hold to choose; the code shows how many).",
@@ -7340,10 +7341,10 @@
     s: [[0, 0, 3, 5], "entity_enchanting_book", 0], e: [[0, 0, 3, 5], "entity_enchanting_book", 0], w: [[0, 0, 3, 5], "entity_enchanting_book", 0], d: [[0, 0, 3, 5], "entity_enchanting_book", 0] }];
   // Corners of each face as seen from outside: top left, top right, bottom right, bottom left (the game's own order)
   // A block riding in a cart or boat: smaller, in the middle of the square, lifted off the floor
-  function rideAlong(out, shapes, scale, lift) {
+  function rideAlong(out, shapes, scale, lift, dx = 0, dz = 0) {
     const xz = v => 0.5 + (v - 0.5) * scale;
-    for (const c of shapes.boxes || []) out.boxes.push({ ...c, x0: xz(c.x0), x1: xz(c.x1), z0: xz(c.z0), z1: xz(c.z1), y0: lift + c.y0 * scale, y1: lift + c.y1 * scale });
-    for (const q of shapes.quads || []) (out.quads = out.quads || []).push({ ...q, pts: q.pts.map(([px, py, pz]) => [xz(px), lift + py * scale, xz(pz)]) });
+    for (const c of shapes.boxes || []) out.boxes.push({ ...c, x0: xz(c.x0) + dx, x1: xz(c.x1) + dx, z0: xz(c.z0) + dz, z1: xz(c.z1) + dz, y0: lift + c.y0 * scale, y1: lift + c.y1 * scale });
+    for (const q of shapes.quads || []) (out.quads = out.quads || []).push({ ...q, pts: q.pts.map(([px, py, pz]) => [xz(px) + dx, lift + py * scale, xz(pz) + dz]) });
   }
   function modelQuads(elements, ySteps) {
     const quads = [];
@@ -7646,7 +7647,10 @@
            [[0, 1, 3], [1, 6, 13], null, all(uv(2, 21, 20, 27))], [[15, 1, 3], [16, 6, 13], null, all(uv(2, 21, 20, 27))]];
       if (textures[sheet]) out.quads = modelQuads(els, (turn + 1) & 3);   // the model lies east-west; turn 0 faces south
       else out.boxes.push(box(0, 0, 0.15, 1, 0.35, 0.85, tx(base, base)));
-      if (b.chest) rideAlong(out, viewShapes("chest_front" + (turn & 3 ? "@" + (turn & 3) : ""), x, y, z, map), 0.6, 0.1);
+      if (b.chest) {   // the chest sits at the rear, facing the bow (Matthew, 2026-12-31)
+        const back = [[0, -1], [1, 0], [0, 1], [-1, 0]][turn & 3];   // away from the way it faces: 0 south, 1 west, 2 north, 3 east
+        rideAlong(out, viewShapes("chest_front" + (turn & 3 ? "@" + (turn & 3) : ""), x, y, z, map), 0.55, 0.1, back[0] * 0.2, back[1] * 0.2);
+      }
     } else if ((STATUE.test(base) && STATUE_POSES.includes(shape || "")) || (plain === "armor_stand") || isCushion(plain)) {
       // the pack's own entity models: copper golem (4 poses), armor stand, cushion
       const age = (/^(exposed|weathered|oxidized)_/.exec(base) || [])[1];
