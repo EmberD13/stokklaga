@@ -1091,9 +1091,9 @@
         if (w <= 3) {   // the block picture: a thin candle, n of them spread out
           const centers = { 1: [8], 2: [5, 11], 3: [4, 8, 12], 4: [3, 6.5, 9.5, 13] }[n];
           centers.forEach(c => brush.drawImage(look, left, top, w, h, Math.round(c - w / 2) * u, top * u, w * u, h * u));
-        } else {        // the item picture, as the wiki shows it: n of them side by side, slimmer when there are more
-          const slot = Math.min(w, Math.floor(16 / n));
-          for (let k = 0; k < n; k++) brush.drawImage(look, left, top, w, h, Math.round((16 - slot * n) / 2 + k * slot) * u, top * u, slot * u, h * u);
+        } else {        // the item picture, as the wiki shows it, at 2/3 size, standing on the bottom: n of them side by side
+          const sw = w * 2 / 3, sh = h * 2 / 3, slot = Math.min(sw, 16 / n), gap = (16 - slot * n) / 2;
+          for (let k = 0; k < n; k++) brush.drawImage(look, left, top, w, h, (gap + k * slot) * u, (15 - sh) * u, slot * u, sh * u);
         }
         if (/_lit$/.test(base)) writeCode(brush, "1", 8 * u, 10 * u, 16 * u, false);   // lit: code 1
       } else {
@@ -2694,12 +2694,17 @@
     const word = /candle/.test(build.layers[current].cells[i]) ? "candle" : /turtle_egg/.test(build.layers[current].cells[i]) ? "egg" : /sea_pickle/.test(build.layers[current].cells[i]) ? "pickle" : "piece";
     blockMenu(i, id => {
       const [, base, n, t] = parts(id);
-      return `${niceName(base + "~amount1")}: ${n} ${word}${n > 1 ? "s" : ""}` + (base === "dead_sea_pickle" ? " (code 1 = dead, 0 = alive)" : /sea_pickle/.test(base) ? " (code 0 = alive, 1 = dead)" : "") + (turns ? `, facing ${["south", "west", "north", "east"][Number(t) || 0]}.` : ".");
+      return `${niceName(base.replace(/(candle)_lit$/, "$1") + "~amount1")}: ${n} ${word}${n > 1 ? "s" : ""}${/candle_lit$/.test(base) ? ", lit (code 1)" : /candle$/.test(base) ? ", not lit" : ""}` + (base === "dead_sea_pickle" ? " (code 1 = dead, 0 = alive)" : /sea_pickle/.test(base) ? " (code 0 = alive, 1 = dead)" : "") + (turns ? `, facing ${["south", "west", "north", "east"][Number(t) || 0]}.` : ".");
     }, [
       [1, 2, 3, 4].map(k => ({ text: String(k), on: id => parts(id) && parts(id)[2] === String(k), apply: (layer, at) => {
         const [, base, , t] = parts(layer.cells[at]);
         layer.cells[at] = `${base}~amount${k}${Number(t) ? "@" + t : ""}`;
       } })),
+      ...(/candle/.test(build.layers[current].cells[i]) ? [[[false, "Not lit"], [true, "Lit (code 1)"]].map(([lit, text]) => ({ text, on: id => parts(id) && /_lit$/.test(parts(id)[1]) === lit, apply: (layer, at) => {
+        const [, base, n] = parts(layer.cells[at]);
+        const plain = base.replace(/_lit$/, "");
+        layer.cells[at] = `${lit && textures[plain + "_lit"] ? plain + "_lit" : plain}~amount${n}`;
+      } }))] : []),
       ...(/sea_pickle~/.test(build.layers[current].cells[i]) ? [[["sea_pickle", "Alive"], ["dead_sea_pickle", "Dead"]].map(([b, text]) => ({ text, on: id => parts(id) && parts(id)[1] === b, apply: (layer, at) => {
         const [, , n] = parts(layer.cells[at]);
         layer.cells[at] = `${b}~amount${n}`;
@@ -2734,6 +2739,7 @@
     const plain = plainId(id), [b, sh] = plain.split("~");
     if (plain === "bell_side~hanging") return "bell_side";
     if (/^snow~layers\d$/.test(plain)) return "snow~carpet";
+    if (/candle_lit$/.test(b) && /^amount\d$/.test(sh || "")) return `${b.replace(/_lit$/, "")}~amount1`;   // lit is a setting of the candle
     if (/^amount[234]$/.test(sh || "")) return `${b}~amount1`;
     if (sh === "topslab") return `${b}~slab`;
     if (/^(facingdown|sideways|wallsign|wallhead|sidelog)$/.test(sh || "") && placements(plain)) return b;
@@ -3232,8 +3238,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.38 beta";
+  const APP_VERSION = "0.12.39 beta";
   const WHATS_NEW = [
+    "0.12.39: candles are drawn at 2/3 size, standing at the bottom of the square. Lit is now a setting of each candle (hold: Not lit or Lit, code 1) instead of its own palette entry.",
     "0.12.38: the screen measures its own height again after an update or reload, so the palette and bottom bar no longer get cut off.",
     "0.12.37: loading the picture pack now keeps every item and entity picture in it too, so pictures that later versions use are already on your phone, with no need to load the pack again.",
     "0.12.36: single candles in the official packs (ancient city and others) use the new candle picture too, and hold to change how many.",
@@ -3411,7 +3418,7 @@
         !(PLANT_HIDDEN.test(id) && textures[PLANT_SWAP[id.replace(/_(bottom|top)$/, "")]]))];   // grass and ferns: the wiki's pictures stand in
     const shaped = plain.flatMap(shapesFor);
     // the bamboo fence pictures already show up as the fence and gate made from them
-    const all = [...new Set([...plain.filter(id => id !== "straw_bed" && !SWAP_HIDDEN.has(id)), ...shaped.filter(id => !PLACEMENT_HIDDEN.test(id)), ...palette.filter(Boolean)])].filter(id => !/^bamboo_fence(_gate)?$|^missing_tile$|^(iron|(exposed_|weathered_|oxidized_)?copper)_bars$|^grass_side_snowed$|^firefly_bush_firefly$|^eyeblossom_blooming$|^pale_moss$|^polished_calcite_slab_side$|^sky_end_portal_colors$|^structure_air$|^flower_rose_blue$|^stripped_poplar_side_log$|^(repeater|comparator)_(on|off)$|^(leaf_litter|wildflowers|pink_petals)(_stem)?$/.test(id) && !AMOUNT_PLANTS.test(id) && !isLogSide(id)).sort();
+    const all = [...new Set([...plain.filter(id => id !== "straw_bed" && !SWAP_HIDDEN.has(id) && !/candle_lit(~amount\d)?$/.test(id)), ...shaped.filter(id => !PLACEMENT_HIDDEN.test(id) && !/candle_lit~/.test(id)), ...palette.filter(Boolean)])].filter(id => !/^bamboo_fence(_gate)?$|^missing_tile$|^(iron|(exposed_|weathered_|oxidized_)?copper)_bars$|^grass_side_snowed$|^firefly_bush_firefly$|^eyeblossom_blooming$|^pale_moss$|^polished_calcite_slab_side$|^sky_end_portal_colors$|^structure_air$|^flower_rose_blue$|^stripped_poplar_side_log$|^(repeater|comparator)_(on|off)$|^(leaf_litter|wildflowers|pink_petals)(_stem)?$/.test(id) && !AMOUNT_PLANTS.test(id) && !isLogSide(id)).sort();
     return all;
   }
 
