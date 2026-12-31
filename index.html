@@ -1253,6 +1253,7 @@
       return paintWithArt(element, `${base}|${shape || ""}|ch`, base, (pen, size) => writeCode(pen, code, size / 2, size * 0.62, size, false));
     }
     if (base === "calibrated_sculk_sensor_input_side" && !shape && textures.calibrated_icon) { element.dataset.block = id; element.style.backgroundImage = `url("${textures.calibrated_icon}")`; return; }
+    if (base === "sculk_shrieker_side" && !shape && textures.shrieker_icon) { element.dataset.block = id; element.style.backgroundImage = `url("${textures.shrieker_icon}")`; return; }
     if (base === "cake_side" && !shape && textures.cake_icon) { element.dataset.block = id; element.style.backgroundImage = `url("${textures.cake_icon}")`; return; }
     if (base === "anvil_base" && !shape && textures.anvil_icon) { element.dataset.block = id; element.style.backgroundImage = `url("${textures.anvil_icon}")`; return; }
     // seen from above, like the rest of the grid (a workstation keeps its front: that's the side that matters)
@@ -2333,6 +2334,8 @@
     await build16("sculk_sensor_side", [["sculk_sensor_tendril_inactive", -5, -7], ["sculk_sensor_tendril_inactive", 5, -7], ["sculk_sensor_side", 0, 0]]);
     // Calibrated sculk sensor like the wiki: two tendrils and the amethyst crystal over its side (Matthew, 2026-12-31)
     await build16("calibrated_icon", [["sculk_sensor_tendril_inactive", -5, -7], ["sculk_sensor_tendril_inactive", 5, -7], ["calibrated_sculk_sensor_amethyst", 0, -4], ["calibrated_sculk_sensor_input_side", 0, 0]]);
+    // Sculk shrieker like the wiki: its side, with the dark mouth between the bones (Matthew, 2026-12-31)
+    await build16("shrieker_icon", [["sculk_shrieker_side", 0, 0], ["sculk_shrieker_inner_top", 6, 6, 4, 2, 6, 6]]);
     // Shelf mushrooms: the cap, cut from the model sheet
     for (const k of ["shelf_mushroom_large", "shelf_mushroom_small"]) if (textures[k] && !RAW_ART[k]) RAW_ART[k] = textures[k];   // 3D uses the model sheet
     for (const color of BED_COLORS) if (textures["bedsheet" + color] && !textures["bedleg" + color]) try {   // pieces added after the pack was loaded
@@ -3059,7 +3062,7 @@
   const ICON_TOP = { hay_block_top: "hay_block_side",   // hay bales: the side is what you know them by (Matthew)
     ancient_debris_side: "ancient_debris_top", cactus_side: "cactus_top", honey_side: "honey_top",
     jukebox_side: "jukebox_top", lodestone_side: "lodestone_top", melon_side: "melon_top", pumpkin_side: "pumpkin_top", scaffolding_side: "scaffolding_top",
-    sculk_catalyst_side: "sculk_catalyst_top", sculk_sensor_side: "sculk_sensor_top", sculk_shrieker_side: "sculk_shrieker_top", target_side: "target_top",
+    sculk_catalyst_side: "sculk_catalyst_top", sculk_sensor_side: "sculk_sensor_top", target_side: "target_top",
     tnt_side: "tnt_top", mangrove_roots_side: "mangrove_roots_top" };
   // The same block seen from another side: the palette keeps the view from the top (or the front, where it matters)
   const SAME_BLOCK = {
@@ -3545,8 +3548,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.65 beta";
+  const APP_VERSION = "0.12.66 beta";
   const WHATS_NEW = [
+    "0.12.66: the sculk shrieker shows its side with the bones and its dark mouth, like the wiki, in the palette and on the grid.",
     "0.12.65: the calibrated sculk sensor shows its tendrils and amethyst over its side, like the wiki, in the palette and on the grid.",
     "0.12.64: the cake shows its top over its side, like the wiki, in the palette and on the grid.",
     "0.12.63: glass panes look different from glass blocks: in the palette, and alone on the grid, a pane is its edge standing up, like the wiki.",
@@ -3759,7 +3763,7 @@
   // Every block the palette can offer, shapes included
   function catalogIds() {
     const plain = [...STARTERS, ...BED_ITEMS.filter(id => ["bed_head", "bed_foot"].every(half => textures[BED_ART[half + bedColor(id)]])), ...Object.keys(textures)
-      .filter(id => !/_(mers?|heightmap)$|^spare\/|^bedart_|^bedside_|^bedend_|^bedleg|^bedsheet|^chestsheet_|^dchestart_|^bannercloth_|^chest_minecart~onrail$|^anvil_icon$|^cake_icon$|^calibrated_icon$|^grindstone_top$/.test(id) &&
+      .filter(id => !/_(mers?|heightmap)$|^spare\/|^bedart_|^bedside_|^bedend_|^bedleg|^bedsheet|^chestsheet_|^dchestart_|^bannercloth_|^chest_minecart~onrail$|^anvil_icon$|^cake_icon$|^shrieker_icon$|^calibrated_icon$|^grindstone_top$/.test(id) &&
         !(isDoorTop(id) && doorBottom(id)) && !isCarriedCopy(id) && !/^glass_pane_top/.test(id) &&
         (!HIDDEN.has(id) || /^(campfire_log|dispenser_front_vertical|dropper_front_vertical|observer_front|barrel_top|barrel_top_open|pumpkin_side)$/.test(id)) && !isTallTop(id) && !/^rail_\w+_powered$|^rail_normal_turned$|^redstone_dust_cross$|^sunflower_head$/.test(id) && !NOT_PALETTE.test(id) && (!/^(colormap|item|entity)_/.test(id) || NEW_ITEMS[id]) && !extraStep(id) &&      // the bottom stands for the whole door
         !(PLANT_HIDDEN.test(id) && textures[PLANT_SWAP[id.replace(/_(bottom|top)$/, "")]]))];   // grass and ferns: the wiki's pictures stand in
