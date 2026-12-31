@@ -1250,7 +1250,7 @@
       const code = /_active$/.test(base) ? "2" : /_dormant$/.test(base) ? "1" : "0";
       return paintWithArt(element, `${base}|${shape || ""}|ch`, base, (pen, size) => writeCode(pen, code, size / 2, size * 0.62, size, false));
     }
-    if (base === "anvil_base" && !shape && !onGrid && textures.anvil_icon) { element.dataset.block = id; element.style.backgroundImage = `url("${textures.anvil_icon}")`; return; }
+    if (base === "anvil_base" && !shape && textures.anvil_icon) { element.dataset.block = id; element.style.backgroundImage = `url("${textures.anvil_icon}")`; return; }
     // seen from above, like the rest of the grid (a workstation keeps its front: that's the side that matters)
     // hay on the grid: standing on end shows its end (top and bottom are the same), lying down shows its side, turned
     if (base === "hay_block_top" && !shape && element.closest("#grid, .bookGrid")) { element.dataset.block = id; element.style.backgroundImage = `url("${source("hay_block_top")}")`; return; }
@@ -3519,8 +3519,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.59 beta";
+  const APP_VERSION = "0.12.60 beta";
   const WHATS_NEW = [
+    "0.12.60: anvils show their side on the grid too, turned the way they face.",
     "0.12.59: palette pictures stay right side up: beds stand with the pillow at the top, and turned blocks are never drawn sideways in the palette. The anvil's palette picture is its side.",
     "0.12.58: hay bales show their side in the palette. On the grid, a bale standing on end shows its end and one lying down shows its side.",
     "0.12.56: fewer palette entries, one per block. Hold a block to change its state: furnaces, smokers, blast furnaces, lamps, redstone torches and copper bulbs (lit), bee nests and hives (honey), barrels (open), farmland (wet), composters, chiseled bookshelves, chorus flowers, creaking hearts (off 0, dormant 1, awake 2, upright or lying down), cauldrons, vines, stems, water and lava, sniffer eggs, structure blocks, lecterns and daylight detectors (inverted). Logs and pillars are one entry seen from the top, with Upright or Lying down. Grass, nylium, mycelium, podzol, paths, quartz and more show their top; TNT, cactus, melons, pumpkins, targets and sculk blocks show their top on the grid too. Saved builds switch over by themselves.",
