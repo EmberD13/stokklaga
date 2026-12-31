@@ -321,6 +321,8 @@
   textarea.shareCode { height: 80px; font-size: 12px; word-break: break-all; }
   .buildSearch { width: 100%; height: 40px; font-size: 16px; margin-bottom: 8px; box-sizing: border-box; padding: 0 10px; }
   .packHelp { margin: 6px 0 10px; font-size: 14px; }
+  .packFold { margin: 6px 0 10px; }
+  .packFold > summary { color: #163a5f; font-weight: bold; cursor: pointer; padding: 6px 0; font-size: 15px; }
   .packHelp summary { color: #163a5f; font-weight: bold; cursor: pointer; padding: 4px 0; }
   .packHelp ol { margin: 4px 0 0; padding-left: 22px; }
   .packHelp li { margin-bottom: 4px; }
@@ -3029,8 +3031,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.27 beta";
+  const APP_VERSION = "0.12.28 beta";
   const WHATS_NEW = [
+    "0.12.28: tidier screens. In Change palette the search box comes first and the picture pack settings fold away. In Files the official packs fold away once you have builds. The List names wall banners properly.",
     "0.12.27: every block checked by exporting it to Bedrock and Java and reading it back. Lit candles and copper bulbs, buttons on walls, melon and pumpkin stems, compost levels, crop stages, cracked sniffer eggs, honey, books, structure block modes, seagrass, hanging propagules and moss, creaking hearts and crafters now keep their setting. Chains and standing banners look right in 3D. Bars always join like panes. A few duplicate or broken palette entries removed, a few names fixed.",
     "0.12.26: the straw between the pillow and the foot is the right way up too.",
     "0.12.25: the top of the straw bed's foot is the right way up.",
@@ -3254,11 +3257,16 @@
     const count = () => $("screenTitle").textContent = `Palette ${palette.filter(Boolean).length} of ${PALETTE_SIZE}`;
     count();
     make("p", "", body, single ? "Tap a block to put it in that slot." : "Tap a block to add or remove it.");
-    make("button", "", body, "Import pack (.zip) or pictures").onclick = () => $("filePicker").click();
-    packInUse(body);
-    packHelp(body, Object.keys(textures).length < 200);
-    const search = make("input", "search", body);
+    // With pictures loaded, the search comes first and the picture pack settings fold away
+    const loaded = Object.keys(textures).length >= 200;
+    const search = make("input", "search", loaded ? body : document.createElement("div"));
     search.placeholder = "Search blocks";
+    const packBox = loaded ? make("details", "packFold", body) : body;
+    if (loaded) make("summary", "", packBox, "Picture pack");
+    make("button", "", packBox, "Import pack (.zip) or pictures").onclick = () => $("filePicker").click();
+    packInUse(packBox);
+    packHelp(packBox, !loaded);
+    if (!loaded) body.appendChild(search);
 
     // Only draw a picture when its row scrolls into view. Much faster with a big pack.
     if (watcher) watcher.disconnect();
@@ -3440,7 +3448,7 @@
     if ((NEW_ITEMS[id] || HEADS[id] || /_banner$/.test(id)) && id !== "hopper") return niceName(id);
     if (FACING[base]) return niceName(base).replace(" (facing up)", "");
     if (shape === "wood") return niceName(id);
-    if (shape === "sidelog" || shape === "wallsign" || shape === "wallhead") return niceName(base);
+    if (shape === "sidelog" || shape === "wallsign" || shape === "wallhead" || shape === "wallbanner") return niceName(base);
     if (/^hopper(_sideways)?$/.test(id)) return "Hopper";   // lit or out, it's the same item
     if (shape === "stairsflip") return shopName(base + "~stairs");   // upside down, it's the same item
     if (shape && shape.startsWith("amount")) return niceName(base).replace(" (lit)", "");
@@ -3821,8 +3829,11 @@
   // ----- Files: everything that goes in or out of the app -----
   function showFiles() {
     const body = openScreen("Files");
-    make("h4", "", body, "Official packs");
-    const packs = make("div", "bar", body);
+    // The official packs fold away once there are builds, so the file buttons aren't pushed off the screen
+    const fold = make("details", "packFold", body);
+    fold.open = Object.keys(builds).length < 10;
+    make("summary", "", fold, `Official packs (${BUILT_IN_PACKS.length}): ready-made structures to add`);
+    const packs = make("div", "bar", fold);
     for (const pack of BUILT_IN_PACKS) make("button", "", packs, `Add: ${pack.name}`).onclick = () => installPack(pack);
     make("h4", "", body, "Files and sharing");
     const files = make("div", "bar", body);
