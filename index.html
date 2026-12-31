@@ -1250,6 +1250,12 @@
       return paintWithArt(element, `${base}|${shape || ""}|ch`, base, (pen, size) => writeCode(pen, code, size / 2, size * 0.62, size, false));
     }
     // seen from above, like the rest of the grid (a workstation keeps its front: that's the side that matters)
+    if (/^hay_block_(top|side)$/.test(base) && (!shape || shape === "sidelog") && element.closest("#grid, .bookGrid")) {   // seen from its side: 0 upright, 1 lying down
+      return paintWithArt(element, `hay|${shape || ""}|${turn & 3}`, "hay_block_side", (pen, size) => {
+        pen.save(); pen.translate(size / 2, size / 2); pen.rotate(-(turn & 3) * Math.PI / 2); pen.translate(-size / 2, -size / 2);   // the code stays upright when the bale turns
+        writeCode(pen, shape ? "1" : "0", size / 2, size * 0.62, size, false); pen.restore();
+      });
+    }
     if (!shape && ICON_TOP[base] && textures[ICON_TOP[base]]) { element.dataset.block = id; element.style.backgroundImage = `url("${source(ICON_TOP[base])}")`; return; }
     if (shape === "button") { if (turn) shape = "wallbutton"; }
     else if (torch) shape = turn ? "onwall" : "onfloor";
@@ -2904,7 +2910,7 @@
     if (/_sign$/.test(b) && !/hanging/.test(b) && NEW_ITEMS[b] && (sh === "" || sh === "wallsign")) return [["", "Standing"], ["wallsign", "On a wall"]];
     if (HEADS[b] && (sh === "" || sh === "wallhead")) return [["", "On the floor"], ["wallhead", "On a wall"]];
     const pair = pillarPair(plainId(id));
-    if (pair) return [["=" + pair.top, "Upright"], ["=" + pair.side + "~sidelog", "Lying down"]];
+    if (pair) return [["=" + pair.top, pair.top === "hay_block_top" ? "Upright (0)" : "Upright"], ["=" + pair.side + "~sidelog", pair.top === "hay_block_top" ? "Lying down (1)" : "Lying down"]];
     if (isPillar(b) && (sh === "" || sh === "sidelog")) return [["", "Upright"], ["sidelog", "Lying down"]];
     if (LANTERN.test(b) && (sh === "" || sh === "hanging")) return [["", "Standing"], ["hanging", "Hanging"]];
     if (b === "grindstone_side" && ["", "wallmount", "hanging"].includes(sh)) return [["", "On the floor (0)"], ["wallmount", "On a wall (1)"], ["hanging", "On the ceiling (2)"]];
@@ -2948,7 +2954,7 @@
     };
     blockMenu(i, id => {
       const list = placements(id) || [], pick = list.find(([x]) => x[0] === "=" ? x.slice(1) === plainId(id) : x === shapeOf(id));
-      const name = niceName(list[0] && list[0][0] ? (list[0][0][0] === "=" ? list[0][0].slice(1) : `${baseOf(id)}~${list[0][0]}`) : baseOf(id)).replace(/ \((facing up|on|\d+|\d ticks?|compare)\)$/i, "");
+      const name = niceName(list[0] && list[0][0] ? (list[0][0][0] === "=" ? list[0][0].slice(1) : `${baseOf(id)}~${list[0][0]}`) : baseOf(id)).replace(/ \((facing up|on|\d+|\d ticks?|compare|top|upright)\)$/i, "");
       return `${name}: ${pick ? pick[1].toLowerCase() : ""}.` + (turnable(plainId(id)) ? " ↻ Turn points it; the grid shows the way." : "");
     }, [
       placements(build.layers[current].cells[i]).map(([shape, text]) => ({ text, on: id => shape[0] === "=" ? plainId(id) === shape.slice(1) : shapeOf(id) === shape, apply: (layer, at) => {
@@ -3023,7 +3029,8 @@
     [["lectern", "No book"], ["lectern~book", "With a book"]],
     [["daylight_detector_top", "Normal"], ["daylight_detector_inverted_top", "Inverted"]],
   ];
-  const ICON_TOP = { ancient_debris_side: "ancient_debris_top", cactus_side: "cactus_top", cake_side: "cake_top", honey_side: "honey_top",
+  const ICON_TOP = { hay_block_top: "hay_block_side",   // hay bales: the side is what you know them by (Matthew)
+    ancient_debris_side: "ancient_debris_top", cactus_side: "cactus_top", cake_side: "cake_top", honey_side: "honey_top",
     jukebox_side: "jukebox_top", lodestone_side: "lodestone_top", melon_side: "melon_top", pumpkin_side: "pumpkin_top", scaffolding_side: "scaffolding_top",
     sculk_catalyst_side: "sculk_catalyst_top", sculk_sensor_side: "sculk_sensor_top", sculk_shrieker_side: "sculk_shrieker_top", target_side: "target_top",
     tnt_side: "tnt_top", mangrove_roots_side: "mangrove_roots_top" };
@@ -3511,8 +3518,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.56 beta";
+  const APP_VERSION = "0.12.57 beta";
   const WHATS_NEW = [
+    "0.12.57: hay bales show their side on the grid and in the palette, with code 0 upright and 1 lying down.",
     "0.12.56: fewer palette entries, one per block. Hold a block to change its state: furnaces, smokers, blast furnaces, lamps, redstone torches and copper bulbs (lit), bee nests and hives (honey), barrels (open), farmland (wet), composters, chiseled bookshelves, chorus flowers, creaking hearts (off 0, dormant 1, awake 2, upright or lying down), cauldrons, vines, stems, water and lava, sniffer eggs, structure blocks, lecterns and daylight detectors (inverted). Logs and pillars are one entry seen from the top, with Upright or Lying down. Grass, nylium, mycelium, podzol, paths, quartz and more show their top; TNT, cactus, melons, pumpkins, targets and sculk blocks show their top on the grid too. Saved builds switch over by themselves.",
     "0.12.55: sulfur spikes can be waterlogged, and the Nature pack's sulfur springs have their waterlogged spikes from the game files.",
     "0.12.54: slabs can be Double (hold a slab: Bottom half, Top half or Double), shown with code 2 and saved as the game's double slab. Waterlogged blocks sit in water in 3D. Seven official packs now have the game's double slabs, waterlogged blocks and hay lying down.",
