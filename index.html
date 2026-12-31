@@ -34,7 +34,7 @@
 </header>
 
 <main>
-  <div id="gridArea"><div id="focusChip" class="focusChip" hidden></div><div id="grid"></div><button id="toolButton" aria-label="Drawing tools">✏️</button></div>
+  <div id="gridArea"><div id="focusChip" class="focusChip" hidden></div><div id="grid"></div></div>
   <nav id="layerList"></nav>
 </main>
 
@@ -66,6 +66,7 @@
     <button id="surveyDone">Done</button>
   </div>
   <div id="palette"></div>
+  <button id="toolButton" aria-label="Drawing tools">✏️</button>
   <button id="paletteButton">Change palette</button>
   <button id="notesButton">Notes</button>
   <button id="replaceButton">Replace</button>
@@ -192,7 +193,7 @@
   #view3dPick button { margin-left: 8px; height: 30px; }
   table.materials td.name { cursor: pointer; }
   #gridArea { flex: 1; overflow: auto; padding: 6px; touch-action: pan-x pan-y; position: relative; }  /* we do our own pinch */
-  #toolButton { position: sticky; float: left; left: 0; bottom: 8px; margin-top: -52px; z-index: 1; min-width: 46px; height: 46px; border-radius: 23px; font-size: 20px; box-shadow: 0 2px 6px #0004; background: #fff; }
+  #toolButton { min-width: 46px; font-size: 17px; }
   .cell.mark { outline: 3px solid #e8508f; outline-offset: -3px; }
   .toolPick { display: block; width: 100%; text-align: left; margin: 6px 0; padding: 8px 10px; }
   .toolPick small { display: block; color: #57606a; font-weight: normal; }
@@ -3185,8 +3186,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.31 beta";
+  const APP_VERSION = "0.12.32 beta";
   const WHATS_NEW = [
+    "0.12.32: the ✏️ drawing tools button moved off the grid to the bottom bar, beside Change palette, so it no longer covers blocks.",
     "0.12.31: when a new version arrives in the background, a bar offers to update, so the app no longer stays on the old copy until it's closed twice.",
     "0.12.30: a new install opens with a Welcome screen that explains where to get the block pictures, with an Import button. Once they load, the Start here build and How to use open.",
     "0.12.29: Notes show Build tips made from the blocks a build uses (what falls, water and lava, wall pieces, stairs, doors, beds and more, with the layers). My builds shows each build's size and leaves out tags its whole group shares. Pale hanging moss and mangrove propagules are one palette entry each (hold for tip or hanging). Dark mode follows your phone. New installs open a Start here build to learn on.",
@@ -4122,7 +4124,7 @@
       ]],
       ["Along the bottom", [
         ["Palette", "Holds 18 blocks (two rows of 9, or three rows of 6 in survey mode). Double tap a slot to empty it, then tap its + to pick another."],
-        ["Drawing tools", "The round ✏️ button at the bottom-left of the grid picks a tool: pen (the usual tap), line, box, filled box, circle, filled circle, fill area, erase area, and copy and paste. Two-tap tools mark the first square in pink. Mirror while drawing copies every block to the other side of the grid (left and right, top and bottom, or both), turned to match. 3D shapes… adds a sphere, dome, cylinder, cone, pyramid or arch as new layers. Roofs, trees, gradients… adds a gable or hip roof of stairs over the grid, a simple tree, a gradient row (pasted where you tap), or sets up the Random mix tool for paths and worn floors. Picture to blocks… turns a picture into pixel art, lying flat (map art) or standing up, in wool, concrete, terracotta or any full blocks."],
+        ["Drawing tools", "The ✏️ button at the bottom, beside Change palette, picks a tool: pen (the usual tap), line, box, filled box, circle, filled circle, fill area, erase area, and copy and paste. Two-tap tools mark the first square in pink. Mirror while drawing copies every block to the other side of the grid (left and right, top and bottom, or both), turned to match. 3D shapes… adds a sphere, dome, cylinder, cone, pyramid or arch as new layers. Roofs, trees, gradients… adds a gable or hip roof of stairs over the grid, a simple tree, a gradient row (pasted where you tap), or sets up the Random mix tool for paths and worn floors. Picture to blocks… turns a picture into pixel art, lying flat (map art) or standing up, in wool, concrete, terracotta or any full blocks."],
         ["Big builds", "Builds can be up to 256 × 256 squares. The game loads only so much at once (Bedrock 64 × 384 × 64, Java 48 × 48 × 48, Java before 1.16 32 × 32 × 32), so bigger builds are saved in pieces: a Bedrock pack names each piece with x, y and z (how many blocks east, up and south of the build's north-west bottom corner it goes), and Java pieces come in a .zip with a list. .schem and .litematic files have no limit and are saved whole. Very big grids can be slow on a phone."],
         ["Change palette", "Every block, sorted into groups and A to Z. Type in the search box for one A to Z list. Import pack loads the resource pack .zip (no need to unzip). The pictures stay on this phone: the box under Import pack says which pack you use, can ask the phone to keep it safe, and checks whether Mojang has a newer one."],
         ["Structure block names", "Files shows the name a structure block loads for the build you're on (stokklaga:<name>). Tap Change to make it shorter. Pack builds use the game's own short names. In Export pack, tap a name to change it."],
