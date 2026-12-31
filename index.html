@@ -1274,10 +1274,10 @@
     element.dataset.block = key;
     if (id === "none") { element.style.backgroundImage = "none"; return; }
     const built = BEDS.includes(base);
-    if (base === "cauldron_inner" && shape === "lava" && lavaArt === null && source("lava_still")) return void loadLavaArt().then(() => paint(element, id, links));
+    if (base === "cauldron_inner" && shape === "lava" && lavaArt === null && textures.lava_still) loadLavaArt();   // drawn bright for now, redrawn when it arrives
     if (base === "cauldron_inner" && /^(water|lava|powder_snow)$/.test(shape)) return paintWithArt(element, plainId(id), "cauldron_inner", (pen, size) => {
       // the cauldron itself, with what it holds showing in its dark opening (Matthew, 2026-12-31); lava is the pack's own lava picture
-      const [r, g, b] = { water: [63, 118, 228], lava: [217, 100, 21], powder_snow: [248, 253, 253] }[shape];
+      const [r, g, b] = { water: [63, 118, 228], lava: [250, 150, 40], powder_snow: [248, 253, 253] }[shape];
       const top = Math.floor(size * 3 / 16), h = Math.ceil(size * 5 / 16);
       const img = pen.getImageData(0, top, size, h), d = img.data;
       let lava = null;
@@ -1469,8 +1469,11 @@
   let lavaArt = null;
   function loadLavaArt() {
     if (lavaArt && lavaArt.width) return Promise.resolve();
-    if (!source("lava_still")) return Promise.resolve();
-    return new Promise(done => { const p = new Image(); p.onload = () => { lavaArt = p; done(); }; p.onerror = () => { lavaArt = false; done(); }; p.src = source("lava_still"); });
+    // only the pack's own lava (not a guessed file name): the grid can be drawn before the saved pictures are read,
+    // and a failed guess used to stick, leaving lava flat on phones (Matthew, 2026-12-31)
+    if (!textures.lava_still || lavaArt === false) return Promise.resolve();
+    lavaArt = false;   // loading: don't start twice
+    return new Promise(done => { const p = new Image(); p.onload = () => { lavaArt = p; for (const k in made) if (/cauldron_inner~lava/.test(k)) delete made[k]; drawAll(); done(); }; p.onerror = () => done(); p.src = textures.lava_still; });
   }
   function loadFlameArt() {
     if (flameArt && flameArt.width) return Promise.resolve();
@@ -2630,6 +2633,7 @@
         hideProgress();
         await buildLectern().catch(() => {});
         for (const key in made) delete made[key];  // forget anything drawn before the pack arrived
+        if (lavaArt === false) lavaArt = null;
         drawAll();
         if (!got && !read("picturePack", null)) showPictureSetup();   // a new install: no pictures yet, so the grid would be blank
       }
@@ -3685,8 +3689,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.81 beta";
+  const APP_VERSION = "0.12.82 beta";
   const WHATS_NEW = [
+    "0.12.82: lava in cauldrons now really shows the pack's glowing lava on phones; before, it could stay flat orange when the app opened.",
     "0.12.81: lava in a cauldron on the grid glows brighter orange.",
     "0.12.80: bells in 3D are whole again: the top, sides and rim use the right parts of the pack's bell pictures, standing or hanging.",
     "0.12.79: a lava cauldron on the grid shows the pack's own bright lava in its opening.",
