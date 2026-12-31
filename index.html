@@ -3275,8 +3275,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.44 beta";
+  const APP_VERSION = "0.12.45 beta";
   const WHATS_NEW = [
+    "0.12.45: 3D fixes: nether wart, wheat, carrots, potatoes and beetroot use the game's crop shape (# instead of X); ice and glass are drawn farthest first and show no inside faces between two of the same block; spawners and vaults are see-through cages, so the blocks around them no longer show holes.",
     "0.12.44: wall banners in 3D hang at the game's height and size.",
     "0.12.43: monster spawners can be shown active: hold one for Inactive or Active (flames), on the grid and in 3D. The game has no setting for it, so files export it as a plain spawner.",
     "0.12.42: banners that hang on walls in the official packs (savanna villages, pillager outpost, End cities, woodland mansion) are now wall banners facing the right way. Add those packs again to update your copies.",
@@ -6624,7 +6625,7 @@
   // Blocks are drawn with the pack's own pictures; stairs, slabs, fences, panes, doors and plants get simple shapes.
   const VIEW_TILE = 64;    // each picture is copied into one big sheet at this size (64: model sheets like the straw bed keep their 1-pixel details)
   const CROSS = /^(exposed_|weathered_|oxidized_)?(copper_)?chain2$|_stage|_crop|sapling|^flower_|tallgrass|short_grass|tall_grass|dry_grass|fern|double_plant|deadbush|^mushroom_(red|brown)$|^reeds|bush|torch|petals|wildflowers|seagrass|^kelp|^web$|vine|waterlily|(?<!dirt_with_|mangrove_)roots|sprouts|fungus|azalea_plant|eyeblossom|torchflower|pitcher_crop|coral_(fan|plant)|^pointed_dripstone_(up|down)_|^sulfur_spike_(up|down)_|^icicle_(tip|tip_merge|frustrum|middle|base)$|propagule|pale_hanging_moss/;
-  const SEE_THROUGH = /glass|leaves|ice$|iron_bars|ladder|_stage|web|door|trapdoor|slime|honey/;
+  const SEE_THROUGH = /glass|leaves|ice$|iron_bars|ladder|_stage|web|door|trapdoor|slime|honey|spawner|^vault/;   // spawners and vaults are open cages
   const LIQUID = /^(water|lava)_/;
   let view = null;
 
@@ -7035,6 +7036,8 @@
     }
     else if (/^farmland|^grass_path/.test(base)) out.boxes.push(box(0, 0, 0, 1, 15 / 16, 1, faces));
     else if (LIQUID.test(base)) out.boxes.push({ ...box(0, 0, 0, 1, 14 / 16, 1, faces), liquid: true });
+    // crops (wheat, carrots, potatoes, beetroot, nether wart) use the game's crop model: four flat pictures in a # shape
+    else if (/^(wheat|carrots|potatoes|beetroots?|nether_wart)(_stage|$)|^(wheat|carrot|potato|beetroot)_stage/.test(base)) out.crosses.push({ tex: base, cx: 0.5, cz: 0.5, y0: -1 / 16, h: 1, hash: true });
     else if (CROSS.test(base) || (!isSolid(plain) && !shape)) out.crosses.push({ tex: base, cx: 0.5, cz: 0.5, y0: 0, h: 1 });
     else {
       const b = box(0, 0, 0, 1, 1, 1, faces);
@@ -7082,13 +7085,15 @@
       const slot = atlas.index[name] || 0;
       return [((slot % atlas.per) + 0.002 + u * 0.996) * T / W, (Math.floor(slot / atlas.per) + 0.002 + v * 0.996) * T / H];
     };
-    const cubeAt = new Set();
+    const cubeAt = new Set(), clearAt = new Map();
     const parts = [];
     for (const [key, id] of blocks.map) {
       const [x, y, z] = key.split(",").map(Number);
       const s = viewShapes(id, x, y, z, blocks.map);
       parts.push([x, y, z, s]);
       if (s.boxes.length === 1 && s.boxes[0].cube && focusMatch(id)) cubeAt.add(key);
+      // see-through full blocks (ice, glass): like the game, two of the same kind side by side show no face between them
+      else if (s.boxes.length === 1 && !s.boxes[0].cube && /glass|^ice$|^slime$|^honey_block/.test(id.split(/[~@]/)[0]) && focusMatch(id)) clearAt.set(key, id.split("@")[0]);
     }
     let dim = 1;
     const quad = (out, pts, uvs, shade, alpha = 1) => {
@@ -7106,7 +7111,9 @@
         const out = b.liquid || b.clear || !followed ? clear : solid, a = !followed ? 0.12 : b.liquid ? 0.75 : 1;
         const [x0, x1, y0, y1, z0, z1] = [x + b.x0, x + b.x1, Y + b.y0, Y + b.y1, z + b.z0, z + b.z1];
         const tex = side => b.front === side ? b.tex.front : (b.tex[side] || b.tex.side);
-        const hidden = (dx, dy, dz) => followed && b.cube && cubeAt.has(`${x + dx},${y + dy},${z + dz}`);
+        const mine = clearAt.get(`${x},${y},${z}`);
+        const hidden = (dx, dy, dz) => followed && (b.cube && cubeAt.has(`${x + dx},${y + dy},${z + dz}`)
+          || mine && (clearAt.get(`${x + dx},${y + dy},${z + dz}`) === mine || cubeAt.has(`${x + dx},${y + dy},${z + dz}`)));
         const U0 = (name, u0, v0, u1, v1) => [uvOf(name, u0, v0), uvOf(name, u1, v0), uvOf(name, u1, v1), uvOf(name, u0, v1)];
         // a mirrored box (a door with its hinge flipped) flips its side pictures left to right
         const U = (name, u0, v0, u1, v1, side) => side && b.mirror ? U0(name, 1 - u0, v0, 1 - u1, v1) : U0(name, u0, v0, u1, v1);
@@ -7133,6 +7140,13 @@
         const r = 0.45 * c.h, cx = x + c.cx, cz = z + c.cz, y0 = Y + c.y0, y1 = y0 + c.h;
         const tx = c.tx || 0, tz = c.tz || 0;   // a wall torch leans: its top sits further from the wall than its foot
         const uv = [uvOf(c.tex, 0, 0), uvOf(c.tex, 1, 0), uvOf(c.tex, 1, 1), uvOf(c.tex, 0, 1)];
+        if (c.hash) {   // the crop model: planes 4 pixels in from each side
+          for (const k of [-0.25, 0.25]) {
+            quad(solid, [[cx + k, y1, cz - 0.5], [cx + k, y1, cz + 0.5], [cx + k, y0, cz + 0.5], [cx + k, y0, cz - 0.5]], uv, 0.8);
+            quad(solid, [[cx - 0.5, y1, cz + k], [cx + 0.5, y1, cz + k], [cx + 0.5, y0, cz + k], [cx - 0.5, y0, cz + k]], uv, 0.9);
+          }
+          continue;
+        }
         quad(solid, [[cx - r + tx, y1, cz - r + tz], [cx + r + tx, y1, cz + r + tz], [cx + r, y0, cz + r], [cx - r, y0, cz - r]], uv, 0.9);
         quad(solid, [[cx - r + tx, y1, cz + r + tz], [cx + r + tx, y1, cz - r + tz], [cx + r, y0, cz - r], [cx - r, y0, cz + r]], uv, 0.9);
       }
@@ -7229,6 +7243,23 @@
       gl.drawArrays(mode, 0, data.length / 9);
     };
     run("solid", gl.TRIANGLES, 0.5, false);
+    // see-through faces (ice, glass, water, dimmed blocks) are drawn farthest first, so they blend in the right order
+    const c = view.mesh.clear, tris = c.length / 27;
+    if (tris > 1 && tris < 80000) {
+      const depth = new Float32Array(tris), order = new Uint32Array(tris);
+      for (let i = 0; i < tris; i++) {
+        const o = i * 27, x = (c[o] + c[o + 9] + c[o + 18]) / 3, y = (c[o + 1] + c[o + 10] + c[o + 19]) / 3, z = (c[o + 2] + c[o + 11] + c[o + 20]) / 3;
+        depth[i] = m[3] * x + m[7] * y + m[11] * z + m[15]; order[i] = i;
+      }
+      order.sort((p, q) => depth[q] - depth[p]);
+      let moved = false;
+      for (let i = 0; i < tris; i++) if (order[i] !== i) { moved = true; break; }
+      if (moved) {
+        const sorted = new Float32Array(c.length);
+        for (let i = 0; i < tris; i++) sorted.set(c.subarray(order[i] * 27, order[i] * 27 + 27), i * 27);
+        view.mesh.clear = sorted; view.dirty.clear = true;
+      }
+    }
     run("clear", gl.TRIANGLES, 0.01, true);
     run("lines", gl.LINES, 0.01, true);
     if (view.mesh.pick) { gl.disable(gl.DEPTH_TEST); run("pick", gl.LINES, 0.01, true); gl.enable(gl.DEPTH_TEST); }
