@@ -208,6 +208,8 @@
   #grid.tight .edge:nth-child(5n+1):not(.side), #grid.tight .edge.side.fifth { color: #57606a; }
   .cell { position: relative; aspect-ratio: 1; background: #e7eef4; touch-action: manipulation; }
   .cell div { position: absolute; inset: 0; background-size: cover; image-rendering: pixelated; }
+  .cell.wet::after { content: "W"; position: absolute; inset: 0; background-image: var(--water); background-size: cover; image-rendering: pixelated; opacity: 0.5; pointer-events: none;
+    color: #fff; font: bold 10px system-ui, sans-serif; display: flex; align-items: flex-end; justify-content: flex-end; padding: 0 2px; text-shadow: 0 0 2px #000; }
 
   /* ----- Build book (printing) ----- */
   #printBook { display: none; }
@@ -855,6 +857,7 @@
     if (/_sign$/.test(id) && !/hanging/.test(id) && NEW_ITEMS[id]) return [`${id}~wallsign`];
     if (HEADS[id]) return [`${id}~wallhead`];   // a head on a wall
     if (isLogSide(id)) return [`${id}~sidelog`, `${id}~wood`];
+    if (PILLAR_SIDES.test(id)) return [`${id}~sidelog`];
     // Snow on the ground: snow~carpet is 1 layer, snow~layers2 to snow~layers8 are 2 to 8 layers (hold a placed one to pick)
     if (id === "snow") return [...packShapes(id), "snow~carpet"];
     return packShapes(id);
@@ -873,6 +876,13 @@
   };
   // Log and stem sides: they also come as wood, with bark on all six sides
   const isLogSide = id => /( log| stem)$/.test(niceName(id)) && !/mushroom|melon|pumpkin|_top$|petals|wildflowers|leaf_litter|dripleaf|^stripped_poplar_side_log$/.test(id);
+  // Other blocks with an end and a side that can lie down, like logs (the game's pillar_axis)
+  const PILLAR_SIDES = /^(hay_block_side|bone_block_side|basalt_side|polished_basalt_side|bamboo_block|stripped_bamboo_block|deepslate|(ochre|verdant|pearlescent)_froglight_side|purpur_pillar|quartz_block_lines|muddy_mangrove_roots_side|calcite_pillar_side)$/;
+  const isPillar = id => isLogSide(id) || PILLAR_SIDES.test(id);
+  // Waterlogged: a setting, not a block. layer.wet = { square: the block it was set on }; it only counts while that block is still there.
+  const WATERLOGGABLE = /stairs$|slab\d?$|fence$|_wall$|pane$|iron_bars|trapdoor$|sign$|lantern$|chain$|chest$|campfire$|^ladder$|rail$|candle$|coral(?!_block)|_bars$|sea_pickle|copper_golem_statue|leaves|scaffolding|lightning_rod|pointed_dripstone|amethyst|sculk_(sensor|shrieker|vein)|dripleaf|mangrove_roots$|decorated_pot|hanging_roots|glow_lichen|conduit|copper_grate|heavy_core|mangrove_propagule|^barrier$|light_block|^shelf|_shelf$|^vault$|trial_spawner|^bell$|^lectern$|^grindstone$|^end_rod$|^lever$|^tripwire_hook$|^trip_wire$|^hopper$|^big_dripleaf/;
+  const canBeWet = id => { try { const g = bedrockName(id); return !!g && WATERLOGGABLE.test(g) && !/double_slab|fence_gate/.test(g); } catch (e) { return false; } };
+  const isWet = (layer, i) => !!(layer.wet && layer.wet[i] && layer.wet[i] === plainId(layer.cells[i]).split("~")[0]);
   const logTop = id => [id + "_top", id.replace(/_side$/, "_top")].find(name => textures[name]);
   // Pictures some shapes need besides their own, loaded once
   const ART = {};
@@ -1331,7 +1341,7 @@
       writeCode(pen, `${turn >> 1 & 1}`, size * 0.78, size * 0.42, size, !!(turn & 1));   // flipped doors are mirrored, so mirror the digit too
     });
     // an upright log seen from the top on the grid shows its cut end (the palette keeps the bark, so it's easy to find)
-    if (!shape && !built) element.style.backgroundImage = `url("${source((isLogSide(base) && element.closest("#grid, .bookGrid") && logTop(base)) || base)}")`;
+    if (!shape && !built) element.style.backgroundImage = `url("${source((isPillar(base) && element.closest("#grid, .bookGrid") && logTop(base)) || base)}")`;
     else if (made[key]) element.style.backgroundImage = `url("${made[key]}")`;
     else {
       element.style.backgroundImage = "none";
@@ -2249,6 +2259,7 @@
     for (const c of BANNER_COLORS) if (textures[`spare/items/${c}_cushion`]) textures[c + "_cushion"] = textures[`spare/items/${c}_cushion`];
     if (textures["spare/items/armor_stand"]) textures.armor_stand = textures["spare/items/armor_stand"];
     if (textures["spare/items/end_crystal"]) textures.end_crystal = textures["spare/items/end_crystal"];
+    if (textures.water_still) document.documentElement.style.setProperty("--water", `url("${textures.water_still}")`);   // drawn over waterlogged squares
     if (textures["spare/items/minecart_chest"]) textures.chest_minecart = textures["spare/items/minecart_chest"];
     if (textures.chest_minecart && textures.rail_normal) try {   // a cart standing on a rail: the rail, with the cart on top
       const [rail, cart] = [await picture(textures.rail_normal), await picture(textures.chest_minecart)];
@@ -2778,6 +2789,8 @@
     if (/^shelf_mushroom_(small|large)$/.test(plain) && !quiet) return shelfMenu(i);
     if (SWAPS.some(g => g.some(([x]) => x === plain)) && !quiet) return swapMenu(i);
     if (!quiet && placements(plain)) return placementMenu(i);
+    if (!quiet && canBeWet(plain)) return blockMenu(i, id => `${shopName(plainId(id))}: ${isWet(layer, i) ? "waterlogged" : "dry"}.`,
+      turnable(plain) || SIXTEEN(plain) ? [[{ text: "↻ Turn", apply: (layer, at) => rotate(at, true) }]] : []);
     if (SIXTEEN(plain)) {   // one step of 16 (22.5 degrees) clockwise
       const next = ((Number(turn) || 0) + 1) % 16;
       layer.cells[i] = next ? `${plain}@${next}` : plain;
@@ -2813,6 +2826,10 @@
       title.textContent = describe(layer.cells[i]);
       buttons.forEach(([button, option]) => button.classList.toggle("picked", !!(option.on && option.on(layer.cells[i]))));
     };
+    if (canBeWet(layer.cells[i])) rows = [...rows, [[false, "Dry"], [true, "Waterlogged (W)"]].map(([wet, text]) => ({ text, on: () => isWet(layer, i) === wet, apply: (layer, at) => {
+      if (wet) layer.wet = { ...layer.wet, [at]: plainId(layer.cells[at]).split("~")[0] };
+      else if (layer.wet) delete layer.wet[at];
+    } }))];
     rows.forEach(row => {
       const bar = make("div", "bar", box);
       row.forEach(option => {
@@ -2873,7 +2890,7 @@
     if (FACING[b] && ["", "facingdown", "sideways"].includes(sh)) return [["", "Facing up"], ["facingdown", "Facing down"], ["sideways", "Sideways"]];
     if (/_sign$/.test(b) && !/hanging/.test(b) && NEW_ITEMS[b] && (sh === "" || sh === "wallsign")) return [["", "Standing"], ["wallsign", "On a wall"]];
     if (HEADS[b] && (sh === "" || sh === "wallhead")) return [["", "On the floor"], ["wallhead", "On a wall"]];
-    if (isLogSide(b) && (sh === "" || sh === "sidelog")) return [["", "Upright"], ["sidelog", "Lying down"]];
+    if (isPillar(b) && (sh === "" || sh === "sidelog")) return [["", "Upright"], ["sidelog", "Lying down"]];
     if (LANTERN.test(b) && (sh === "" || sh === "hanging")) return [["", "Standing"], ["hanging", "Hanging"]];
     if (b === "grindstone_side" && ["", "wallmount", "hanging"].includes(sh)) return [["", "On the floor (0)"], ["wallmount", "On a wall (1)"], ["hanging", "On the ceiling (2)"]];
     if (b === "end_crystal" && (sh === "" || sh === "nobase")) return [["", "With its base (0)"], ["nobase", "No base (1)"]];
@@ -3167,6 +3184,7 @@
 
   function drawCell(i) {
     const here = build.layers[current].cells[i];
+    cells[i].top.parentNode.classList.toggle("wet", isWet(build.layers[current], i));
     paint(cells[i].top, here, linksFor(build.layers[current], i));
     const half = waiting && waiting.item === selected && here === "none" &&
       waiting.cells === build.layers[current].cells && waiting.at === i;
@@ -3400,8 +3418,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.52 beta";
+  const APP_VERSION = "0.12.53 beta";
   const WHATS_NEW = [
+    "0.12.53: rails lie flat in 3D and curve to join each other and carts. Hay bales, bone blocks, basalt, purpur and quartz pillars, froglights, deepslate and bamboo blocks can lie on their side (hold: Upright or Lying down). Blocks that can hold water have Dry or Waterlogged in the hold menu, shown with a W, and kept in Bedrock and Java files. Imported worn anvils are listed in the notes.",
     "0.12.52: new blocks that the game counts as things: cushions (16 colors), armor stands (turn 16 ways), copper golem statues (4 ages; hold for the pose, codes 0 to 3), End crystals (hold: with or without the base) and minecarts with a chest (hold: on their own or on a rail). Bedrock and Java files save them as entities. Banners in 3D use the game's smooth banner cloth instead of wool, and there is an ominous banner. The packs now draw them: camp cushions, the taiga armorer's armor stands, ominous banners on pillager outposts, End crystals on the pillars and a mineshaft cart.",
     "0.12.51: when an official pack you added has been improved, StokkLaga offers to update your copies when it opens. Trial chamber red candles are lit, and one savanna weaponsmith grindstone hangs on a wall, as in the game files. Bushes are green like grass (0.12.48).",
     "0.12.50: the grindstone picture on the grid and in the palette looks like the wiki's: the wheel's side, the pivot in the middle and the leg running down from it.",
@@ -4081,6 +4100,7 @@
       layer.cells.forEach((id, at) => { next[where(at)] = reshapeCell(id, how); });
       layer.cells = next;
       layer.pairs = Object.fromEntries(Object.entries(layer.pairs || {}).map(([head, foot]) => [where(Number(head)), where(foot)]));
+      if (layer.wet) layer.wet = Object.fromEntries(Object.entries(layer.wet).map(([at, b]) => [where(Number(at)), b]));
       delete layer.lastBed;
     });
     build.columns = nw;
@@ -5256,6 +5276,7 @@
     const AIR = 0;
     palette.push({ name: "minecraft:air", states: {} }); keys.set("air", 0);
     const blocks = new Int32Array(w * h * d).fill(AIR);
+    const wet = new Map();   // square -> water, for waterlogged blocks
     const pots = [], lecterns = [], banners = [], skulls = [], beds = [], entities = [];   // flower pots keep their plant, and lecterns their book, in the block's extra data
     stack.forEach((layer, y) => layer.cells.forEach((id, i) => {
       if (id === "none") return;
@@ -5272,6 +5293,10 @@
       if (!keys.has(key)) { keys.set(key, palette.length); palette.push({ name: "minecraft:" + game, states }); }
       const x = i % w, z = Math.floor(i / w);
       blocks[(x * h + y) * d + z] = keys.get(key);       // x outermost, then y, then z
+      if (isWet(layer, i) && canBeWet(id)) {               // waterlogged: still water in the second layer of the same square
+        if (!keys.has("water")) { keys.set("water", palette.length); palette.push({ name: "minecraft:water", states: { liquid_depth: { type: "i", value: 0 } } }); }
+        wet.set((x * h + y) * d + z, keys.get("water"));
+      }
       const [base, shape] = plainId(id).split("~");
       const plantGame = shape === "potted" ? bedrockName(base) : null;
       if (plantGame) pots.push({ at: (x * h + y) * d + z, x, y, z, name: "minecraft:" + plantGame, states: bedrockStates(plantGame, base, layer, i, w) });
@@ -5291,7 +5316,7 @@
     n.tag(10, "structure");
       n.tag(9, "block_indices"); n.byte(9); n.int(2);
         n.byte(3); n.int(blocks.length); blocks.forEach(b => n.int(b));
-        n.byte(3); n.int(blocks.length); blocks.forEach(() => n.int(-1));   // second layer (water inside blocks): empty
+        n.byte(3); n.int(blocks.length); blocks.forEach((b, at) => n.int(wet.has(at) ? wet.get(at) : -1));   // second layer: water inside waterlogged blocks
       n.tag(9, "entities"); n.byte(10); n.int(entities.length);
       entities.forEach((e, k) => {   // armor stands and cushions, standing in the middle of their square
         n.tag(8, "identifier"); n.string("minecraft:" + e.kind);
@@ -5589,8 +5614,11 @@
       if (here && !/(^|:)air$/.test(here.name) && !onRail) continue;
       list.push(entityEntry(kind, (e.Rotation || [])[0] || 0, kind === "cushion" ? BANNER_COLORS[(Number(e.Variant) || 0) & 15] : null, { onrail: onRail })); indices[i] = list.length - 1;
     }
+    // the second layer holds water inside waterlogged blocks
+    const second = data.structure.block_indices[1] || [], pal = data.structure.palette.default.block_palette;
+    const wetAt = (x, y, z) => { const k = second[(x * h + y) * d + z]; return k >= 0 && pal[k] && /(^|:)(flowing_)?water$/.test(pal[k].name); };
     blocksToBuild(file.name.replace(/\.mcstructure$/i, ""), "Imported .mcstructure", w, h, d,
-      list, (x, y, z) => indices[(x * h + y) * d + z]);
+      list, (x, y, z) => indices[(x * h + y) * d + z], wetAt);
   }
   // An entity as a palette entry for the import: its turn and color ride along as hidden settings
   function entityEntry(kind, yaw, color, more = {}) {
@@ -5703,6 +5731,10 @@
       // the end picture standing up, the side lying down
       const pillar = /^(bone_block|basalt|polished_basalt|purpur_pillar)$/.test(game) ? game : null;
       const pillarSide = pillar && [pillar + "_side", pillar].find(have);
+      // newer ones keep one palette entry: upright is the side picture (the grid shows its end), lying down is ~sidelog
+      const lying = /^(hay_block|bamboo_block|stripped_bamboo_block|deepslate|(ochre|verdant|pearlescent)_froglight|quartz_pillar|muddy_mangrove_roots|calcite_pillar)$/.test(game)
+        && [game === "quartz_pillar" ? "quartz_block_lines" : null, game + "_side", game].find(n => n && have(n));
+      if (lying) return !s.pillar_axis || s.pillar_axis === "y" ? lying : s.pillar_axis === "x" ? lying + "~sidelog@1" : lying + "~sidelog";
       if (pillarSide) {
         const axis = s.pillar_axis || "y";
         return axis === "y" && have(pillar + "_top") ? pillar + "_top" : axis === "x" ? pillarSide + "~sidelog@1" : pillarSide + "~sidelog";
@@ -5882,20 +5914,24 @@
   }
 
   // Any block grid -> a new build. list: the game's blocks as { name, states }; at(x, y, z): index into list, or -1
-  function blocksToBuild(title, tag, w, h, d, list, at) {
+  function blocksToBuild(title, tag, w, h, d, list, at, wetAt) {
     if (w > MAX_SIDE || d > MAX_SIDE) return tell(`That structure is ${w} × ${d} blocks across. StokkLaga builds go up to ${MAX_SIDE} × ${MAX_SIDE}.`);
     const { pick: pickOne, missing } = bedrockPicker();
     const pick = list.map(b => b ? pickOne(b) : "none");
-    const layers = [];
+    const layers = [], anvils = [];
     for (let y = 0; y < h; y++) {
-      const cells = new Array(w * d).fill("none");
+      const cells = new Array(w * d).fill("none"), wet = {};
       for (let x = 0; x < w; x++) for (let z = 0; z < d; z++) {
         const b = at(x, y, z);
         if (b >= 0 && b < pick.length) cells[z * w + x] = pick[b];
+        const worn = list[b] && /(chipped|damaged)_anvil$/.exec(list[b].name || "");   // damage isn't drawn: say so in the notes
+        if (worn) anvils.push(`${worn[1]} at layer ${y}, column ${x + 1}, row ${z + 1}`);
+        const id = cells[z * w + x];
+        if (id !== "none" && canBeWet(id) && ((list[b] && list[b].states && list[b].states.stokklaga_wet) || (wetAt && wetAt(x, y, z)))) wet[z * w + x] = plainId(id).split("~")[0];
       }
-      const last = layers[layers.length - 1];
-      if (last && last.cells.join() === cells.join()) last.repeat++;
-      else layers.push({ repeat: 1, cells });
+      const last = layers[layers.length - 1], hasWet = Object.keys(wet).length > 0;
+      if (last && last.cells.join() === cells.join() && JSON.stringify(last.wet || {}) === JSON.stringify(wet)) last.repeat++;
+      else layers.push({ repeat: 1, cells, ...(hasWet ? { wet } : {}) });
     }
     // Old files keep a door's hinge only in its top half: give the bottom half the same hinge
     layers.forEach((layer, k) => {
@@ -5909,7 +5945,8 @@
     while (layers.length > 1 && layers[layers.length - 1].cells.every(c => c === "none")) layers.pop();   // empty air on top
     while (layers.length > 1 && layers[0].cells.every(c => c === "none")) layers.shift();                  // and below
     const used = [...new Set(layers.flatMap(l => l.cells))].filter(c => c !== "none");
-    restore(JSON.stringify({ app: "blueprint", builds: { [title]: { columns: w, rows: d, layers, tags: [tag] } }, palette: used }));
+    const notes = anvils.length ? `Worn anvils, drawn as plain anvils: ${anvils.slice(0, 40).join("; ")}${anvils.length > 40 ? "; and more" : ""}.` : undefined;
+    restore(JSON.stringify({ app: "blueprint", builds: { [title]: { columns: w, rows: d, layers, tags: [tag], ...(notes ? { notes } : {}) } }, palette: used }));
     if (missing.size) setTimeout(() => tell(`${missing.size} kind${missing.size > 1 ? "s" : ""} of block had no match here and were left empty: ${[...missing].sort().join(", ")}.`), 50);
   }
 
@@ -5937,6 +5974,7 @@
   function javaToBedrock(javaName, props = {}) {
     let name = javaName.replace(/^minecraft:/, "");
     const p = props, states = {};
+    if (String(p.waterlogged) === "true") Object.defineProperty(states, "stokklaga_wet", { value: true, enumerable: false });   // kept as a setting
     if (/_wall_(head|skull)$/.test(name)) {   // a head on a wall: Bedrock keeps one block and says which way it faces
       name = name.replace("_wall_", "_");
       states.facing_direction = { north: 2, south: 3, west: 4, east: 5 }[p.facing] ?? 3;
@@ -6393,6 +6431,7 @@
         const plant = bedrockToJava(bedrockName(base), bedrockStates(bedrockName(base), base, layer, i, w));
         if (plant) java = { name: "minecraft:potted_" + plant.name.replace(/^minecraft:/, ""), props: {} };
       }
+      if (isWet(layer, i) && canBeWet(id)) java = { ...java, props: { ...java.props, waterlogged: "true" } };
       const key = javaStateText(java);
       if (!keys.has(key)) { keys.set(key, states.length); states.push(java); }
       cells[(y * d + Math.floor(i / w)) * w + (i % w)] = keys.get(key);
@@ -7109,6 +7148,13 @@
       // the game's wall banner model at 2/3 size: bar 0.77 to 0.85 up its block, cloth 20 by 40 pixels hanging to 0.9 below it
       out.boxes.push(turnBox(box(1 / 12, 0.77, 0.02, 11 / 12, 0.85, 0.1, bar), turn & 3));
       out.quads.push(...bannerQuads(base, [16 / 12, -14.4, 1.6], [176 / 12, 12.32, 2.24], turn & 3));
+    }
+    else if (!shape && isRail(base)) {   // a rail lies flat, its picture turned to join the rails (and carts on rails) beside it, like on the grid
+      const joins = c => !!c && (isRail(c) || plainId(c) === "chest_minecart~onrail");
+      const n = SIDES.reduce((bits, [dx, dz], side) => joins(at(dx, dz)) ? bits | (1 << side) : bits, 0);
+      const links = railShape(n, base === "rail_normal");
+      const spin = links === 10 ? 90 : ({ 6: 0, 12: 90, 9: 180, 3: 270 })[links] || 0;
+      out.quads = modelQuads([[[0, 0, 0], [16, 1, 16], null, { u: [[0, 0, 16, 16], railArt(base, links), spin] }]], 0);
     }
     else if (base === "end_rod" && (shape === "facingdown" || shape === "sideways") && JAVA_MODELS.end_rod) {
       // the upright rod, flipped upside down, or laid on its side pointing north and then turned (0 north, 1 east, 2 south, 3 west)
@@ -8006,6 +8052,7 @@
       for (let r = 0; r < build.rows; r++) for (let c = 0; c < build.columns; c++) next[r * w + c] = layer.cells[r * build.columns + c];
       const moved = at => Math.floor(at / build.columns) * w + at % build.columns;
       layer.pairs = Object.fromEntries(Object.entries(layer.pairs || {}).map(([h, f]) => [moved(Number(h)), moved(f)]));
+      if (layer.wet) layer.wet = Object.fromEntries(Object.entries(layer.wet).map(([at, b]) => [moved(Number(at)), b]));
       layer.cells = next;
     });
     build.columns = w; build.rows = d;
@@ -8400,6 +8447,7 @@
       layer.pairs = Object.fromEntries(Object.entries(layer.pairs || {})
         .map(([head, foot]) => [moved(Number(head)), moved(foot)])
         .filter(([head, foot]) => head >= 0 && foot >= 0));
+      if (layer.wet) layer.wet = Object.fromEntries(Object.entries(layer.wet).map(([at, b]) => [moved(Number(at)), b]).filter(([at]) => at >= 0));
       delete layer.lastBed;
       layer.cells = next;
     });
@@ -8414,6 +8462,7 @@
     if (copy) {
       layer.cells = build.layers[current].cells.slice();
       layer.pairs = { ...build.layers[current].pairs };
+      if (build.layers[current].wet) layer.wet = { ...build.layers[current].wet };
     }
     if (addWhere === "alt") {
       // an alt goes after its main layer and that layer's other alts, at the same height
