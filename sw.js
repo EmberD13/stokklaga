@@ -1,6 +1,6 @@
 // StokkLaga offline helper: keeps a copy of the app so it opens without internet.
 // It shows the saved copy at once, and fetches a fresh one in the background for next time.
-const CACHE = "stokklaga-v0.12.40";
+const CACHE = "stokklaga-v0.12.41";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES.map(f => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));
