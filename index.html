@@ -877,7 +877,7 @@
   // Log and stem sides: they also come as wood, with bark on all six sides
   const isLogSide = id => /( log| stem)$/.test(niceName(id)) && !/mushroom|melon|pumpkin|_top$|petals|wildflowers|leaf_litter|dripleaf|^stripped_poplar_side_log$/.test(id);
   // Other blocks with an end and a side that can lie down, like logs (the game's pillar_axis)
-  const PILLAR_SIDES = /^(hay_block_side|bone_block_side|basalt_side|polished_basalt_side|bamboo_block|stripped_bamboo_block|deepslate|(ochre|verdant|pearlescent)_froglight_side|purpur_pillar|quartz_block_lines|muddy_mangrove_roots_side|calcite_pillar_side)$/;
+  const PILLAR_SIDES = /^(hay_block_side|bone_block_side|basalt_side|polished_basalt_side|bamboo_block|stripped_bamboo_block|deepslate|(ochre|verdant|pearlescent)_froglight_side|purpur_pillar|quartz_block_lines|muddy_mangrove_roots_side|calcite_pillar_side|creaking_heart_side_(active|dormant|inactive))$/;
   const isPillar = id => isLogSide(id) || PILLAR_SIDES.test(id);
   // Waterlogged: a setting, not a block. layer.wet = { square: the block it was set on }; it only counts while that block is still there.
   const WATERLOGGABLE = /stairs$|slab\d?$|fence$|_wall$|pane$|iron_bars|trapdoor$|sign$|lantern$|chain$|chest$|campfire$|^ladder$|rail$|candle$|coral(?!_block)|_bars$|sea_pickle|copper_golem_statue|leaves|scaffolding|lightning_rod|pointed_dripstone|sulfur_spike|amethyst|sculk_(sensor|shrieker|vein)|dripleaf|mangrove_roots$|decorated_pot|hanging_roots|glow_lichen|conduit|copper_grate|heavy_core|mangrove_propagule|^barrier$|light_block|^shelf|_shelf$|^vault$|trial_spawner|^bell$|^lectern$|^grindstone$|^end_rod$|^lever$|^tripwire_hook$|^trip_wire$|^hopper$|^big_dripleaf/;
@@ -1245,6 +1245,12 @@
     if (isDoor(id) || isDoorTop(id)) element.style.transform = turn & 1 ? "scaleX(-1)" : "";   // hinge on the other side
     if (isChest(id) && (links === 1 || links === 2)) return paintChestHalf(element, id, links);
     let [base, shape] = plainId(id).split("~");
+    if (/^creaking_heart_(top|side)_/.test(base) && element.closest("#grid, .bookGrid")) {   // its state as a code: 0 off, 1 dormant, 2 awake
+      const code = /_active$/.test(base) ? "2" : /_dormant$/.test(base) ? "1" : "0";
+      return paintWithArt(element, `${base}|${shape || ""}|ch`, base, (pen, size) => writeCode(pen, code, size / 2, size * 0.62, size, false));
+    }
+    // seen from above, like the rest of the grid (a workstation keeps its front: that's the side that matters)
+    if (!shape && ICON_TOP[base] && textures[ICON_TOP[base]]) { element.dataset.block = id; element.style.backgroundImage = `url("${source(ICON_TOP[base])}")`; return; }
     if (shape === "button") { if (turn) shape = "wallbutton"; }
     else if (torch) shape = turn ? "onwall" : "onfloor";
     else if (!shape && /^(\w+_)?candle(_lit)?$/.test(base)) shape = "amount1";   // packs store a single candle without "~amount1"
@@ -2792,6 +2798,7 @@
     if (/^bell_side(~hanging)?$/.test(plain) && !quiet) return bellMenu(i);
     if (spikeParts(plain) && !quiet) return spikeMenu(i);
     if (/^shelf_mushroom_(small|large)$/.test(plain) && !quiet) return shelfMenu(i);
+    if (/^creaking_heart_(top|side)_/.test(plain) && !quiet) return creakingMenu(i);
     if (SWAPS.some(g => g.some(([x]) => x === plain)) && !quiet) return swapMenu(i);
     if (!quiet && placements(plain)) return placementMenu(i);
     if (!quiet && canBeWet(plain)) return blockMenu(i, id => `${shopName(plainId(id))}: ${isWet(layer, i) ? "waterlogged" : "dry"}.`,
@@ -2896,6 +2903,8 @@
     if (FACING[b] && ["", "facingdown", "sideways"].includes(sh)) return [["", "Facing up"], ["facingdown", "Facing down"], ["sideways", "Sideways"]];
     if (/_sign$/.test(b) && !/hanging/.test(b) && NEW_ITEMS[b] && (sh === "" || sh === "wallsign")) return [["", "Standing"], ["wallsign", "On a wall"]];
     if (HEADS[b] && (sh === "" || sh === "wallhead")) return [["", "On the floor"], ["wallhead", "On a wall"]];
+    const pair = pillarPair(plainId(id));
+    if (pair) return [["=" + pair.top, "Upright"], ["=" + pair.side + "~sidelog", "Lying down"]];
     if (isPillar(b) && (sh === "" || sh === "sidelog")) return [["", "Upright"], ["sidelog", "Lying down"]];
     if (LANTERN.test(b) && (sh === "" || sh === "hanging")) return [["", "Standing"], ["hanging", "Hanging"]];
     if (b === "grindstone_side" && ["", "wallmount", "hanging"].includes(sh)) return [["", "On the floor (0)"], ["wallmount", "On a wall (1)"], ["hanging", "On the ceiling (2)"]];
@@ -2910,6 +2919,12 @@
   }
   // The one palette entry a placement variant belongs to (old palettes still hold top slabs, wall signs, hanging bells...)
   function paletteEntry(id) {
+    id = sameBlock(id);
+    if (/^creaking_heart_/.test(plainId(id))) return "creaking_heart_top_inactive";
+    const pair = pillarPair(plainId(id));
+    if (pair) id = pair.top;
+    const swap = SWAPS.find(g => g.some(([x]) => x === plainId(id)));
+    if (swap) return swap[0][0];
     const plain = plainId(id), [b, sh] = plain.split("~");
     if (plain === "bell_side~hanging") return "bell_side";
     if (/^grindstone_side~(hanging|wallmount)$/.test(plain)) return "grindstone_side";
@@ -2932,12 +2947,13 @@
       return turnable(id) && t ? `${id}@${t}` : id;
     };
     blockMenu(i, id => {
-      const list = placements(id) || [], pick = list.find(([x]) => x === shapeOf(id));
-      const name = niceName(list[0] && list[0][0] ? `${baseOf(id)}~${list[0][0]}` : baseOf(id)).replace(/ \((facing up|on|\d+|\d ticks?|compare)\)$/i, "");
+      const list = placements(id) || [], pick = list.find(([x]) => x[0] === "=" ? x.slice(1) === plainId(id) : x === shapeOf(id));
+      const name = niceName(list[0] && list[0][0] ? (list[0][0][0] === "=" ? list[0][0].slice(1) : `${baseOf(id)}~${list[0][0]}`) : baseOf(id)).replace(/ \((facing up|on|\d+|\d ticks?|compare)\)$/i, "");
       return `${name}: ${pick ? pick[1].toLowerCase() : ""}.` + (turnable(plainId(id)) ? " ↻ Turn points it; the grid shows the way." : "");
     }, [
-      placements(build.layers[current].cells[i]).map(([shape, text]) => ({ text, on: id => shapeOf(id) === shape, apply: (layer, at) => {
+      placements(build.layers[current].cells[i]).map(([shape, text]) => ({ text, on: id => shape[0] === "=" ? plainId(id) === shape.slice(1) : shapeOf(id) === shape, apply: (layer, at) => {
         const old = layer.cells[at], t = turnOf(old), was16 = SIXTEEN(plainId(old));
+        if (shape[0] === "=") { const to = shape.slice(1); layer.cells[at] = turnable(to) && t ? `${to}@${t & 3}` : to; return; }
         let next = put(baseOf(old), shape, 0);
         const is16 = SIXTEEN(plainId(next));
         const nt = was16 === is16 ? t : is16 ? (t & 3) * 4 : Math.round(t / 4) & 3;
@@ -2978,15 +2994,86 @@
     [["campfire_log_lit", "Lit"], ["campfire_log", "Out"]],
     [["soul_campfire_log_lit", "Lit"], ["soul_campfire_log", "Out"]],
     [["mob_spawner", "Inactive"], ["mob_spawner_active", "Active (flames)"]],
+    // one block in the game, its states as pictures (Matthew, 2026-12-31: fewer palette entries, states in the hold menu)
+    [["furnace_front_off", "Unlit"], ["furnace_front_on", "Lit"]],
+    [["smoker_front_off", "Unlit"], ["smoker_front_on", "Lit"]],
+    [["blast_furnace_front_off", "Unlit"], ["blast_furnace_front_on", "Lit"]],
+    [["redstone_lamp_off", "Off"], ["redstone_lamp_on", "On"]],
+    [["redstone_torch_on", "On"], ["redstone_torch_off", "Off"]],
+    [["copper_bulb", "Off"], ["copper_bulb_lit", "Lit"]],
+    [["exposed_copper_bulb", "Off"], ["exposed_copper_bulb_lit", "Lit"]],
+    [["weathered_copper_bulb", "Off"], ["weathered_copper_bulb_lit", "Lit"]],
+    [["oxidized_copper_bulb", "Off"], ["oxidized_copper_bulb_lit", "Lit"]],
+    [["bee_nest_front", "Empty"], ["bee_nest_front_honey", "Full of honey"]],
+    [["beehive_front", "Empty"], ["beehive_front_honey", "Full of honey"]],
+    [["barrel_top", "Closed"], ["barrel_top_open", "Open"]],
+    [["farmland_wet", "Wet"], ["farmland_dry", "Dry"]],
+    [["composter_side", "Empty"], ["compost", "Filling"], ["compost_ready", "Ready"]],
+    [["chiseled_bookshelf_side", "Empty"], ["chiseled_bookshelf_occupied", "With books"]],
+    [["chorus_flower", "Alive"], ["chorus_flower_dead", "Dead"]],
+    [["cauldron_inner", "Empty"], ["cauldron_inner~water", "Water"], ["cauldron_inner~lava", "Lava"], ["cauldron_inner~powder_snow", "Powder snow"]],
+    [["cave_vines_body", "Body"], ["cave_vines_head", "Tip"], ["cave_vines_body_berries", "Body with berries"], ["cave_vines_head_berries", "Tip with berries"]],
+    [["weeping_vines_plant", "Body"], ["weeping_vines", "Tip"]],
+    [["melon_stem_disconnected", "Growing"], ["melon_stem_connected", "Joined to a melon"]],
+    [["pumpkin_stem_disconnected", "Growing"], ["pumpkin_stem_connected", "Joined to a pumpkin"]],
+    [["water_still", "Still"], ["water_flow", "Flowing"]],
+    [["lava_still", "Still"], ["lava_flow", "Flowing"]],
+    [["sniffer_egg_not_cracked_south", "Not cracked"], ["sniffer_egg_slightly_cracked_south", "Slightly cracked"], ["sniffer_egg_very_cracked_south", "Very cracked"]],
+    [["structure_block", "Save"], ["structure_block_load", "Load"], ["structure_block_corner", "Corner"], ["structure_block_data", "Data"], ["structure_block_export", "Export"]],
+    [["lectern", "No book"], ["lectern~book", "With a book"]],
+    [["daylight_detector_top", "Normal"], ["daylight_detector_inverted_top", "Inverted"]],
   ];
+  const ICON_TOP = { ancient_debris_side: "ancient_debris_top", cactus_side: "cactus_top", cake_side: "cake_top", honey_side: "honey_top",
+    jukebox_side: "jukebox_top", lodestone_side: "lodestone_top", melon_side: "melon_top", pumpkin_side: "pumpkin_top", scaffolding_side: "scaffolding_top",
+    sculk_catalyst_side: "sculk_catalyst_top", sculk_sensor_side: "sculk_sensor_top", sculk_shrieker_side: "sculk_shrieker_top", target_side: "target_top",
+    tnt_side: "tnt_top", mangrove_roots_side: "mangrove_roots_top" };
+  // The same block seen from another side: the palette keeps the view from the top (or the front, where it matters)
+  const SAME_BLOCK = {
+    grass_side: "grass_top", crimson_nylium_side: "crimson_nylium_top", warped_nylium_side: "warped_nylium_top", mycelium_side: "mycelium_top",
+    dirt_podzol_side: "dirt_podzol_top", grass_path_side: "grass_path_top", quartz_block_side: "quartz_block_top",
+    quartz_block_chiseled: "quartz_block_chiseled_top", reinforced_deepslate_side: "reinforced_deepslate_top", command_block: "command_block_front",
+    respawn_anchor_side0: "respawn_anchor_top", daylight_detector_side: "daylight_detector_top", structure_block_save: "structure_block", grass_block_snow: "grass_top",   // snowy grass is the game's own doing: snow on top makes it
+  };
+  // Pillars and logs: the palette entry is the upright one, seen from the top (its _top picture); lying down is <side>~sidelog
+  const pillarPair = plain => {
+    const [b, sh = ""] = plain.split("~");
+    if (sh && sh !== "sidelog") return null;
+    if (/^creaking_heart_(top|side)_/.test(b) && (b.includes("_side_") || !sh)) return { top: b.replace("_side_", "_top_"), side: b.replace("_top_", "_side_") };
+    if (/_top$/.test(b) && !sh) { const side = [b.replace(/_top$/, ""), b.replace(/_top$/, "_side")].find(x => isPillar(x)); return side ? { top: b, side } : null; }
+    if (isPillar(b)) { const top = [b + "_top", b.replace(/_side$/, "_top")].find(x => x !== b && textures[x]); return top ? { top, side: b } : null; }
+    return null;
+  };
+  // The one id a cell should hold: other views of the same block become the palette's own
+  function sameBlock(id) {
+    if (!id || id === "none") return id;
+    const [plain, t] = id.split("@");
+    let next = SAME_BLOCK[plain] || plain;
+    const pair = pillarPair(next);
+    if (pair && next === pair.side) next = pair.top;   // a plain upright pillar: its top view
+    if (next === plain) return id;
+    return t && turnable(next) ? `${next}@${t}` : next;
+  }
+  const tidyBuild = b => { if (b && Array.isArray(b.layers)) for (const l of b.layers) if (Array.isArray(l.cells)) l.cells = l.cells.map(sameBlock); return b; };
   const SWAP_HIDDEN = new Set(SWAPS.flatMap(g => g.slice(1).map(([x]) => x)));
   function swapMenu(i) {
     const group = SWAPS.find(g => g.some(([x]) => x === plainId(build.layers[current].cells[i])));
     const turnOf = id => id.split("@")[1] || "";
     const canTurn = group.some(([x]) => turnable(x));
-    blockMenu(i, id => `${niceName(group[0][0])}: ${(group.find(([x]) => x === plainId(id)) || group[0])[1].toLowerCase()}.` + (canTurn ? " ↻ Turn points it; the grid shows the way." : ""), [
+    const title = (() => { try { const g = bedrockName(group[0][0]); if (g) return (g.charAt(0).toUpperCase() + g.slice(1)).replace(/_/g, " "); } catch (e) {} return niceName(group[0][0]); })();
+    blockMenu(i, id => `${title}: ${(group.find(([x]) => x === plainId(id)) || group[0])[1].toLowerCase()}.` + (canTurn ? " ↻ Turn points it; the grid shows the way." : ""), [
       group.map(([x, text]) => ({ text, on: id => plainId(id) === x, apply: (layer, at) => { const t = turnOf(layer.cells[at]); layer.cells[at] = turnable(x) && t && t !== "0" ? `${x}@${t}` : x; } })),
       ...(canTurn ? [[{ text: "↻ Turn", apply: (layer, at) => { const [x, t] = layer.cells[at].split("@"); const n = ((Number(t) || 0) + 1) % 4; layer.cells[at] = n ? `${x}@${n}` : x; } }]] : []),
+    ]);
+  }
+  // Creaking heart: off, dormant or awake, and upright or lying down (like a log)
+  function creakingMenu(i) {
+    const parts = id => { const m = /^creaking_heart_(top|side)_(\w+?)(~sidelog)?(@\d)?$/.exec(id) || []; return { lying: !!m[3], st: m[2] || "inactive", t: (m[4] || "").slice(1) }; };
+    const put = (lying, st, t) => lying ? `creaking_heart_side_${st}~sidelog${t && t !== "0" ? "@" + (t & 1) : ""}` : `creaking_heart_top_${st}`;
+    const words = { inactive: "Off (0)", dormant: "Dormant (1)", active: "Awake (2)" };
+    blockMenu(i, id => { const p = parts(id); return `Creaking heart: ${words[p.st].replace(/ \(\d\)/, "").toLowerCase()}, ${p.lying ? "lying down" : "upright"}.`; }, [
+      Object.keys(words).map(st => ({ text: words[st], on: id => parts(id).st === st, apply: (layer, at) => { const p = parts(layer.cells[at]); layer.cells[at] = put(p.lying, st, p.t); } })),
+      [false, true].map(lying => ({ text: lying ? "Lying down" : "Upright", on: id => parts(id).lying === lying, apply: (layer, at) => { const p = parts(layer.cells[at]); layer.cells[at] = put(lying, p.st, p.t); } })),
+      [{ text: "↻ Turn", apply: (layer, at) => { const p = parts(layer.cells[at]); if (p.lying) layer.cells[at] = put(true, p.st, String(((Number(p.t) || 0) + 1) % 2)); } }],
     ]);
   }
   // Shelf mushrooms: small or large, on the side of the block behind them
@@ -3424,8 +3511,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.55 beta";
+  const APP_VERSION = "0.12.56 beta";
   const WHATS_NEW = [
+    "0.12.56: fewer palette entries, one per block. Hold a block to change its state: furnaces, smokers, blast furnaces, lamps, redstone torches and copper bulbs (lit), bee nests and hives (honey), barrels (open), farmland (wet), composters, chiseled bookshelves, chorus flowers, creaking hearts (off 0, dormant 1, awake 2, upright or lying down), cauldrons, vines, stems, water and lava, sniffer eggs, structure blocks, lecterns and daylight detectors (inverted). Logs and pillars are one entry seen from the top, with Upright or Lying down. Grass, nylium, mycelium, podzol, paths, quartz and more show their top; TNT, cactus, melons, pumpkins, targets and sculk blocks show their top on the grid too. Saved builds switch over by themselves.",
     "0.12.55: sulfur spikes can be waterlogged, and the Nature pack's sulfur springs have their waterlogged spikes from the game files.",
     "0.12.54: slabs can be Double (hold a slab: Bottom half, Top half or Double), shown with code 2 and saved as the game's double slab. Waterlogged blocks sit in water in 3D. Seven official packs now have the game's double slabs, waterlogged blocks and hay lying down.",
     "0.12.53: rails lie flat in 3D and curve to join each other and carts. Hay bales, bone blocks, basalt, purpur and quartz pillars, froglights, deepslate and bamboo blocks can lie on their side (hold: Upright or Lying down). Blocks that can hold water have Dry or Waterlogged in the hold menu, shown with a W, and kept in Bedrock and Java files. Imported worn anvils are listed in the notes.",
@@ -3635,7 +3723,7 @@
         !(PLANT_HIDDEN.test(id) && textures[PLANT_SWAP[id.replace(/_(bottom|top)$/, "")]]))];   // grass and ferns: the wiki's pictures stand in
     const shaped = plain.flatMap(shapesFor);
     // the bamboo fence pictures already show up as the fence and gate made from them
-    const all = [...new Set([...plain.filter(id => id !== "straw_bed" && !SWAP_HIDDEN.has(id) && !/candle_lit(~amount\d)?$/.test(id)), ...shaped.filter(id => !PLACEMENT_HIDDEN.test(id) && !/candle_lit~/.test(id)), ...palette.filter(Boolean)])].filter(id => !/^bamboo_fence(_gate)?$|^missing_tile$|^(iron|(exposed_|weathered_|oxidized_)?copper)_bars$|^grass_side_snowed$|^firefly_bush_firefly$|^eyeblossom_blooming$|^pale_moss$|^polished_calcite_slab_side$|^sky_end_portal_colors$|^structure_air$|^flower_rose_blue$|^stripped_poplar_side_log$|^(repeater|comparator)_(on|off)$|^(leaf_litter|wildflowers|pink_petals)(_stem)?$/.test(id) && !AMOUNT_PLANTS.test(id) && !isLogSide(id)).sort();
+    const all = [...new Set([...plain.filter(id => id !== "straw_bed" && !SWAP_HIDDEN.has(id) && !SAME_BLOCK[id] && !(pillarPair(id) && pillarPair(id).side === id) && !/^creaking_heart_(?!top_inactive$)/.test(id) && !/candle_lit(~amount\d)?$/.test(id)), ...shaped.filter(id => !PLACEMENT_HIDDEN.test(id) && !/candle_lit~/.test(id)), ...palette.filter(Boolean)])].filter(id => !/^bamboo_fence(_gate)?$|^missing_tile$|^(iron|(exposed_|weathered_|oxidized_)?copper)_bars$|^grass_side_snowed$|^firefly_bush_firefly$|^eyeblossom_blooming$|^pale_moss$|^polished_calcite_slab_side$|^sky_end_portal_colors$|^structure_air$|^flower_rose_blue$|^stripped_poplar_side_log$|^(repeater|comparator)_(on|off)$|^(leaf_litter|wildflowers|pink_petals)(_stem)?$/.test(id) && !AMOUNT_PLANTS.test(id) && !isLogSide(id)).sort();
     return all;
   }
 
@@ -4060,7 +4148,7 @@
 
   function openBuild(newName) {
     name = newName;
-    build = builds[name];
+    build = tidyBuild(builds[name]);
     current = 0;
     lastCell = -1;
     save();
@@ -4615,6 +4703,7 @@
     }
     for (const [title, incoming] of Object.entries(data.builds)) {
       if (!goodBuild(incoming)) continue;
+      tidyBuild(incoming);
       // Adding an official pack again updates its builds in place instead of making "(2)" copies
       // ...and takes over a same-named build that came from an older, unofficial copy of the pack (no duplicates)
       const olderCopy = t => builds[t].pack && builds[t].pack !== data.pack.name && !BUILT_IN_PACKS.some(p => p.name === builds[t].pack);
@@ -4978,7 +5067,7 @@
     nether_quartz_ore: "quartz_ore", monster_spawner: "mob_spawner", sea_lantern: "sea_lantern", sealantern: "sea_lantern",
     melon: "melon_block", "redstone_lamp_(on)": "lit_redstone_lamp", glass: "glass", oak_wood: "oak_wood",
     water: "water", lava: "lava", farmland: "farmland", slime: "slime", tnt: "tnt", magma: "magma",
-    smooth_stone_double_slab: "smooth_stone_double_slab", grass_block: "grass_block", podzol: "podzol", mycelium: "mycelium"
+    smooth_stone_double_slab: "smooth_stone_double_slab", daylight_detector_top: "daylight_detector", grass_block: "grass_block", podzol: "podzol", mycelium: "mycelium"
   };
   const undo = (table, name) => Object.keys(table).find(key => table[key] === name);
   const snake = text => text.toLowerCase().replace(/\s*\(.*?\)\s*/g, " ").trim().replace(/\s+/g, "_");
@@ -5049,7 +5138,7 @@
     if (base === "cave_vines_body_berries") return "cave_vines_body_with_berries";
     if (base === "grass_side_snowed") return "grass_block";
     if (/^sky_end_portal/.test(base)) return "end_portal";
-    if (!shape || /^(facingdown|sideways|compare|subtract|delay\d)$/.test(shape)) {
+    if (!shape || /^(facingdown|sideways|sidelog|compare|subtract|delay\d)$/.test(shape)) {
       const hit = EXPORT_NAMES.find(([test, game]) => test.test(base) && BEDROCK.has(game));
       if (hit) return hit[1];
     }
@@ -5817,7 +5906,12 @@
       if (game === "farmland") return first(s.moisturized_amount > 0 ? "farmland_wet" : "farmland_dry", "farmland_wet");
       if (/^(chain_|repeating_)?command_block$/.test(game)) return first(game + "_front", game);
       if (game === "composter") return first(s.composter_fill_level >= 8 ? "compost_ready" : s.composter_fill_level > 0 ? "compost" : "composter_side", "composter_side");
-      if (game === "creaking_heart") return first("creaking_heart_side_" + ({ awake: "active", dormant: "dormant" }[s.creaking_heart_state] || "inactive"));
+      if (game === "creaking_heart") {
+        const st = { awake: "active", dormant: "dormant" }[s.creaking_heart_state] || "inactive", axis = s.pillar_axis || "y";
+        return axis === "y" ? first("creaking_heart_top_" + st, "creaking_heart_side_" + st) : `creaking_heart_side_${st}~sidelog${axis === "x" ? "@1" : ""}`;
+      }
+      if (game === "daylight_detector" && have("daylight_detector_top")) return "daylight_detector_top";
+      if (game === "daylight_detector_inverted" && have("daylight_detector_inverted_top")) return "daylight_detector_inverted_top";
       if (game === "chorus_flower") return first(s.age >= 5 ? "chorus_flower_dead" : "chorus_flower");
       if (game === "cave_vines_head_with_berries") return first("cave_vines_head_berries");
       if (game === "cave_vines") return first("cave_vines_head");
@@ -7108,6 +7202,7 @@
     endframe_top: () => [[0, 0, 0, 16, 13, 16, tx("endframe_top", "endframe_side", "end_stone" in textures ? "end_stone" : "endframe_side")]],
     endframe_eye: () => [[0, 0, 0, 16, 13, 16, tx("endframe_top", "endframe_side", "end_stone" in textures ? "end_stone" : "endframe_side")], [4, 13, 4, 12, 16, 12, tx("endframe_eye", "endframe_eye")]],
     daylight_detector_side: () => [[0, 0, 0, 16, 6, 16, tx("daylight_detector_top", "daylight_detector_side")]],
+    daylight_detector_top: () => [[0, 0, 0, 16, 6, 16, tx("daylight_detector_top", "daylight_detector_side")]],
     daylight_detector_inverted_top: () => [[0, 0, 0, 16, 6, 16, tx("daylight_detector_inverted_top", "daylight_detector_side")]],
     hopper: () => {
       const t = tx("hopper_top", "hopper_outside", "hopper_outside");
