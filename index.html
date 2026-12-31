@@ -1343,8 +1343,8 @@
       element.dataset.block = id; element.style.transform = turn & 3 ? `rotate(${(turn & 3) * 90}deg)` : "";
       element.style.backgroundImage = `url("${textures[base + "~onrail"]}")`; return;
     }
-    if (!shape && boatOf(base) && textures[base]) {   // a boat: its side, turned on the grid only
-      element.dataset.block = id; element.style.transform = onGrid && turn & 3 ? `rotate(${(turn & 3) * 90}deg)` : "";
+    if (!shape && boatOf(base) && textures[base]) {   // a boat: its side, turned on the grid only; facing north or south it lies up and down the grid
+      element.dataset.block = id; element.style.transform = onGrid ? `rotate(${((turn + 1) & 3) * 90}deg)` : "";
       element.style.backgroundImage = `url("${textures[base]}")`; return;
     }
     if (STATUE.test(base) && STATUE_POSES.includes(shape || "") && element.closest("#grid, .bookGrid")) return paintWithArt(element, `${plainId(id)}|${turn & 3}`, base, (pen, size) => {
@@ -2889,7 +2889,7 @@
       if (hangs(selected) && next === selected && here !== selected) snapTorch(layer, i);
       if (isStair(next) && next !== here && stairTurn) layer.cells[i] = `${next}@${stairTurn}`;   // faces the way the last one did
       if (isTrapdoor(next) && next !== here && trapdoorBits) layer.cells[i] = `${next}@${trapdoorBits}`;
-      if (/^bell_side(~hanging)?$/.test(next) && next !== here) layer.cells[i] = `${next}@2`;   // a new bell starts upright, bar on top (Matthew, 2026-12-31)
+      if ((/^bell_side(~hanging)?$/.test(next) || boatOf(next)) && next !== here) layer.cells[i] = `${next}@2`;   // a new boat starts facing north (Matthew, 2026-12-31)   // a new bell starts upright, bar on top (Matthew, 2026-12-31)
     }
     if (JSON.stringify(build.layers) !== before) {
       pairBeds(layer);
@@ -3670,8 +3670,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.74 beta";
+  const APP_VERSION = "0.12.75 beta";
   const WHATS_NEW = [
+    "0.12.75: a new boat starts facing north, pointing up the grid; ↻ Turn still turns it.",
     "0.12.74: every minecart (empty, chest, furnace, hopper, TNT, command block, monster spawner) is one Minecart entry: hold it to pick what it carries, on a rail or not. Boats and rafts of every wood, with or without a chest. Seen from the side like the wiki, turned on the grid, drawn in 3D, kept in Bedrock and Java files. Bedrock has no furnace or spawner minecart, so those export as empty ones.",
     "0.12.73: codes show on the grid only, never in palette pictures. Composter shows its rim and what's inside, like the cauldron. A new bell starts upright (bar on top). The enchanting table has its open book in 3D. Brewing stands hold 0 to 3 bottles (hold to choose; the code shows how many).",
     "0.12.72: a filled cauldron on the grid is the cauldron with water, lava or powder snow in its opening; the bell's code shows on the grid only, not in the palette.",
@@ -7643,7 +7644,7 @@
         : [[[0, 0, 3], [16, 1, 13], null, all(uv(3, 3, 31, 19))],
            [[0, 1, 2], [16, 6, 3], null, all(uv(2, 37, 30, 43))], [[0, 1, 13], [16, 6, 14], null, all(uv(2, 37, 30, 43))],
            [[0, 1, 3], [1, 6, 13], null, all(uv(2, 21, 20, 27))], [[15, 1, 3], [16, 6, 13], null, all(uv(2, 21, 20, 27))]];
-      if (textures[sheet]) out.quads = modelQuads(els, turn & 3);
+      if (textures[sheet]) out.quads = modelQuads(els, (turn + 1) & 3);   // the model lies east-west; turn 0 faces south
       else out.boxes.push(box(0, 0, 0.15, 1, 0.35, 0.85, tx(base, base)));
       if (b.chest) rideAlong(out, viewShapes("chest_front" + (turn & 3 ? "@" + (turn & 3) : ""), x, y, z, map), 0.6, 0.1);
     } else if ((STATUE.test(base) && STATUE_POSES.includes(shape || "")) || (plain === "armor_stand") || isCushion(plain)) {
