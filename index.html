@@ -1241,14 +1241,16 @@
     const torch = hangs(id);
     const degrees = torch ? WALL_TURN[turn] : isStair(id) ? 0 : /^bell_side/.test(id) ? ((turn + 2) % 4) * 90 :   // bells: the upright picture faces north
  SIXTEEN(id) ? (turn % 16) * 22.5 : (turn % 4) * 90;   // stairs draw their own bar
-    element.style.transform = degrees ? `rotate(${degrees}deg)` : "";
-    if (isDoor(id) || isDoorTop(id)) element.style.transform = turn & 1 ? "scaleX(-1)" : "";   // hinge on the other side
+    const onGrid = !!element.closest("#grid, .bookGrid");
+    element.style.transform = degrees && onGrid ? `rotate(${degrees}deg)` : "";   // palette pictures stay right side up
+    if (isDoor(id) || isDoorTop(id)) element.style.transform = turn & 1 && onGrid ? "scaleX(-1)" : "";   // hinge on the other side
     if (isChest(id) && (links === 1 || links === 2)) return paintChestHalf(element, id, links);
     let [base, shape] = plainId(id).split("~");
     if (/^creaking_heart_(top|side)_/.test(base) && element.closest("#grid, .bookGrid")) {   // its state as a code: 0 off, 1 dormant, 2 awake
       const code = /_active$/.test(base) ? "2" : /_dormant$/.test(base) ? "1" : "0";
       return paintWithArt(element, `${base}|${shape || ""}|ch`, base, (pen, size) => writeCode(pen, code, size / 2, size * 0.62, size, false));
     }
+    if (base === "anvil_base" && !shape && !onGrid && textures.anvil_icon) { element.dataset.block = id; element.style.backgroundImage = `url("${textures.anvil_icon}")`; return; }
     // seen from above, like the rest of the grid (a workstation keeps its front: that's the side that matters)
     // hay on the grid: standing on end shows its end (top and bottom are the same), lying down shows its side, turned
     if (base === "hay_block_top" && !shape && element.closest("#grid, .bookGrid")) { element.dataset.block = id; element.style.backgroundImage = `url("${source("hay_block_top")}")`; return; }
@@ -1451,6 +1453,7 @@
       canvas.width = canvas.height = 32;
       const brush = canvas.getContext("2d");
       brush.imageSmoothingEnabled = false;
+      brush.translate(16, 16); brush.rotate(-Math.PI / 2); brush.translate(-16, -16);   // standing up: the pillow at the top
       brush.drawImage(foot, 0, 8, 16, 16);
       brush.drawImage(head, 16, 8, 16, 16);
       made[item] = canvas.toDataURL();
@@ -2302,6 +2305,8 @@
     await build16("grindstone_side", [["grindstone_side", 0, 0, 12, 12, 2, 0], ["log_big_oak", 6, 9, 4, 7, 6, 9], ["grindstone_pivot", 0, 0, 6, 6, 5, 3]]);
     // Grindstone seen from above, for the grid: the wheel's rim in the middle, the stand's two pivots holding it at its center (the game's model)
     await build16("grindstone_top", [["grindstone_round", 0, 0, 8, 12, 4, 2], ["grindstone_pivot", 8, 0, 2, 6, 2, 5], ["grindstone_pivot", 8, 0, 2, 6, 12, 5]]);
+    // Anvil seen from its long side, for the palette: the game's model (top, neck, step, base), cut from its own picture
+    await build16("anvil_icon", [["anvil_base", 0, 0, 16, 6, 0, 0], ["anvil_base", 4, 6, 8, 5, 4, 6], ["anvil_base", 3, 11, 10, 1, 3, 11], ["anvil_base", 2, 12, 12, 4, 2, 12]]);
     // Sculk sensor with two of its tendrils sticking up
     await build16("sculk_sensor_side", [["sculk_sensor_tendril_inactive", -5, -7], ["sculk_sensor_tendril_inactive", 5, -7], ["sculk_sensor_side", 0, 0]]);
     // Shelf mushrooms: the cap, cut from the model sheet
@@ -3514,8 +3519,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.58 beta";
+  const APP_VERSION = "0.12.59 beta";
   const WHATS_NEW = [
+    "0.12.59: palette pictures stay right side up: beds stand with the pillow at the top, and turned blocks are never drawn sideways in the palette. The anvil's palette picture is its side.",
     "0.12.58: hay bales show their side in the palette. On the grid, a bale standing on end shows its end and one lying down shows its side.",
     "0.12.56: fewer palette entries, one per block. Hold a block to change its state: furnaces, smokers, blast furnaces, lamps, redstone torches and copper bulbs (lit), bee nests and hives (honey), barrels (open), farmland (wet), composters, chiseled bookshelves, chorus flowers, creaking hearts (off 0, dormant 1, awake 2, upright or lying down), cauldrons, vines, stems, water and lava, sniffer eggs, structure blocks, lecterns and daylight detectors (inverted). Logs and pillars are one entry seen from the top, with Upright or Lying down. Grass, nylium, mycelium, podzol, paths, quartz and more show their top; TNT, cactus, melons, pumpkins, targets and sculk blocks show their top on the grid too. Saved builds switch over by themselves.",
     "0.12.55: sulfur spikes can be waterlogged, and the Nature pack's sulfur springs have their waterlogged spikes from the game files.",
@@ -3721,7 +3727,7 @@
   // Every block the palette can offer, shapes included
   function catalogIds() {
     const plain = [...STARTERS, ...BED_ITEMS.filter(id => ["bed_head", "bed_foot"].every(half => textures[BED_ART[half + bedColor(id)]])), ...Object.keys(textures)
-      .filter(id => !/_(mers?|heightmap)$|^spare\/|^bedart_|^bedside_|^bedend_|^bedleg|^bedsheet|^chestsheet_|^dchestart_|^bannercloth_|^chest_minecart~onrail$/.test(id) &&
+      .filter(id => !/_(mers?|heightmap)$|^spare\/|^bedart_|^bedside_|^bedend_|^bedleg|^bedsheet|^chestsheet_|^dchestart_|^bannercloth_|^chest_minecart~onrail$|^anvil_icon$/.test(id) &&
         !(isDoorTop(id) && doorBottom(id)) && !isCarriedCopy(id) && !/^glass_pane_top/.test(id) &&
         (!HIDDEN.has(id) || /^(campfire_log|dispenser_front_vertical|dropper_front_vertical|observer_front|barrel_top|barrel_top_open|pumpkin_side)$/.test(id)) && !isTallTop(id) && !/^rail_\w+_powered$|^rail_normal_turned$|^redstone_dust_cross$|^sunflower_head$/.test(id) && !NOT_PALETTE.test(id) && (!/^(colormap|item|entity)_/.test(id) || NEW_ITEMS[id]) && !extraStep(id) &&      // the bottom stands for the whole door
         !(PLANT_HIDDEN.test(id) && textures[PLANT_SWAP[id.replace(/_(bottom|top)$/, "")]]))];   // grass and ferns: the wiki's pictures stand in
