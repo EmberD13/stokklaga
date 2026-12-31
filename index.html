@@ -1343,8 +1343,8 @@
       element.dataset.block = id; element.style.transform = turn & 3 ? `rotate(${(turn & 3) * 90}deg)` : "";
       element.style.backgroundImage = `url("${textures[base + "~onrail"]}")`; return;
     }
-    if (!shape && boatOf(base) && textures[base]) {   // a boat: its side, turned on the grid only; facing north or south it lies up and down the grid
-      element.dataset.block = id; element.style.transform = onGrid ? `rotate(${((turn + 1) & 3) * 90}deg)` : "";
+    if (!shape && boatOf(base) && textures[base]) {   // a boat: its side, turned on the grid only; facing north it looks like the palette picture (Matthew, 2026-12-31)
+      element.dataset.block = id; element.style.transform = onGrid && (turn & 3) !== 2 ? `rotate(${((turn + 2) & 3) * 90}deg)` : "";
       element.style.backgroundImage = `url("${textures[base]}")`; return;
     }
     if (STATUE.test(base) && STATUE_POSES.includes(shape || "") && element.closest("#grid, .bookGrid")) return paintWithArt(element, `${plainId(id)}|${turn & 3}`, base, (pen, size) => {
@@ -3670,8 +3670,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.76 beta";
+  const APP_VERSION = "0.12.77 beta";
   const WHATS_NEW = [
+    "0.12.77: a boat facing north looks on the grid just like its palette picture; ↻ Turn turns the picture from there.",
     "0.12.76: a chest boat carries its chest at the rear, facing the bow, on the grid and in 3D.",
     "0.12.75: a new boat starts facing north, pointing up the grid; ↻ Turn still turns it.",
     "0.12.74: every minecart (empty, chest, furnace, hopper, TNT, command block, monster spawner) is one Minecart entry: hold it to pick what it carries, on a rail or not. Boats and rafts of every wood, with or without a chest. Seen from the side like the wiki, turned on the grid, drawn in 3D, kept in Bedrock and Java files. Bedrock has no furnace or spawner minecart, so those export as empty ones.",
