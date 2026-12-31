@@ -1286,6 +1286,16 @@
     if (LANTERN.test(base) && (!shape || shape === "hanging") && element.closest("#grid, .bookGrid")) return paintWithArt(element, `${base}|lantern|${shape || ""}`, base, (pen, size) => {
       writeCode(pen, shape === "hanging" ? "1" : "0", size / 2, size * 0.62, size, false);   // 0 standing, 1 hanging (the game's hanging state)
     });
+    if (/^hopper(_sideways)?$/.test(base) && !shape && element.closest("#grid, .bookGrid")) {
+      // the item picture: upright = facing down (code 0), on its side = sideways (code 1), turned to point the way it feeds
+      const side = base === "hopper_sideways";
+      if (side) element.style.transform = `rotate(${[0, 90, 180, 270][turn & 3]}deg)`;
+      return paintWithArt(element, `${base}|hoppercode`, base, (pen, size) => {
+        if (side) { pen.save(); pen.translate(size / 2, size / 2); pen.rotate(-(turn & 3) * Math.PI / 2); pen.translate(-size / 2, -size / 2); }
+        writeCode(pen, side ? "1" : "0", size / 2, size * 0.62, size, false);
+        if (side) pen.restore();
+      });
+    }
     if (base === "end_rod" && (!shape || shape === "facingdown" || shape === "sideways")) {
       // The rod's picture; the code is the game's facing_direction: 0 down, 1 up, 2 north, 3 south, 4 west, 5 east
       const code = !shape ? 1 : shape === "facingdown" ? 0 : [2, 5, 3, 4][turn & 3];
@@ -2104,12 +2114,11 @@
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = art.width;
       const brush = canvas.getContext("2d");
-      // The body stays upright; the spout under it is taken off and bent out to the right edge,
-      // so it reaches into the next block (hold to turn it)
-      const k = art.width / 16;
-      brush.drawImage(art, 0, 0, art.width, 12 * k, 0, 0, art.width, 12 * k);        // body, without the spout
-      for (let r = 0; r < 4; r++)                                                    // the spout, lying on its side
-        brush.drawImage(art, (6 + r) * k, 12 * k, k, k, 11 * k, (8 + r) * k, 5 * k, k);
+      // The whole item picture laid on its side, spout to the right (Matthew, 2026-12-31: the item picture
+      // for the palette, turned versions of it on the grid; hold to turn it)
+      brush.imageSmoothingEnabled = false;
+      brush.translate(art.width / 2, art.width / 2); brush.rotate(-Math.PI / 2); brush.translate(-art.width / 2, -art.width / 2);
+      brush.drawImage(art, 0, 0);
       textures.hopper_sideways = canvas.toDataURL();
     } catch (e) { /* no sideways hopper */ }
     // Heads and skulls: the face from the mob's picture, sitting on the floor
@@ -3528,8 +3537,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.61 beta";
+  const APP_VERSION = "0.12.62 beta";
   const WHATS_NEW = [
+    "0.12.62: hoppers use the item picture on the grid too: upright with code 0 when facing down, on its side with code 1 when sideways, turned the way it feeds.",
     "0.12.61: palette names are just the block's name, with no (top), (upright) or (facing up): the state is in the hold menu. Hoppers and End portal frames are one entry each (hold: Facing down or Sideways; With an eye or Empty).",
     "0.12.60: anvils show their side on the grid too, turned the way they face.",
     "0.12.59: palette pictures stay right side up: beds stand with the pillow at the top, and turned blocks are never drawn sideways in the palette. The anvil's palette picture is its side.",
