@@ -528,7 +528,19 @@
     document.body.append(main);
     // Installed as an app: keep working offline
     if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost"))
-      navigator.serviceWorker.register("sw.js").catch(() => {});
+      navigator.serviceWorker.register("sw.js").then(() => {
+        // A newer StokkLaga took over in the background: offer a reload so the phone isn't stuck on the old copy
+        const hadOne = !!navigator.serviceWorker.controller;
+        navigator.serviceWorker.addEventListener("controllerchange", () => {
+          if (!hadOne || document.getElementById("updateBar")) return;
+          const bar = document.createElement("button");
+          bar.id = "updateBar";
+          bar.textContent = "A new StokkLaga is ready. Tap to update.";
+          bar.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:95;height:48px;border-radius:10px;background:#163a5f;color:#fff;border:0;font-weight:bold;font-size:15px;box-shadow:0 4px 12px rgba(0,0,0,0.3)";
+          bar.onclick = () => location.reload();
+          document.body.appendChild(bar);
+        });
+      }).catch(() => {});
   });
 </script>
 
@@ -3173,8 +3185,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.30 beta";
+  const APP_VERSION = "0.12.31 beta";
   const WHATS_NEW = [
+    "0.12.31: when a new version arrives in the background, a bar offers to update, so the app no longer stays on the old copy until it's closed twice.",
     "0.12.30: a new install opens with a Welcome screen that explains where to get the block pictures, with an Import button. Once they load, the Start here build and How to use open.",
     "0.12.29: Notes show Build tips made from the blocks a build uses (what falls, water and lava, wall pieces, stairs, doors, beds and more, with the layers). My builds shows each build's size and leaves out tags its whole group shares. Pale hanging moss and mangrove propagules are one palette entry each (hold for tip or hanging). Dark mode follows your phone. New installs open a Start here build to learn on.",
     "0.12.28: tidier screens. In Change palette the search box comes first and the picture pack settings fold away. In Files the official packs fold away once you have builds. The List names wall banners properly.",
