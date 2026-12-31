@@ -1675,6 +1675,26 @@
     return 0;
   }
 
+  // Which sides of a stair are full (0 north, 1 east, 2 south, 3 west): the back, and on an inner corner the side it turns to.
+  // An outer corner has none. Walls, fences and panes join a full side, as they do any full block.
+  function stairFullSides(id, nearId) {
+    const f = stairFacing(id), flip = stairFlipped(id);
+    const stairAt = d => { const there = nearId(d); return isStair(there) && stairFlipped(there) === flip ? there : null; };
+    const canTake = d => { const there = stairAt(d); return !there || stairFacing(there) !== f; };
+    const back = stairAt(f);
+    if (back) { const d = stairFacing(back); if (d % 2 !== f % 2 && canTake((d + 2) % 4)) return []; }
+    const front = stairAt((f + 2) % 4);
+    if (front) { const d = stairFacing(front); if (d % 2 !== f % 2 && canTake(d)) return [f, d]; }
+    return [f];
+  }
+  function gridStairSides(layer, i) {
+    const w = build.columns, step = [-w, 1, w, -1];
+    return stairFullSides(layer.cells[i], d => {
+      if ((d === 1 && i % w === w - 1) || (d === 3 && i % w === 0)) return "none";
+      const n = i + step[d]; return n >= 0 && n < layer.cells.length ? layer.cells[n] : "none";
+    });
+  }
+
   // Full blocks: plain ones, plus logs laid sideways, wood, and blocks turned to face down or sideways
   const FULL_SHAPES = /~(sidelog|wood|facingdown|sideways)(@\d)?$/;
   const isSolid = id => id !== "none" && (!id.includes("~") || FULL_SHAPES.test(id)) && !hangs(id) && !/door|ladder|^bed_/.test(id);
@@ -1732,7 +1752,8 @@
       if ((shape === "wall" && otherShape === "fence") || (shape === "fence" && otherShape === "wall")) return links;
       // A gate only takes a fence on its two ends, not its front or back
       const joins = otherShape === "gate" ? gateWay(layer, at) === (side % 2 ? 1 : 2)
-        : connectable(other) || JOINING.includes(otherShape);
+        : connectable(other) || JOINING.includes(otherShape)
+          || (isStair(other) && shape !== "gate" && gridStairSides(layer, at).includes((side + 2) % 4));
       return joins ? links | (1 << side) : links;
     }, 0);
     // A wall has no center post when it runs straight through (two opposite sides, or all four),
@@ -3186,8 +3207,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.32 beta";
+  const APP_VERSION = "0.12.33 beta";
   const WHATS_NEW = [
+    "0.12.33: walls, fences and panes join the full back of a stair (and both full sides of an inner corner), on the grid and in 3D, as in the game.",
     "0.12.32: the ✏️ drawing tools button moved off the grid to the bottom bar, beside Change palette, so it no longer covers blocks.",
     "0.12.31: when a new version arrives in the background, a bar offers to update, so the app no longer stays on the old copy until it's closed twice.",
     "0.12.30: a new install opens with a Welcome screen that explains where to get the block pictures, with an Import button. Once they load, the Start here build and How to use open.",
@@ -6772,7 +6794,8 @@
     else if (shape === "fence" || shape === "wall" || shape === "pane" || shape === "gate") {
       const joins = o => o && (connectable(o) || (/~(fence|gate)/.test(o) && shape !== "wall" && shape !== "pane")
         || (/~wall/.test(o) && shape === "wall") || (/~pane/.test(o) && shape === "pane"));
-      const near = SIDES.map(([dx, dz]) => joins(at(dx, dz)));
+      const stairFaces = (dx, dz) => { const o = at(dx, dz); return isStair(o) ? stairFullSides(o, d => at(dx + SIDES[d][0], dz + SIDES[d][1]) || "none") : []; };
+      const near = SIDES.map(([dx, dz], n) => joins(at(dx, dz)) || (shape !== "gate" && stairFaces(dx, dz).includes((n + 2) % 4)));
       if (shape === "gate") {
         const across = near[1] || near[3] || !(near[0] || near[2]);
         const bars = [box(0, 6 / 16, 7 / 16, 1, 9 / 16, 9 / 16, faces), box(0, 12 / 16, 7 / 16, 1, 15 / 16, 9 / 16, faces),
