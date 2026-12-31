@@ -3028,8 +3028,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.21 beta";
+  const APP_VERSION = "0.12.22 beta";
   const WHATS_NEW = [
+    "0.12.22: 3D keeps pictures sharper (64 pixels), so the straw bed shows its red ties and loose straw like the game.",
     "0.12.21: the straw bed in 3D has its loose straw edges, from the game's own model.",
     "0.12.20: the picture pack now also keeps the pack's original bed and chest sheets, so new 3D pieces cut from them won't need the pack loaded again.",
     "0.12.19: beds in 3D stand on legs, with the mattress sides and ends from the bed picture (load the picture pack again to get them).",
@@ -6207,7 +6208,7 @@
   // ----- 3D view: look at the build from any side. Nothing can be changed here. -----
   // Each layer is one block high. Layer 1 sits on the ground, so the ground is the top of layer 0.
   // Blocks are drawn with the pack's own pictures; stairs, slabs, fences, panes, doors and plants get simple shapes.
-  const VIEW_TILE = 32;    // each picture is copied into one big sheet at this size
+  const VIEW_TILE = 64;    // each picture is copied into one big sheet at this size (64: model sheets like the straw bed keep their 1-pixel details)
   const CROSS = /_stage|_crop|sapling|^flower_|tallgrass|short_grass|tall_grass|dry_grass|fern|double_plant|deadbush|^mushroom_(red|brown)$|^reeds|bush|torch|petals|wildflowers|seagrass|^kelp|^web$|vine|waterlily|(?<!dirt_with_|mangrove_)roots|sprouts|fungus|azalea_plant|eyeblossom|torchflower|pitcher_crop|coral_(fan|plant)|^pointed_dripstone_(up|down)_|^sulfur_spike_(up|down)_|^icicle_(tip|tip_merge|frustrum|middle|base)$|propagule|pale_hanging_moss/;
   const SEE_THROUGH = /glass|leaves|ice$|iron_bars|ladder|_stage|web|door|trapdoor|slime|honey/;
   const LIQUID = /^(water|lava)_/;
