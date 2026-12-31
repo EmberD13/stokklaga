@@ -1287,7 +1287,7 @@
         lava = b2.getImageData(0, top, size, h).data;
       }
       for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 10 && d[i] + d[i + 1] + d[i + 2] < 90) {
-        if (lava) { d[i] = lava[i]; d[i + 1] = lava[i + 1]; d[i + 2] = lava[i + 2]; d[i + 3] = 255; continue; }
+        if (lava) { d[i] = Math.min(255, lava[i] * 1.1 + 12); d[i + 1] = Math.min(255, lava[i + 1] * 1.35 + 12); d[i + 2] = Math.min(255, lava[i + 2] * 1.2); d[i + 3] = 255; continue; }   // lit up like glowing lava (Matthew asked for brighter, 2026-12-31)
         const shade = (d[i] + d[i + 1] + d[i + 2]) / 90;   // keep a little of the pack's shading
         d[i] = r * (0.85 + shade * 0.15); d[i + 1] = g * (0.85 + shade * 0.15); d[i + 2] = b * (0.85 + shade * 0.15); d[i + 3] = 255;
       }
@@ -3685,8 +3685,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.80 beta";
+  const APP_VERSION = "0.12.81 beta";
   const WHATS_NEW = [
+    "0.12.81: lava in a cauldron on the grid glows brighter orange.",
     "0.12.80: bells in 3D are whole again: the top, sides and rim use the right parts of the pack's bell pictures, standing or hanging.",
     "0.12.79: a lava cauldron on the grid shows the pack's own bright lava in its opening.",
     "0.12.78: the chest boat picture shows the chest on top, facing out, like the wiki (in 3D it still sits at the rear).",
