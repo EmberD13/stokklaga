@@ -1274,12 +1274,20 @@
     element.dataset.block = key;
     if (id === "none") { element.style.backgroundImage = "none"; return; }
     const built = BEDS.includes(base);
+    if (base === "cauldron_inner" && shape === "lava" && lavaArt === null && source("lava_still")) return void loadLavaArt().then(() => paint(element, id, links));
     if (base === "cauldron_inner" && /^(water|lava|powder_snow)$/.test(shape)) return paintWithArt(element, plainId(id), "cauldron_inner", (pen, size) => {
-      // the cauldron itself, with what it holds showing in its dark opening (Matthew, 2026-12-31)
+      // the cauldron itself, with what it holds showing in its dark opening (Matthew, 2026-12-31); lava is the pack's own lava picture
       const [r, g, b] = { water: [63, 118, 228], lava: [217, 100, 21], powder_snow: [248, 253, 253] }[shape];
       const top = Math.floor(size * 3 / 16), h = Math.ceil(size * 5 / 16);
       const img = pen.getImageData(0, top, size, h), d = img.data;
+      let lava = null;
+      if (shape === "lava" && lavaArt && lavaArt.width) {   // the first frame of the pack's lava, at this size
+        const c = document.createElement("canvas"); c.width = c.height = size;
+        const b2 = c.getContext("2d"); b2.imageSmoothingEnabled = false; b2.drawImage(lavaArt, 0, 0, lavaArt.width, lavaArt.width, 0, 0, size, size);
+        lava = b2.getImageData(0, top, size, h).data;
+      }
       for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 10 && d[i] + d[i + 1] + d[i + 2] < 90) {
+        if (lava) { d[i] = lava[i]; d[i + 1] = lava[i + 1]; d[i + 2] = lava[i + 2]; d[i + 3] = 255; continue; }
         const shade = (d[i] + d[i + 1] + d[i + 2]) / 90;   // keep a little of the pack's shading
         d[i] = r * (0.85 + shade * 0.15); d[i + 1] = g * (0.85 + shade * 0.15); d[i + 2] = b * (0.85 + shade * 0.15); d[i + 3] = 255;
       }
@@ -1457,6 +1465,13 @@
 
   // The fire picture (first frame of the campfire's flames), for lit candles
   let flameArt = null;
+  // The pack's lava picture, for lava in a cauldron
+  let lavaArt = null;
+  function loadLavaArt() {
+    if (lavaArt && lavaArt.width) return Promise.resolve();
+    if (!source("lava_still")) return Promise.resolve();
+    return new Promise(done => { const p = new Image(); p.onload = () => { lavaArt = p; done(); }; p.onerror = () => { lavaArt = false; done(); }; p.src = source("lava_still"); });
+  }
   function loadFlameArt() {
     if (flameArt && flameArt.width) return Promise.resolve();
     if (!source("campfire")) return Promise.resolve();   // no pictures yet: try again next time
@@ -3670,8 +3685,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.78 beta";
+  const APP_VERSION = "0.12.79 beta";
   const WHATS_NEW = [
+    "0.12.79: a lava cauldron on the grid shows the pack's own bright lava in its opening.",
     "0.12.78: the chest boat picture shows the chest on top, facing out, like the wiki (in 3D it still sits at the rear).",
     "0.12.77: a boat facing north looks on the grid just like its palette picture; ↻ Turn turns the picture from there.",
     "0.12.76: a chest boat carries its chest at the rear, facing the bow, on the grid and in 3D.",
