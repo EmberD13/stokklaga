@@ -1002,7 +1002,8 @@
     if (REDSTONE_SHAPES.test(shape)) {
       // Torches seen from above, cut from the pack's torch pictures: a lit torch is its flame and
       // glow (4 by 4 pixels), an unlit one just its dark tip (2 by 2). Spots are where the game puts them.
-      brush.drawImage(picture, 0, 0);
+      brush.imageSmoothingEnabled = false;
+      brush.drawImage(picture, 0, 0, canvas.width, canvas.height);
       const lit = (x, y) => brush.drawImage(torchArt.on, 6 * torchArt.u, 5 * torchArt.u, 4 * torchArt.u, 4 * torchArt.u, x * u, y * u, 4 * u, 4 * u);
       const unlit = (x, y) => brush.drawImage(torchArt.off, 7 * torchArt.u, 6 * torchArt.u, 2 * torchArt.u, 2 * torchArt.u, x * u, y * u, 2 * u, 2 * u);
       if (shape.startsWith("delay")) {
@@ -1203,8 +1204,15 @@
       element.style.backgroundImage = "none";
       const finish = picture => {
         const canvas = document.createElement("canvas");
-        canvas.width = canvas.height = stair ? 96 : picture ? picture.width : 16;   // stairs: big enough for the code
+        const coded = /^(compare|subtract)$/.test(shape || "");   // comparators: the mode is hard to see, so it gets a code
+        canvas.width = canvas.height = stair || coded ? 96 : picture ? picture.width : 16;   // stairs: big enough for the code
         draw(canvas, picture, base, shape, links);
+        if (coded) {   // 0 compare, 1 subtract (the game's mode bit), drawn turned back so it reads upright on the grid
+          const pen = canvas.getContext("2d"), size = canvas.width;
+          pen.save(); pen.translate(size / 2, size / 2); pen.rotate(-(turn % 4) * Math.PI / 2); pen.translate(-size / 2, -size / 2);
+          writeCode(pen, shape === "subtract" ? "1" : "0", size / 2, size * 0.62, size, false);
+          pen.restore();
+        }
         made[key] = canvas.toDataURL();
         if (element.dataset.block === key) paint(element, id, links);
       };
@@ -2573,7 +2581,7 @@
     blockMenu(i, id => {
       const list = placements(id) || [], pick = list.find(([x]) => x === shapeOf(id));
       const name = niceName(list[0] && list[0][0] ? `${baseOf(id)}~${list[0][0]}` : baseOf(id)).replace(/ \((facing up|on|\d+|\d ticks?|compare)\)$/i, "");
-      return `${name}: ${pick ? pick[1].toLowerCase() : ""}.` + (turnable(plainId(id)) ? " ↻ Turn points it; the grid shows the way." : "");
+      return `${name}: ${pick ? pick[1].toLowerCase() : ""}${/~(compare|subtract)$/.test(plainId(id)) ? ` (code ${/subtract$/.test(plainId(id)) ? 1 : 0})` : ""}.` + (turnable(plainId(id)) ? " ↻ Turn points it; the grid shows the way." : "");
     }, [
       placements(build.layers[current].cells[i]).map(([shape, text]) => ({ text, on: id => shapeOf(id) === shape, apply: (layer, at) => {
         const old = layer.cells[at], t = turnOf(old), was16 = SIXTEEN(plainId(old));
@@ -2929,8 +2937,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.9 beta";
+  const APP_VERSION = "0.12.10 beta";
   const WHATS_NEW = [
+    "0.12.10: comparators show code 0 for compare and 1 for subtract (the mode is hard to see in the picture).",
     "0.12.9: bells show the pack's own bell picture, turned like a door (upright faces north), with code 0 standing or 1 hanging. Hold: Standing, Hanging, ↻ Turn.",
     "0.12.7: every official pack uses the new names (Structure, Category, Piece) and the game's short structure block names; add a pack again to rename your copies (stars, ticks and pins are kept). Export pack gives a repeated short name _2 instead of overwriting. Old palettes swap top slabs, hanging bells and the like for their one entry. Upright logs on the grid show their cut end.",
     "0.12.6: new official pack: Trial Chambers (103 builds, sorted under Corridor, Room and the rest, with the game's short structure names).",
@@ -3853,7 +3862,7 @@
         ["Slabs", "Bottom or top half, each its own palette block."],
         ["Leaf litter, flowers, candles, eggs", "Leaf litter, wildflowers, pink petals, candles and turtle eggs have one palette entry each. Place one, then hold it to pick 1 to 4 (leaf litter, petals and wildflowers can turn there too). Snow works the same way: hold it to pick 1 to 8 layers. Bells too: hold one to make it stand or hang and pick the way it faces. A bell turns like a door (the picture upright faces north), and its code says 0 standing or 1 hanging. Materials counts each piece."],
         ["Joining blocks", "Panes, fences and walls join their neighbors, and walls get posts like in the game. Gates line up with the fence or wall beside them. Carpets side by side make one rug. Redstone dust and rails join and curve."],
-        ["Repeaters and comparators", "Pick the delay or mode from the palette. Hold to turn."],
+        ["Repeaters and comparators", "One palette entry each. Hold a placed one to pick the delay (1 to 4) or compare and subtract, and ↻ Turn to point it. A comparator shows code 0 for compare and 1 for subtract."],
       ]],
       ["Saving and backups", [
         ["Saving", "Automatic, in this browser on this phone."],
