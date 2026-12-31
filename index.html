@@ -1326,6 +1326,10 @@
     if (base === "end_crystal" && shape === "nobase" && element.closest("#grid, .bookGrid")) return paintWithArt(element, "end_crystal|1", "end_crystal", (pen, size) => {
       writeCode(pen, "1", size / 2, size * 0.62, size, false);   // 1: no base under it
     });
+    if (base === "chest_minecart" && !shape && onGrid && textures["chest_minecart~small"]) {
+      element.dataset.block = id; element.style.transform = turn & 3 ? `rotate(${(turn & 3) * 90}deg)` : "";
+      element.style.backgroundImage = `url("${textures["chest_minecart~small"]}")`; return;
+    }
     if (base === "chest_minecart" && shape === "onrail" && textures["chest_minecart~onrail"]) {
       element.dataset.block = id; element.style.transform = turn & 3 ? `rotate(${(turn & 3) * 90}deg)` : "";
       element.style.backgroundImage = `url("${textures["chest_minecart~onrail"]}")`; return;
@@ -2314,8 +2318,11 @@
       const [rail, cart] = [await picture(textures.rail_normal), await picture(textures.chest_minecart)];
       const canvas = document.createElement("canvas"); canvas.width = canvas.height = 32;
       const brush = canvas.getContext("2d"); brush.imageSmoothingEnabled = false;
-      brush.drawImage(rail, 0, 0, 32, 32); brush.drawImage(cart, 5, 5, 22, 22);   // a little smaller, so the rail shows around it
+      brush.drawImage(rail, 0, 0, 32, 32); brush.drawImage(cart, 3, 3, 26, 26);   // a little smaller, so the rail shows around it
       textures["chest_minecart~onrail"] = canvas.toDataURL();
+      const alone = document.createElement("canvas"); alone.width = alone.height = 32;   // on the grid without a rail: the same size
+      const pen = alone.getContext("2d"); pen.imageSmoothingEnabled = false; pen.drawImage(cart, 3, 3, 26, 26);
+      textures["chest_minecart~small"] = alone.toDataURL();
     } catch (e) { /* the cart alone */ }
     for (const age of ["", "exposed_", "weathered_", "oxidized_"]) {
       const sheet = textures["spare/entity/copper_golem/copper_golem" + (age ? "_" + age.slice(0, -1) : "")];
@@ -3561,8 +3568,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.69 beta";
+  const APP_VERSION = "0.12.70 beta";
   const WHATS_NEW = [
+    "0.12.70: the chest minecart is a little bigger on a rail, and the same size on the grid without one. Lectern with a book, filled cauldrons and other held states no longer show as extra palette entries.",
     "0.12.69: the chest minecart is seen from the side, like the wiki; on a rail it is drawn a little smaller so the rail shows.",
     "0.12.68: the sculk sensor shows its side with its tendrils, like the wiki, in the palette and on the grid.",
     "0.12.67: sponge is one entry: hold it for Dry or Wet.",
@@ -3779,13 +3787,13 @@
   // Every block the palette can offer, shapes included
   function catalogIds() {
     const plain = [...STARTERS, ...BED_ITEMS.filter(id => ["bed_head", "bed_foot"].every(half => textures[BED_ART[half + bedColor(id)]])), ...Object.keys(textures)
-      .filter(id => !/_(mers?|heightmap)$|^spare\/|^bedart_|^bedside_|^bedend_|^bedleg|^bedsheet|^chestsheet_|^dchestart_|^bannercloth_|^chest_minecart~onrail$|^anvil_icon$|^cake_icon$|^shrieker_icon$|^calibrated_icon$|^grindstone_top$/.test(id) &&
+      .filter(id => !/_(mers?|heightmap)$|^spare\/|^bedart_|^bedside_|^bedend_|^bedleg|^bedsheet|^chestsheet_|^dchestart_|^bannercloth_|^chest_minecart~(onrail|small)$|^anvil_icon$|^cake_icon$|^shrieker_icon$|^calibrated_icon$|^grindstone_top$/.test(id) &&
         !(isDoorTop(id) && doorBottom(id)) && !isCarriedCopy(id) && !/^glass_pane_top/.test(id) &&
         (!HIDDEN.has(id) || /^(campfire_log|dispenser_front_vertical|dropper_front_vertical|observer_front|barrel_top|barrel_top_open|pumpkin_side)$/.test(id)) && !isTallTop(id) && !/^rail_\w+_powered$|^rail_normal_turned$|^redstone_dust_cross$|^sunflower_head$/.test(id) && !NOT_PALETTE.test(id) && (!/^(colormap|item|entity)_/.test(id) || NEW_ITEMS[id]) && !extraStep(id) &&      // the bottom stands for the whole door
         !(PLANT_HIDDEN.test(id) && textures[PLANT_SWAP[id.replace(/_(bottom|top)$/, "")]]))];   // grass and ferns: the wiki's pictures stand in
     const shaped = plain.flatMap(shapesFor);
     // the bamboo fence pictures already show up as the fence and gate made from them
-    const all = [...new Set([...plain.filter(id => id !== "straw_bed" && !SWAP_HIDDEN.has(id) && !SAME_BLOCK[id] && !(pillarPair(id) && pillarPair(id).side === id) && !/^creaking_heart_(?!top_inactive$)/.test(id) && !/candle_lit(~amount\d)?$/.test(id)), ...shaped.filter(id => !PLACEMENT_HIDDEN.test(id) && !/candle_lit~/.test(id)), ...palette.filter(Boolean)])].filter(id => !/^bamboo_fence(_gate)?$|^missing_tile$|^(iron|(exposed_|weathered_|oxidized_)?copper)_bars$|^grass_side_snowed$|^firefly_bush_firefly$|^eyeblossom_blooming$|^pale_moss$|^polished_calcite_slab_side$|^sky_end_portal_colors$|^structure_air$|^flower_rose_blue$|^stripped_poplar_side_log$|^(repeater|comparator)_(on|off)$|^(leaf_litter|wildflowers|pink_petals)(_stem)?$/.test(id) && !AMOUNT_PLANTS.test(id) && !isLogSide(id)).sort();
+    const all = [...new Set([...plain.filter(id => id !== "straw_bed" && !SWAP_HIDDEN.has(id) && !SAME_BLOCK[id] && !(pillarPair(id) && pillarPair(id).side === id) && !/^creaking_heart_(?!top_inactive$)/.test(id) && !/candle_lit(~amount\d)?$/.test(id)), ...shaped.filter(id => !PLACEMENT_HIDDEN.test(id) && !SWAP_HIDDEN.has(id) && !/candle_lit~/.test(id)), ...palette.filter(Boolean)])].filter(id => !/^bamboo_fence(_gate)?$|^missing_tile$|^(iron|(exposed_|weathered_|oxidized_)?copper)_bars$|^grass_side_snowed$|^firefly_bush_firefly$|^eyeblossom_blooming$|^pale_moss$|^polished_calcite_slab_side$|^sky_end_portal_colors$|^structure_air$|^flower_rose_blue$|^stripped_poplar_side_log$|^(repeater|comparator)_(on|off)$|^(leaf_litter|wildflowers|pink_petals)(_stem)?$/.test(id) && !AMOUNT_PLANTS.test(id) && !isLogSide(id)).sort();
     return all;
   }
 
