@@ -1273,8 +1273,15 @@
     if (id === "none") { element.style.backgroundImage = "none"; return; }
     const built = BEDS.includes(base);
     if (base === "cauldron_inner" && /^(water|lava|powder_snow)$/.test(shape)) return paintWithArt(element, plainId(id), "cauldron_inner", (pen, size) => {
-      pen.fillStyle = { water: "rgba(63, 118, 228, 0.85)", lava: "rgba(217, 100, 21, 0.95)", powder_snow: "rgba(248, 253, 253, 0.95)" }[shape];
-      pen.fillRect(size * 2 / 16, size * 2 / 16, size * 12 / 16, size * 12 / 16);
+      // the cauldron itself, with what it holds showing in its dark opening (Matthew, 2026-12-31)
+      const [r, g, b] = { water: [63, 118, 228], lava: [217, 100, 21], powder_snow: [248, 253, 253] }[shape];
+      const top = Math.floor(size * 3 / 16), h = Math.ceil(size * 5 / 16);
+      const img = pen.getImageData(0, top, size, h), d = img.data;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 10 && d[i] + d[i + 1] + d[i + 2] < 90) {
+        const shade = (d[i] + d[i + 1] + d[i + 2]) / 90;   // keep a little of the pack's shading
+        d[i] = r * (0.85 + shade * 0.15); d[i + 1] = g * (0.85 + shade * 0.15); d[i + 2] = b * (0.85 + shade * 0.15); d[i + 3] = 255;
+      }
+      pen.putImageData(img, 0, top);
     });
     if (base === "lectern" && shape === "book") return paintWithArt(element, plainId(id), "lectern", (pen, size) => {
       // an open book on top: two cream pages with a brown cover round them
@@ -1346,7 +1353,7 @@
       writeCode(pen, shape === "wallmount" ? "1" : shape === "hanging" ? "2" : "0", size / 2, size * 0.62, size, false);
       pen.restore();
     });
-    if (base === "bell_side") return paintWithArt(element, `${plainId(id)}|${turn & 3}`, "bell_side", (pen, size) => {
+    if (base === "bell_side" && onGrid) return paintWithArt(element, `${plainId(id)}|${turn & 3}`, "bell_side", (pen, size) => {
       // The pack's bell picture, turned like a door (upright = facing north), with its code: 0 standing, 1 hanging.
       // The digit is drawn turned back so it reads upright on the grid.
       pen.save(); pen.translate(size / 2, size / 2); pen.rotate(-((turn + 2) % 4) * Math.PI / 2); pen.translate(-size / 2, -size / 2);
@@ -3568,8 +3575,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.71 beta";
+  const APP_VERSION = "0.12.72 beta";
   const WHATS_NEW = [
+    "0.12.72: a filled cauldron on the grid is the cauldron with water, lava or powder snow in its opening; the bell's code shows on the grid only, not in the palette.",
     "0.12.71: the igloo basement cauldron holds water, and the camp tent notes say which biomes put a water cauldron in the tent. All other pack cauldrons were checked against the game files.",
     "0.12.70: the chest minecart is a little bigger on a rail, and the same size on the grid without one. Lectern with a book, filled cauldrons and other held states no longer show as extra palette entries.",
     "0.12.69: the chest minecart is seen from the side, like the wiki; on a rail it is drawn a little smaller so the rail shows.",
