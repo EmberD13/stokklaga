@@ -1141,7 +1141,8 @@
     if (isTwoTall(id) && !element.closest("#grid, .bookGrid")) return paintDoor(element, id);   // palette: the whole door or plant
     const turn = Number(id.split("@")[1]) || 0;
     const torch = hangs(id);
-    const degrees = torch ? WALL_TURN[turn] : isStair(id) || /^bell_side/.test(id) ? 0 : SIXTEEN(id) ? (turn % 16) * 22.5 : (turn % 4) * 90;   // stairs draw their own bar
+    const degrees = torch ? WALL_TURN[turn] : isStair(id) ? 0 : /^bell_side/.test(id) ? ((turn + 2) % 4) * 90 :   // bells: the upright picture faces north
+ SIXTEEN(id) ? (turn % 16) * 22.5 : (turn % 4) * 90;   // stairs draw their own bar
     element.style.transform = degrees ? `rotate(${degrees}deg)` : "";
     if (isDoor(id) || isDoorTop(id)) element.style.transform = turn & 1 ? "scaleX(-1)" : "";   // hinge on the other side
     if (isChest(id) && (links === 1 || links === 2)) return paintChestHalf(element, id, links);
@@ -1169,9 +1170,11 @@
       pen.fillStyle = "#b9a982"; for (let r = 2.6; r < 7; r += 1.2) { pen.fillRect(4.4 * u, r * u, 2.8 * u, 0.4 * u); pen.fillRect(8.8 * u, r * u, 2.8 * u, 0.4 * u); }
     });
     if (base === "bell_side") return paintWithArt(element, `${plainId(id)}|${turn & 3}`, "bell_side", (pen, size) => {
-      // The pack's bell picture with its block state code, like stairs: first digit attachment (0 standing, 1 hanging),
-      // second digit direction as the game stores it (0 north, 1 east, 2 south, 3 west)
-      writeCode(pen, `${shape === "hanging" ? 1 : 0}${bellDirection(turn)}`, size / 2, size * 0.8, size, false);
+      // The pack's bell picture, turned like a door (upright = facing north), with its code: 0 standing, 1 hanging.
+      // The digit is drawn turned back so it reads upright on the grid.
+      pen.save(); pen.translate(size / 2, size / 2); pen.rotate(-((turn + 2) % 4) * Math.PI / 2); pen.translate(-size / 2, -size / 2);
+      writeCode(pen, shape === "hanging" ? "1" : "0", size / 2, size * 0.62, size, false);
+      pen.restore();
     });
     if (base === "snow" && (shape === "carpet" || /^layers\d$/.test(shape))) return paintWithArt(element, id, "snow", (pen, size) => {
       // The number of layers, big in the middle, and a dark band showing how high it reaches
@@ -2589,10 +2592,10 @@
     const hanging = id => plainId(id) === "bell_side~hanging";
     const put = (hang, t) => (hang ? "bell_side~hanging" : "bell_side") + (t ? "@" + t : "");
     const sides = ["south", "west", "north", "east"];
-    blockMenu(i, id => `Bell, ${hanging(id) ? "hanging from the block above" : "standing on the floor"}, facing ${sides[turnOf(id) & 3]}. Code ${hanging(id) ? 1 : 0}${bellDirection(turnOf(id))}: first digit 0 standing, 1 hanging; second digit the game's direction, 0 north, 1 east, 2 south, 3 west.`, [
+    blockMenu(i, id => `Bell, ${hanging(id) ? "hanging (code 1)" : "standing (code 0)"}. ↻ Turn turns it like a door; the picture upright is facing north.`, [
       [{ text: "Standing", on: id => !hanging(id), apply: (layer, at) => { layer.cells[at] = put(false, turnOf(layer.cells[at])); } },
        { text: "Hanging", on: hanging, apply: (layer, at) => { layer.cells[at] = put(true, turnOf(layer.cells[at])); } }],
-      sides.map((side, t) => ({ text: side[0].toUpperCase() + side.slice(1), on: id => (turnOf(id) & 3) === t, apply: (layer, at) => { layer.cells[at] = put(hanging(layer.cells[at]), t); } })),
+      [{ text: "↻ Turn", apply: (layer, at) => { layer.cells[at] = put(hanging(layer.cells[at]), (turnOf(layer.cells[at]) + 1) % 4); } }],
     ]);
   }
   // Hold snow on the ground: pick 1 to 8 layers
@@ -2926,9 +2929,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.8 beta";
+  const APP_VERSION = "0.12.9 beta";
   const WHATS_NEW = [
-    "0.12.8: bells show the pack's own bell picture with a two-digit block state code (0 standing or 1 hanging, then the direction 0 to 3) instead of drawn pointers.",
+    "0.12.9: bells show the pack's own bell picture, turned like a door (upright faces north), with code 0 standing or 1 hanging. Hold: Standing, Hanging, ↻ Turn.",
     "0.12.7: every official pack uses the new names (Structure, Category, Piece) and the game's short structure block names; add a pack again to rename your copies (stars, ticks and pins are kept). Export pack gives a repeated short name _2 instead of overwriting. Old palettes swap top slabs, hanging bells and the like for their one entry. Upright logs on the grid show their cut end.",
     "0.12.6: new official pack: Trial Chambers (103 builds, sorted under Corridor, Room and the rest, with the game's short structure names).",
     "0.12.5: Change palette shows which picture pack you use, can ask the phone to keep it safe, warns if the phone cleared it, and checks for a newer pack. Each build can have its own short structure block name (Files → Change, or ✎ in Export pack). Save buttons stay at the bottom of long lists. Pack builds named \"Structure, Category, Piece\" sit under their category in My builds, and renamed pack builds keep your stars, ticks and pins.",
@@ -3848,7 +3851,7 @@
         ["Pistons and more", "Pistons, observers, dispensers, droppers and barrels come facing up, facing down (a small face in the middle) or sideways (hold to turn). Hoppers come facing down or sideways."],
         ["Logs", "Upright shows the cut end. Sideways shows bark with thin cut ends; hold to turn. Wood has bark all round."],
         ["Slabs", "Bottom or top half, each its own palette block."],
-        ["Leaf litter, flowers, candles, eggs", "Leaf litter, wildflowers, pink petals, candles and turtle eggs have one palette entry each. Place one, then hold it to pick 1 to 4 (leaf litter, petals and wildflowers can turn there too). Snow works the same way: hold it to pick 1 to 8 layers. Bells too: hold one to make it stand or hang and pick the way it faces. The two-digit code on a bell is its block state: first digit 0 standing, 1 hanging; second digit the direction, 0 north, 1 east, 2 south, 3 west. Materials counts each piece."],
+        ["Leaf litter, flowers, candles, eggs", "Leaf litter, wildflowers, pink petals, candles and turtle eggs have one palette entry each. Place one, then hold it to pick 1 to 4 (leaf litter, petals and wildflowers can turn there too). Snow works the same way: hold it to pick 1 to 8 layers. Bells too: hold one to make it stand or hang and pick the way it faces. A bell turns like a door (the picture upright faces north), and its code says 0 standing or 1 hanging. Materials counts each piece."],
         ["Joining blocks", "Panes, fences and walls join their neighbors, and walls get posts like in the game. Gates line up with the fence or wall beside them. Carpets side by side make one rug. Redstone dust and rails join and curve."],
         ["Repeaters and comparators", "Pick the delay or mode from the palette. Hold to turn."],
       ]],
