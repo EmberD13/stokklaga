@@ -2260,8 +2260,25 @@
         await buildLectern().catch(() => {});
         for (const key in made) delete made[key];  // forget anything drawn before the pack arrived
         drawAll();
+        if (!got && !read("picturePack", null)) showPictureSetup();   // a new install: no pictures yet, so the grid would be blank
       }
     };
+  }
+  // The first thing a new install shows: StokkLaga has no block pictures of its own, so load Mojang's free pack first
+  let firstSetup = false;
+  function showPictureSetup() {
+    firstSetup = true;
+    const body = openScreen("Welcome to StokkLaga");
+    make("p", "", body, "First, load the block pictures. StokkLaga doesn't come with any, so until you load them every square is blank.");
+    make("p", "", body, "They come from Mojang's free Bedrock sample pack. You download it once (about 160 MB), and the pictures stay on this phone.");
+    packHelp(body, true);
+    const go = make("button", "", body, "Import pack (.zip) or pictures");
+    go.style.cssText = "display:block;width:100%;height:48px;margin:14px 0 8px;font-weight:bold;background:#7cb342;border-color:#5a9216;color:#fff";
+    go.onclick = () => $("filePicker").click();
+    const later = make("button", "", body, "Later: show me How to use");
+    later.style.cssText = "display:block;width:100%;height:44px";
+    later.onclick = showHelp;
+    make("small", "", body, "You can load the pack any time from Change palette.").style.display = "block";
   }
   function asDataUrl(file) {
     return new Promise(done => {
@@ -2403,7 +2420,8 @@
     } catch (e) { tell("The pictures work now but could not be saved."); }
     hideProgress();
     drawAll();
-    showCatalog();
+    if (firstSetup) { firstSetup = false; $("screen").hidden = true; openBuild(Object.hasOwn(builds, "Start here") ? "Start here" : name); if (!read("hideWelcome", false)) showHelp(); }
+    else showCatalog();
   }
 
   // ----- Drawing the screen -----
@@ -3155,8 +3173,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.29 beta";
+  const APP_VERSION = "0.12.30 beta";
   const WHATS_NEW = [
+    "0.12.30: a new install opens with a Welcome screen that explains where to get the block pictures, with an Import button. Once they load, the Start here build and How to use open.",
     "0.12.29: Notes show Build tips made from the blocks a build uses (what falls, water and lava, wall pieces, stairs, doors, beds and more, with the layers). My builds shows each build's size and leaves out tags its whole group shares. Pale hanging moss and mangrove propagules are one palette entry each (hold for tip or hanging). Dark mode follows your phone. New installs open a Start here build to learn on.",
     "0.12.28: tidier screens. In Change palette the search box comes first and the picture pack settings fold away. In Files the official packs fold away once you have builds. The List names wall banners properly.",
     "0.12.27: every block checked by exporting it to Bedrock and Java and reading it back. Lit candles and copper bulbs, buttons on walls, melon and pumpkin stems, compost levels, crop stages, cracked sniffer eggs, honey, books, structure block modes, seagrass, hanging propagules and moss, creaking hearts and crafters now keep their setting. Chains and standing banners look right in 3D. Bars always join like panes. A few duplicate or broken palette entries removed, a few names fixed.",
