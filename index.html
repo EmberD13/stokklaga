@@ -3832,8 +3832,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.88 beta";
+  const APP_VERSION = "0.12.89 beta";
   const WHATS_NEW = [
+    "0.12.89: the villager check says any full block can replace dirt path at a door, and lists what blocks cost villagers to walk on.",
     "0.12.88: loading a build now only clears the space inside it. Rooms load as air, and grass, trees and hills outside the walls stay as they are. Open-air builds, like village centers and farms, clear the space above them too; for your own, tick Open-air build in Files.",
     "0.12.87: joining the pieces of big builds with structure blocks (stronghold, Nether fortress, bastion, ancient city, trial chambers, mineshaft, trail ruins, End city and mansion). Pick Java or Bedrock, and Notes shows where a piece goes from the exit of the piece before it, its rotations and offsets, which way its entry and exits face, where they are on the blueprint and how to check it. It also says which pieces have no exit, and how to tell which way you are facing. Pieces that stand inside another one no longer clear it out when loaded.",
     "0.12.86: loading a build no longer digs holes in the ground where its ground layers are empty (.mcstructure, .mcpack and .nbt). Files shows the Y offset to load a build at, and the official packs give the game's own Y offset in their notes.",
@@ -4651,9 +4652,10 @@
       make("h4", "", body, "Bedrock: dirt path at doors");
       if (!paths.length) make("p", "", body, "None found in this build.");
       list(walls.map(wall => ({ n: levels[wall.y].n, text: `${wall.job} station: a villager may stop behind the wall on its ${side(wall.spot)} side instead of coming in. ${where(wall)} ` +
-        "Replace the dirt path at the door" + (wall.better ? `, or move the station to column ${wall.better.x + 1}, row ${wall.better.z + 1}.` : ".") })));
-      list(paths.map(path => ({ n: levels[path.y - 1].n, text: `Dirt path at a door. Use grass, cobblestone or gravel here. ${where({ ...path, y: path.y - 1 })}` })));
+        "Replace the dirt path at the door with any full block" + (wall.better ? `, or move the station to column ${wall.better.x + 1}, row ${wall.better.z + 1}.` : ".") })));
+      list(paths.map(path => ({ n: levels[path.y - 1].n, text: `Dirt path at a door. Use any full block here except a workstation. ${where({ ...path, y: path.y - 1 })}` })));
       make("p", "", body, "Bedrock villagers avoid dirt path (bug MCPE-162250), and may stop at the wrong side of a wall instead of using the door (bug MCPE-42912). In a village, also check the road outside the door if it isn't part of this build. Java isn't checked for this.");
+      if (paths.length) make("p", "", body, "Bedrock gives each block a walking cost, and villagers take the cheapest way. Cobblestone, stone, bricks and most planks cost 1. Grass, dirt, gravel and most other blocks cost 3. Workstations and beds cost 50. Farmland, mud and soul sand are lower than a full block, like dirt path.");
     }
     make("p", "", body, "This finds likely problems. It can't predict how a villager will walk, so test it in your world.");
   }
