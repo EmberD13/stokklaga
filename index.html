@@ -3689,8 +3689,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.82 beta";
+  const APP_VERSION = "0.12.83 beta";
   const WHATS_NEW = [
+    "0.12.83: Cancel on a structure name (✎ in the .mcpack list) keeps the name; it used to change it to false.",
     "0.12.82: lava in cauldrons now really shows the pack's glowing lava on phones; before, it could stay flat orange when the app opened.",
     "0.12.81: lava in a cauldron on the grid glows brighter orange.",
     "0.12.80: bells in 3D are whole again: the top, sides and rim use the right parts of the pack's bell pictures, standing or hanging.",
@@ -5764,7 +5765,7 @@
   async function renameStructure(title, after) {
     const b = builds[title]; if (!b) return;
     const answer = await popup(`Structure name for "${title}" (what you type in a structure block after stokklaga:). Letters, numbers and _ only. Leave it empty to go back to the name made from the title.`, "Save", "Cancel", structureName(title));
-    if (answer === null || answer === undefined) return;
+    if (answer === null || answer === undefined || answer === false) return;   // Cancel keeps the old name (it used to save "false")
     const clean = String(answer).trim() ? cleanName(answer) : "";
     if (clean && clean !== cleanName(title)) b.structure = clean; else delete b.structure;
     save(); if (after) after();
