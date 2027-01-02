@@ -6209,7 +6209,9 @@
       }
     }
     place.push(`A new structure block starts at offset ${java ? "X 0, Y 1, Z 0" : "X 0, Y -1, Z 0"}. Change all three numbers every time, Y too${set.a ? ", to what you added up" : ", to the ones here"}.`);
-    out.push(["Placement", place, `Which way am I facing? ${java ? "Press F3 and read the Facing line, or watch" : "Turn on Show Coordinates in the world settings and watch"} the position while you walk straight ahead. X goes up: east. X goes down: west. Z goes up: south. Z goes down: north. Below zero, going down means -10 becomes -11.`]);
+    place.push(java ? "Recommended: press F3 while you build. Its Facing line shows which way you face, and nothing else on the screen does."
+      : "Recommended: turn on Show Coordinates in the world settings before you start. Nothing else on the screen shows which way you face.");
+    out.push(["Placement", place, "To tell your direction, walk straight ahead and watch the coordinates. X goes up: east. X goes down: west. Z goes up: south. Z goes down: north. Below zero, going down means -10 becomes -11."]);
     // Directions: every rotation, with the compass sides and how far each exit is from the structure block
     const far = ways.length && ways.length <= 4 && !set.a && !set.o, turns = none ? [none] : [];
     for (const x of ways) {
