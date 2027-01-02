@@ -327,11 +327,14 @@
   .packFold { margin: 6px 0 10px; }
   ul.tips { margin: 4px 0 8px; padding-left: 20px; font-size: 14px; }
   ul.tips li { margin: 3px 0; }
-  .tipRow { display: flex; align-items: flex-start; gap: 8px; }
-  .tipRow span { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
-  .tipRow button { flex: none; width: 40px; height: 36px; padding: 0; font-size: 18px; }
-  ul.tips .editing { list-style: none; }
-  #screenBody ul.tips .editing textarea { height: 90px; min-height: 0; margin-bottom: 4px; box-sizing: border-box; }
+  .tipPencil { width: 40px; height: 34px; padding: 0; margin-left: 4px; font-size: 18px; vertical-align: middle; }
+  .tipBar { position: sticky; top: 0; z-index: 1; }
+  .tipBar button:disabled { opacity: 0.4; }
+  .tipCards { margin: 8px 0; }
+  .tipCard { display: block; width: 100%; height: auto; min-height: 44px; padding: 8px 10px; margin: 0 0 6px; text-align: left; font-size: 14px; line-height: 1.35; white-space: pre-line; overflow-wrap: anywhere; }
+  .tipForm { margin: 0 0 10px; }
+  #screenBody .tipForm textarea { height: 110px; min-height: 0; margin: 0 0 4px; box-sizing: border-box; }
+  .tipForm .bar { margin-top: 6px; }
   .packFold > summary { color: #163a5f; font-weight: bold; cursor: pointer; padding: 6px 0; font-size: 15px; }
   .packHelp summary { color: #163a5f; font-weight: bold; cursor: pointer; padding: 4px 0; }
   .packHelp ol { margin: 4px 0 0; padding-left: 22px; }
@@ -3816,67 +3819,98 @@
     return [...autoTips(b).filter(t => !hide.includes(t.key)).map(t => Object.hasOwn(edit, t.key) ? { ...t, text: edit[t.key], original: t.text } : t),
       ...add.map((text, own) => ({ own, text, where: "" }))];
   }
-  // The list in Notes: a pencil on every tip, and Add tip under them
-  function tipEditor(parent) {
+  // The list in Notes, with one pencil at its title that opens the tips in their own window
+  function tipList(parent) {
+    const tips = buildTips();
     const fold = make("details", "packFold", parent);
+    fold.id = "tipFold";
     fold.open = true;
-    const title = make("summary", "", fold), list = make("ul", "tips", fold), bar = make("div", "bar", fold);
-    // Changes one part of build.tips and saves, like the other notes: as you type
-    const change = work => {
-      const t = { edit: {}, hide: [], add: [], ...(build.tips || {}) };
+    const title = make("summary", "", fold, `Build tips (${tips.length}), from the blocks this build uses `);
+    const pencil = make("button", "tipPencil", title, "✎");
+    pencil.title = "Edit build tips";
+    pencil.setAttribute("aria-label", "Edit build tips");
+    pencil.onclick = event => { event.preventDefault(); showTips(); };   // without folding the list
+    const list = make("ul", "tips", fold);
+    tips.forEach(t => make("li", "", list, t.text + t.where));
+  }
+  // The window: tap a tip to edit it. Undo and Redo here step through the changes made since it opened.
+  function showTips() {
+    const body = openScreen("Build tips");
+    screenBack = () => { showNotes(); $("tipFold").scrollIntoView({ block: "nearest" }); };
+    const bar = make("div", "bar tipBar", body);
+    const older = [], newer = [];
+    const now = () => JSON.stringify(build.tips || {});
+    const step = (from, to) => { to.push(now()); build.tips = JSON.parse(from.pop()); tidyTips(build); save(); draw(); };
+    const undo = make("button", "", bar, "↶ Undo"), redo = make("button", "", bar, "↷ Redo"), plus = make("button", "", bar, "+ Add tip");
+    undo.onclick = () => step(older, newer);
+    redo.onclick = () => step(newer, older);
+    plus.onclick = () => draw({ text: "", where: "" });
+    make("small", "", body, "Tap a tip to edit or remove it.");
+    const list = make("div", "tipCards", body), foot = make("div", "bar", body);
+    const buttons = () => { undo.disabled = !older.length; redo.disabled = !newer.length; };
+    let typing = false;   // typing in one tip is a single step for Undo, here and on the main screen
+    const change = (work, typed) => {
+      const before = now(), t = { edit: {}, hide: [], add: [], ...(build.tips || {}) };
       work(t);
       build.tips = t;
       tidyTips(build);
+      if (now() === before) return;
+      const more = typed && typing;
+      if (!more) older.push(before);
+      newer.length = 0;
+      typing = !!typed;
       save();
+      if (more) past.pop();
+      buttons();
     };
-    const form = (li, tip) => {
-      li.className = "editing";
-      const area = make("textarea", "", li);
+    const form = tip => {
+      const card = make("div", "tipForm", list);
+      const area = make("textarea", "", card);
       area.value = tip.text;
       area.placeholder = "Type a build tip…";
       area.setAttribute("aria-label", "Build tip");
-      if (tip.where) make("small", "", li, `The app adds the layers by itself:${tip.where}`);
+      if (tip.where) make("small", "", card, `The app adds the layers by itself:${tip.where}`);
       let own = tip.own;   // a new tip has no place in the list until something is typed
+      const plain = t => { t.edit = { ...t.edit }; delete t.edit[tip.key]; };
       area.oninput = () => change(t => {
         const text = area.value.trim();
-        if (tip.key) { if (text && text !== (tip.original || tip.text)) t.edit = { ...t.edit, [tip.key]: text }; else { t.edit = { ...t.edit }; delete t.edit[tip.key]; } return; }
+        if (tip.key) {
+          plain(t);
+          if (text && text !== (tip.original || tip.text)) t.edit[tip.key] = text;
+          return;
+        }
         t.add = [...t.add];
         if (own === undefined) { if (text) own = t.add.push(text) - 1; }
         else if (text) t.add[own] = text;
         else { t.add.splice(own, 1); own = undefined; }
-      });
-      const buttons = make("div", "bar", li);
-      make("button", "", buttons, "OK").onclick = () => draw();
-      if (tip.original) make("button", "", buttons, "Original wording").onclick = () => { change(t => { t.edit = { ...t.edit }; delete t.edit[tip.key]; }); draw(); };
-      make("button", "", buttons, "Remove").onclick = () => {
+      }, true);
+      const row = make("div", "bar", card);
+      make("button", "", row, "OK").onclick = () => draw();
+      make("button", "", row, "Remove").onclick = () => {
+        typing = false;
         change(t => {
           if (tip.key) t.hide = [...t.hide, tip.key];
           else if (own !== undefined) t.add = t.add.filter((_, n) => n !== own);
         });
         draw();
       };
+      if (tip.original) make("button", "", row, "Original wording").onclick = () => { typing = false; change(plain); draw(); };
       area.focus();
+      card.scrollIntoView({ block: "nearest" });
     };
     function draw(editing) {
-      const tips = buildTips();
-      const own = tips.some(t => !t.key);
-      title.textContent = `Build tips (${tips.length}), from the blocks this build uses${own ? " and your own" : ""}`;
-      list.innerHTML = ""; bar.innerHTML = "";
-      tips.forEach(tip => {
-        const li = make("li", "", list);
-        if (editing && editing.key === tip.key && editing.own === tip.own) return form(li, tip);
-        const row = make("div", "tipRow", li);
-        make("span", "", row, tip.text + tip.where);
-        const pencil = make("button", "", row, "✎");
-        pencil.title = "Edit this tip";
-        pencil.setAttribute("aria-label", "Edit this tip");
-        pencil.onclick = () => draw(tip);
+      typing = false;
+      list.innerHTML = ""; foot.innerHTML = "";
+      let open = null;
+      buildTips().forEach(tip => {
+        if (editing && editing.key === tip.key && editing.own === tip.own) { open = tip; return form(tip); }
+        make("button", "tipCard", list, tip.text + tip.where).onclick = () => draw(tip);
       });
-      if (editing && !editing.key && editing.own === undefined) form(make("li", "", list), editing);
-      make("button", "", bar, "+ Add tip").onclick = () => draw({ text: "", where: "" });
+      if (editing && !open) form(editing);
       // only the removed tips this build would show now
       const hide = (build.tips && build.tips.hide) || [], gone = autoTips(build).filter(t => hide.includes(t.key)).length;
-      if (gone) make("button", "", bar, `Bring back ${gone} removed tip${gone > 1 ? "s" : ""}`).onclick = () => { change(t => t.hide = []); draw(); };
+      if (gone) make("button", "", foot, `Bring back ${gone} removed tip${gone > 1 ? "s" : ""}`).onclick = () => { change(t => t.hide = []); draw(); };
+      buttons();
     }
     draw();
   }
@@ -3901,7 +3935,7 @@
     make("small", "", body, "Separate tags with commas. Search for them in My builds.").style.display = "block";
     if (joinOf(build)) { make("b", "", body, "Placing and connecting this piece"); joinPanel(body); }
     box("About this build", build.notes, text => build.notes = text);
-    tipEditor(body);
+    tipList(body);
     box(layerLabels()[current], build.layers[current].note, text => build.layers[current].note = text);
     const others = build.layers.map((layer, n) => [n, layer.note]).filter(([n, note]) => note && n !== current);
     if (others.length) {
@@ -3918,9 +3952,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.92 beta";
+  const APP_VERSION = "0.12.93 beta";
   const WHATS_NEW = [
-    "0.12.92: write your own build tips. In Notes, tap ✎ on a build tip to reword or remove it, or + Add tip to write one. Your tips are saved in the build, print in the build book and go along when you share it.",
+    "0.12.93: write your own build tips. In Notes, tap ✎ at the Build tips title to open them in their own window, where you can edit, add and remove tips, with Undo and Redo. Your tips are saved in the build, print in the build book and go along when you share it.",
     "0.12.91: in My builds, the buttons (new, copy, rename, delete, turn, mirror) are at the top, under the search box, so you don't have to scroll past your builds to reach them.",
     "0.12.90: the Files menu now follows the order you work in: Import (shared builds, files, official packs), Save and backup, then Share and export. Every button is still there; Import file is now called StokkLaga build or backup.",
     "0.12.89: the villager check says any full block can replace dirt path at a door, and lists what blocks cost villagers to walk on.",
@@ -4133,7 +4167,9 @@
     showTripPlanner(body);
   }
 
+  let screenBack = null;   // where Done and the phone's Back go from a screen opened inside another one
   function openScreen(title) {
+    screenBack = null;
     $("screenTitle").textContent = title;
     $("screenBody").innerHTML = "";
     $("screen").hidden = false;
@@ -5108,7 +5144,7 @@
         ["Change palette", "Every block, sorted into groups and A to Z. Type in the search box for one A to Z list. Import pack loads the resource pack .zip (no need to unzip). The pictures stay on this phone: the box under Import pack says which pack you use, can ask the phone to keep it safe, and checks whether Mojang has a newer one."],
         ["Structure block names", "Files shows the name a structure block loads for the build you're on (stokklaga:<name>). Tap Change to make it shorter. Pack builds use the game's own short names. In Export pack, tap a name to change it."],
         ["Notes", "Write about the whole build, like the wiki's text under a blueprint, and a note for each layer. A layer's note shows in a yellow strip under the grid, two lines at a time; tap the strip to read all of it, and use Notes to edit."],
-        ["Build tips", "Notes also lists tips made from the blocks a build uses. Tap ✎ on a tip to reword or remove it, or + Add tip to write your own. Removed tips can be brought back. Your tips are saved in the build, print in the build book and go along when you share it."],
+        ["Build tips", "Notes also lists tips made from the blocks a build uses. Tap ✎ at the Build tips title to open them in their own window: tap a tip to reword or remove it, + Add tip to write your own, and Undo or Redo. Removed tips can be brought back. Your tips are saved in the build, print in the build book and go along when you share it."],
         ["Replace", "Swap one block for another on this layer or in the whole build. Each item is listed on its own, like Materials, and stairs stay stairs. Way of facing and other settings are kept. Undo puts it all back."],
       ]],
       ["Directions", [
@@ -9596,7 +9632,7 @@
   $("pixelPicker").onchange = event => { const file = event.target.files[0]; event.target.value = ""; if (file) pictureToBlocks(file); };
   if (!read("hideWelcome", false)) showHelp();   // the welcome, until "Don't show this" is ticked
   $("paletteButton").onclick = showCatalog;
-  $("closeButton").onclick = () => { $("screen").hidden = true; showNoteStrip(); };
+  $("closeButton").onclick = () => { if (screenBack) return screenBack(); $("screen").hidden = true; showNoteStrip(); };
 
   // The phone's Back button closes the screen or 3D view on top, like Done, instead of leaving the app.
   // Each open screen gets an entry in the browser's history; Back takes it off and closes that screen.
@@ -9619,7 +9655,8 @@
       if (leaving) return;
       if (pushed > 0) {
         pushed--;
-        if (!$("screen").hidden) { $("screen").hidden = true; showNoteStrip(); }
+        if (!$("screen").hidden && screenBack) { screenBack(); sync(); }   // still on a screen: it gets its entry back
+        else if (!$("screen").hidden) { $("screen").hidden = true; showNoteStrip(); }
         else if (!$("view3d").hidden) $("view3d").hidden = true;
         return;
       }
