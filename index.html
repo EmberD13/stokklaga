@@ -3838,8 +3838,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.89 beta";
+  const APP_VERSION = "0.12.90 beta";
   const WHATS_NEW = [
+    "0.12.90: the Files menu now follows the order you work in: Import (shared builds, files, official packs), Save and backup, then Share and export. Every button is still there; Import file is now called StokkLaga build or backup.",
     "0.12.89: the villager check says any full block can replace dirt path at a door, and lists what blocks cost villagers to walk on.",
     "0.12.88: loading a build now only clears the space inside it. Rooms load as air, and grass, trees and hills outside the walls stay as they are. Open-air builds, like village centers and farms, clear the space above them too; for your own, tick Open-air build in Files.",
     "0.12.87: joining the pieces of big builds with structure blocks (stronghold, Nether fortress, bastion, ancient city, trial chambers, mineshaft, trail ruins, End city and mansion). Pick Java or Bedrock, and Notes shows where a piece goes from the exit of the piece before it, its rotations and offsets, which way its entry and exits face, where they are on the blueprint and how to check it. It also says which pieces have no exit, and how to tell which way you are facing. Pieces that stand inside another one no longer clear it out when loaded.",
@@ -4891,7 +4892,6 @@
 
   }
 
-  const FILES_ORDER = "A";
   // ----- Files: everything that goes in or out of the app, in the order a build goes: in, kept safe, out -----
   function showFiles() {
     const body = openScreen("Files");
@@ -4925,15 +4925,12 @@
     ]);
 
     part("Share and export");
-    const sharing = () => row("Share or print", [["Share current…", showShare], ["Build book (print)", showBook]]);
-    const loading = () => {
-      make("h5", "filesRow", body, "Before loading into a world");
-      const sn = make("p", "structName", body);
-      const drawSn = () => { sn.innerHTML = ""; make("span", "", sn, "Structure block name: "); make("b", "", sn, "stokklaga:" + structureName(name) + " "); make("button", "", sn, "Change").onclick = () => renameStructure(name, drawSn); };
-      drawSn();
-      loadWarning(body);   // Y offset, open air, then the warning
-    };
-    if (FILES_ORDER === "A") { loading(); sharing(); } else { sharing(); loading(); }
+    row("Share or print", [["Share current…", showShare], ["Build book (print)", showBook]]);
+    make("h5", "filesRow", body, "Before loading into a world");
+    const sn = make("p", "structName", body);
+    const drawSn = () => { sn.innerHTML = ""; make("span", "", sn, "Structure block name: "); make("b", "", sn, "stokklaga:" + structureName(name) + " "); make("button", "", sn, "Change").onclick = () => renameStructure(name, drawSn); };
+    drawSn();
+    loadWarning(body);   // Y offset, open air, then the warning
     row("Bedrock", [["Export .mcstructure", exportMcstructure], ["Export pack (.mcpack)", showPackPicker]]);
     make("h5", "filesRow", body, "Java structure blocks");
     const pickVersion = make("label", "javaVersionPick", body, "Java version, here and for apps and mods: ");
