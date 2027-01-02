@@ -327,6 +327,11 @@
   .packFold { margin: 6px 0 10px; }
   ul.tips { margin: 4px 0 8px; padding-left: 20px; font-size: 14px; }
   ul.tips li { margin: 3px 0; }
+  .tipRow { display: flex; align-items: flex-start; gap: 8px; }
+  .tipRow span { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-line; }
+  .tipRow button { flex: none; width: 40px; height: 36px; padding: 0; font-size: 18px; }
+  ul.tips .editing { list-style: none; }
+  #screenBody ul.tips .editing textarea { height: 90px; min-height: 0; margin-bottom: 4px; box-sizing: border-box; }
   .packFold > summary { color: #163a5f; font-weight: bold; cursor: pointer; padding: 6px 0; font-size: 15px; }
   .packHelp summary { color: #163a5f; font-weight: bold; cursor: pointer; padding: 4px 0; }
   .packHelp ol { margin: 4px 0 0; padding-left: 22px; }
@@ -3722,7 +3727,8 @@
   // They're saved inside the build, so they go along when you save or share it.
 
   // ----- Build tips: the things that should be common sense, worked out from the blocks a build uses -----
-  function buildTips(b = build) {
+  // Each tip has a key (so a builder's own wording stays with it), its text, and the layers it is about.
+  function autoTips(b) {
     const labels = (() => { const keep = build; build = b; try { return layerLabels(); } finally { build = keep; } })();
     const seen = new Map();   // kind -> set of layer labels
     const note = (kind, n) => { if (!seen.has(kind)) seen.set(kind, new Set()); seen.get(kind).add(labels[n]); };
@@ -3764,14 +3770,15 @@
     }
     const where = kind => { const list = [...(seen.get(kind) || [])].map(l => String(l).replace(/^layers? /i, "")); return list.length > 4 ? ` (layers ${list.slice(0, 4).join(", ")} and more)` : list.length ? ` (layer${list.length > 1 ? "s" : ""} ${list.join(", ")})` : ""; };
     const tips = [];
-    const add = (kind, text) => { if (seen.has(kind)) tips.push(text + where(kind)); };
-    tips.push(`Build from the bottom layer up, one layer at a time. ${layers.length > 12 ? "It's a tall build: scaffolding makes the high layers easier and is quick to take down. " : ""}In survival, gather everything on the List first.`);
+    const add = (kind, text) => { if (seen.has(kind)) tips.push({ key: kind, text, where: where(kind) }); };
+    const say = (key, text) => tips.push({ key, text, where: "" });
+    say("order", `Build from the bottom layer up, one layer at a time. ${layers.length > 12 ? "It's a tall build: scaffolding makes the high layers easier and is quick to take down. " : ""}In survival, gather everything on the List first.`);
     add("fallsGap", "Some falling blocks (sand, gravel, concrete powder, anvils) sit over an empty square. Put a temporary block under them first and break it after the block above is placed, or they drop");
     if (!seen.has("fallsGap")) add("falls", "Sand, gravel, concrete powder and anvils fall if nothing is under them. Place the blocks under them first");
     add("water", "Place water last: it flows into every gap. Build all the walls around it first, then pour from a bucket at the source squares. Flowing water in the blueprint is only a guide to where it ends up");
     add("lava", "Place lava last and carefully: it flows and sets wood, wool and leaves on fire within a few blocks");
-    if (seen.has("powder") && (seen.has("water"))) tips.push("Concrete powder turns into concrete when water touches it, so keep them apart or place the powder after the water is fenced off");
-    if (seen.has("ice") && seen.has("light")) tips.push("Ice melts near torches and other light in survival. Use packed or blue ice if it has to stay");
+    if (seen.has("powder") && (seen.has("water"))) say("powderWater", "Concrete powder turns into concrete when water touches it, so keep them apart or place the powder after the water is fenced off");
+    if (seen.has("ice") && seen.has("light")) say("iceLight", "Ice melts near torches and other light in survival. Use packed or blue ice if it has to stay");
     add("wall", "Torches, ladders, wall signs, buttons, banners, item frames and other wall pieces need the block behind them first. Place the wall, then the piece");
     add("floor", "Carpets, pressure plates, rails, redstone, candles, snow layers and flower pots need a block under them first");
     add("plant", "Plants need the right ground: flowers and saplings on grass or dirt, mushrooms in the dark, sea plants under water, Nether plants on nylium or soul soil. Saplings can grow into trees, so place them last if the space must stay clear");
@@ -3790,8 +3797,88 @@
     add("leaves", "Leaves you place yourself never decay, so they're safe without logs");
     add("coral", "Live coral dies within seconds out of water. Place it under water, or build it dry with dead coral");
     add("tnt", "TNT goes off with redstone power or fire. Place it last and keep redstone away while building");
-    if (seen.has("lava") && seen.has("burns")) tips.push("This build has lava and blocks that burn. Keep at least 4 blocks of non-burning blocks between them");
+    if (seen.has("lava") && seen.has("burns")) say("lavaBurns", "This build has lava and blocks that burn. Keep at least 4 blocks of non-burning blocks between them");
     return tips;
+  }
+  // What the builder changed is saved in the build as tips: { edit: { key: text }, hide: [key], add: [text] }.
+  // The automatic tips are still worked out fresh each time, so their layer numbers stay right.
+  function tidyTips(b) {
+    const t = b.tips && typeof b.tips === "object" ? b.tips : {}, out = {};
+    const words = list => Array.isArray(list) ? list.filter(x => typeof x === "string" && x.trim()) : [];
+    const edit = Object.entries(t.edit && typeof t.edit === "object" ? t.edit : {}).filter(([, text]) => typeof text === "string" && text.trim());
+    if (edit.length) out.edit = Object.fromEntries(edit);
+    if (words(t.hide).length) out.hide = [...new Set(words(t.hide))];
+    if (words(t.add).length) out.add = words(t.add);
+    if (Object.keys(out).length) b.tips = out; else delete b.tips;
+  }
+  function buildTips(b = build) {
+    const { edit = {}, hide = [], add = [] } = b.tips || {};
+    return [...autoTips(b).filter(t => !hide.includes(t.key)).map(t => Object.hasOwn(edit, t.key) ? { ...t, text: edit[t.key], original: t.text } : t),
+      ...add.map((text, own) => ({ own, text, where: "" }))];
+  }
+  // The list in Notes: a pencil on every tip, and Add tip under them
+  function tipEditor(parent) {
+    const fold = make("details", "packFold", parent);
+    fold.open = true;
+    const title = make("summary", "", fold), list = make("ul", "tips", fold), bar = make("div", "bar", fold);
+    // Changes one part of build.tips and saves, like the other notes: as you type
+    const change = work => {
+      const t = { edit: {}, hide: [], add: [], ...(build.tips || {}) };
+      work(t);
+      build.tips = t;
+      tidyTips(build);
+      save();
+    };
+    const form = (li, tip) => {
+      li.className = "editing";
+      const area = make("textarea", "", li);
+      area.value = tip.text;
+      area.placeholder = "Type a build tip…";
+      area.setAttribute("aria-label", "Build tip");
+      if (tip.where) make("small", "", li, `The app adds the layers by itself:${tip.where}`);
+      let own = tip.own;   // a new tip has no place in the list until something is typed
+      area.oninput = () => change(t => {
+        const text = area.value.trim();
+        if (tip.key) { if (text && text !== (tip.original || tip.text)) t.edit = { ...t.edit, [tip.key]: text }; else { t.edit = { ...t.edit }; delete t.edit[tip.key]; } return; }
+        t.add = [...t.add];
+        if (own === undefined) { if (text) own = t.add.push(text) - 1; }
+        else if (text) t.add[own] = text;
+        else { t.add.splice(own, 1); own = undefined; }
+      });
+      const buttons = make("div", "bar", li);
+      make("button", "", buttons, "OK").onclick = () => draw();
+      if (tip.original) make("button", "", buttons, "Original wording").onclick = () => { change(t => { t.edit = { ...t.edit }; delete t.edit[tip.key]; }); draw(); };
+      make("button", "", buttons, "Remove").onclick = () => {
+        change(t => {
+          if (tip.key) t.hide = [...t.hide, tip.key];
+          else if (own !== undefined) t.add = t.add.filter((_, n) => n !== own);
+        });
+        draw();
+      };
+      area.focus();
+    };
+    function draw(editing) {
+      const tips = buildTips();
+      const own = tips.some(t => !t.key);
+      title.textContent = `Build tips (${tips.length}), from the blocks this build uses${own ? " and your own" : ""}`;
+      list.innerHTML = ""; bar.innerHTML = "";
+      tips.forEach(tip => {
+        const li = make("li", "", list);
+        if (editing && editing.key === tip.key && editing.own === tip.own) return form(li, tip);
+        const row = make("div", "tipRow", li);
+        make("span", "", row, tip.text + tip.where);
+        const pencil = make("button", "", row, "✎");
+        pencil.title = "Edit this tip";
+        pencil.setAttribute("aria-label", "Edit this tip");
+        pencil.onclick = () => draw(tip);
+      });
+      if (editing && !editing.key && editing.own === undefined) form(make("li", "", list), editing);
+      make("button", "", bar, "+ Add tip").onclick = () => draw({ text: "", where: "" });
+      // only the removed tips this build would show now
+      const hide = (build.tips && build.tips.hide) || [], gone = autoTips(build).filter(t => hide.includes(t.key)).length;
+      if (gone) make("button", "", bar, `Bring back ${gone} removed tip${gone > 1 ? "s" : ""}`).onclick = () => { change(t => t.hide = []); draw(); };
+    }
+    draw();
   }
   function showNotes() {
     const body = openScreen("Notes");
@@ -3814,14 +3901,7 @@
     make("small", "", body, "Separate tags with commas. Search for them in My builds.").style.display = "block";
     if (joinOf(build)) { make("b", "", body, "Placing and connecting this piece"); joinPanel(body); }
     box("About this build", build.notes, text => build.notes = text);
-    const tips = buildTips();
-    if (tips.length) {
-      const fold = make("details", "packFold", body);
-      fold.open = true;
-      make("summary", "", fold, `Build tips (${tips.length}), from the blocks this build uses`);
-      const list = make("ul", "tips", fold);
-      tips.forEach(t => make("li", "", list, t));
-    }
+    tipEditor(body);
     box(layerLabels()[current], build.layers[current].note, text => build.layers[current].note = text);
     const others = build.layers.map((layer, n) => [n, layer.note]).filter(([n, note]) => note && n !== current);
     if (others.length) {
@@ -3838,8 +3918,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.90 beta";
+  const APP_VERSION = "0.12.92 beta";
   const WHATS_NEW = [
+    "0.12.92: write your own build tips. In Notes, tap ✎ on a build tip to reword or remove it, or + Add tip to write one. Your tips are saved in the build, print in the build book and go along when you share it.",
     "0.12.90: the Files menu now follows the order you work in: Import (shared builds, files, official packs), Save and backup, then Share and export. Every button is still there; Import file is now called StokkLaga build or backup.",
     "0.12.89: the villager check says any full block can replace dirt path at a door, and lists what blocks cost villagers to walk on.",
     "0.12.88: loading a build now only clears the space inside it. Rooms load as air, and grass, trees and hills outside the walls stay as they are. Open-air builds, like village centers and farms, clear the space above them too; for your own, tick Open-air build in Files.",
@@ -5026,6 +5107,7 @@
         ["Change palette", "Every block, sorted into groups and A to Z. Type in the search box for one A to Z list. Import pack loads the resource pack .zip (no need to unzip). The pictures stay on this phone: the box under Import pack says which pack you use, can ask the phone to keep it safe, and checks whether Mojang has a newer one."],
         ["Structure block names", "Files shows the name a structure block loads for the build you're on (stokklaga:<name>). Tap Change to make it shorter. Pack builds use the game's own short names. In Export pack, tap a name to change it."],
         ["Notes", "Write about the whole build, like the wiki's text under a blueprint, and a note for each layer. A layer's note shows in a yellow strip under the grid, two lines at a time; tap the strip to read all of it, and use Notes to edit."],
+        ["Build tips", "Notes also lists tips made from the blocks a build uses. Tap ✎ on a tip to reword or remove it, or + Add tip to write your own. Removed tips can be brought back. Your tips are saved in the build, print in the build book and go along when you share it."],
         ["Replace", "Swap one block for another on this layer or in the whole build. Each item is listed on its own, like Materials, and stairs stay stairs. Way of facing and other settings are kept. Undo puts it all back."],
       ]],
       ["Directions", [
@@ -5232,13 +5314,14 @@
     for (const [title, incoming] of Object.entries(data.builds)) {
       if (!goodBuild(incoming)) continue;
       tidyBuild(incoming);
+      tidyTips(incoming);
       // Adding an official pack again updates its builds in place instead of making "(2)" copies
       // ...and takes over a same-named build that came from an older, unofficial copy of the pack (no duplicates)
       const olderCopy = t => builds[t].pack && builds[t].pack !== data.pack.name && !BUILT_IN_PACKS.some(p => p.name === builds[t].pack);
       if (official && data.pack && data.pack.name && Object.hasOwn(builds, title) && (builds[title].pack === data.pack.name || olderCopy(title))) {
         incoming.pack = data.pack.name;
         const keep = builds[title];
-        for (const k of ["fav", "gathered", "pins", "phases", "structure", "book"]) if (keep[k] !== undefined) incoming[k] = keep[k];
+        for (const k of ["fav", "gathered", "pins", "phases", "structure", "book", "tips"]) if (keep[k] !== undefined) incoming[k] = keep[k];
         if (JSON.stringify(keep) !== JSON.stringify(incoming)) { builds[title] = incoming; updated++; }
         continue;
       }
@@ -5483,7 +5566,7 @@
     }
     if (o.tips) {
       const tips = buildTips();
-      if (tips.length) { const page = make("div", "page", book); make("h2", "", page, "Build tips"); const list = make("ul", "tips", page); tips.forEach(t => make("li", "", list, t)); }
+      if (tips.length) { const page = make("div", "page", book); make("h2", "", page, "Build tips"); const list = make("ul", "tips", page); tips.forEach(t => make("li", "", list, t.text + t.where)); }
     }
     // One section per layer
     build.layers.forEach((layer, n) => {
@@ -7598,7 +7681,7 @@
       for (const key of ["alt", "optional", "note", "built"]) if (layer[key]) out[key] = layer[key];
       return out;
     });
-    const small = { n: title, w: b.columns, d: b.rows, s: b.start, g: b.ground, k: b.keep, j: b.join, t: b.tags, o: b.notes, p: list, l: layers };
+    const small = { n: title, w: b.columns, d: b.rows, s: b.start, g: b.ground, k: b.keep, j: b.join, t: b.tags, o: b.notes, h: b.tips, p: list, l: layers };
     return SHARE_TAG + toB64(await squeeze(new TextEncoder().encode(JSON.stringify(small)), "in"));
   }
   async function unpackBuild(code) {
@@ -7616,6 +7699,7 @@
     if (small.t) b.tags = small.t;
     if (small.j) b.join = small.j;
     if (small.o) b.notes = small.o;
+    if (small.h) b.tips = small.h;
     return { title: small.n || "Shared build", build: b };
   }
   // Adds a shared build, keeping every build you already have

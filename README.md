@@ -21,7 +21,7 @@ The pictures stay on your device, so you only do this once. After that, the **St
 - **Layer-by-layer grid** with one palette entry per block. Hold a placed block to turn it or change how it sits: stairs, slabs, doors, trapdoors, bells, candles and more.
 - **3D view** with cuts from any side, pins, and tap-to-identify.
 - **List** of materials, phases and trips for survival, plus a printable build book.
-- **Build tips** in each build's notes, worked out from the blocks it uses: what falls, water and lava, wall pieces, blocks that snap to their neighbors, and more.
+- **Build tips** in each build's notes, worked out from the blocks it uses: what falls, water and lava, wall pieces, blocks that snap to their neighbors, and more. Reword or remove any of them, or add your own.
 - **Drawing tools**: line, box, circle, fill, copy and paste, mirror, picture to blocks, and roof, tree and gradient generators. Builds can be up to 256 × 256.
 - **Java and Bedrock**: imports and exports `.mcstructure`, `.mcpack`, `.nbt`, `.schem`, `.schematic`, `.litematic` and Axiom `.bp`. Large builds are split into pieces.
 - **Dark mode** that follows your device's setting.
