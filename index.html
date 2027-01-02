@@ -3691,7 +3691,7 @@
   // ----- Version, and the official packs that come with the app -----
   const APP_VERSION = "0.12.85 beta";
   const WHATS_NEW = [
-    "0.12.85: the villager check (List → Villagers) finds workstations a Bedrock villager may try to reach through a wall, suggests a better spot, and points out dirt paths beside doors.",
+    "0.12.85: the villager check (List → Villagers) finds dirt path at doors, which Bedrock villagers avoid, and workstations they may then try to reach through a wall, with a better spot to move them to.",
     "0.12.84: .mcpack files save as .mcpack on Android phones, not .mcpack.zip, so tapping one opens Minecraft.",
     "0.12.83: Cancel on a structure name (✎ in the .mcpack list) keeps the name; it used to change it to false.",
     "0.12.82: lava in cauldrons now really shows the pack's glowing lava on phones; before, it could stay flat orange when the app opened.",
@@ -4302,7 +4302,8 @@
   // Bedrock villagers can head for a workstation in a straight line and stop at the wrong side of a wall
   // (Mojang's bug MCPE-42912). This walks the build block by block to find workstations where that can happen:
   // a spot a villager can get to, close to the workstation through a wall but a long way round on foot.
-  // It also finds dirt paths beside doors, which Bedrock villagers avoid (MCPE-162250).
+  // It only counts when every way in has dirt path at the door (MCPE-162250). Matthew's tests, 2027-01-02:
+  // with grass, cobblestone or gravel there instead, the librarian in Plains Library 2 goes inside.
   const NEAR_WALL = 3, LONG_WAY = 6, PAD = 5;
   const OPEN = 0, SOLID = 1, TALL = 2, WET = 3;   // TALL: fences, walls and gates, which nobody can step onto
   function walkKind(id) {
@@ -4323,14 +4324,15 @@
     const jobs = [];
     levels.forEach(({ cells }, y) => cells.forEach((id, i) => {
       if (jobFor(id)) jobs.push({ job: jobFor(id), x: i % cols, y, z: Math.floor(i / cols) });
-      // A dirt path right beside a door, at the level you'd walk in on
+      // Squares of dirt path right beside a door, at the level you'd walk in on (y is where your feet are)
       if (isDoor(id) && !isDoorTop(id) && y > 0) {
         const x = i % cols, z = Math.floor(i / cols);
-        if ([[0, -1], [1, 0], [0, 1], [-1, 0]].some(([dx, dz]) =>
-          /^(grass|dirt)_path/.test(at(x + dx, y - 1, z + dz)) && walkKind(at(x + dx, y, z + dz)) === OPEN)) out.paths.push({ x, y, z });
+        for (const [px, pz] of [[x, z - 1], [x + 1, z], [x, z + 1], [x - 1, z]])
+          if (/^(grass|dirt)_path/.test(at(px, y - 1, pz)) && walkKind(at(px, y, pz)) === OPEN &&
+            !out.paths.some(p => p.x === px && p.y === y && p.z === pz)) out.paths.push({ x: px, y, z: pz });
       }
     }));
-    if (!jobs.length) return { ...out, levels, start };
+    if (!jobs.length || !out.paths.length) return { ...out, levels, start };
 
     // The build with some open ground around it. Empty squares at the edge, lower than the ground, count as earth.
     const W = cols + 2 * PAD, D = rows + 2 * PAD, H = levels.length + 3, area = W * D;
@@ -4431,7 +4433,12 @@
         const { steps, fromOutside } = stepsTo(g, goalsFor(g, c), 60);
         if (!fromOutside) continue;
         const spot = traps(g, c, steps)[0];
-        if (spot) out.walls.push({ ...job, spot, better: betterSpot(g, c, steps) });
+        // Can they get in without stepping on dirt path at a door? Then it's fine.
+        const pathSquares = out.paths.map(p => cell(p.x, p.y, p.z));
+        pathSquares.forEach(at => { g[at] = WET; });
+        const cleanWay = spot && stepsTo(g, goalsFor(g, c), 60).fromOutside;
+        pathSquares.forEach(at => { g[at] = OPEN; });
+        if (spot && !cleanWay) out.walls.push({ ...job, spot, better: betterSpot(g, c, steps) });
         break;
       }
     }
@@ -4495,13 +4502,12 @@
       const { walls, paths, levels, start } = villagerWalk();
       const where = ({ x, y, z }) => `Layer ${start + y}, column ${x + 1}, row ${z + 1}.`;
       const side = ({ x, z }) => Math.abs(z) >= Math.abs(x) ? (z < 0 ? "north" : "south") : (x < 0 ? "west" : "east");
-      make("h4", "", body, "Bedrock: walls and dirt paths");
-      if (!walls.length && !paths.length) make("p", "", body, "Nothing found.");
-      list(walls.map(wall => ({ n: levels[wall.y].n, text: `${wall.job} station: a villager may stop behind the wall on its ${side(wall.spot)} side. ` +
-        `From there it is ${wall.spot.walk} steps away on foot. ${where(wall)} ` +
-        (wall.better ? `Try column ${wall.better.x + 1}, row ${wall.better.z + 1}.` : "No better spot found in this room.") })));
-      list(paths.map(door => ({ n: levels[door.y].n, text: `Dirt path beside a door. Try a full block there. ${where(door)}` })));
-      make("p", "", body, "Bedrock villagers can go straight for a workstation and stop at the wrong side of a wall, and they avoid dirt paths. Both are bugs Mojang has confirmed (MCPE-42912 and MCPE-162250). Java villagers aren't checked for this.");
+      make("h4", "", body, "Bedrock: dirt path at doors");
+      if (!paths.length) make("p", "", body, "None found in this build.");
+      list(walls.map(wall => ({ n: levels[wall.y].n, text: `${wall.job} station: a villager may stop behind the wall on its ${side(wall.spot)} side instead of coming in. ${where(wall)} ` +
+        "Replace the dirt path at the door" + (wall.better ? `, or move the station to column ${wall.better.x + 1}, row ${wall.better.z + 1}.` : ".") })));
+      list(paths.map(path => ({ n: levels[path.y - 1].n, text: `Dirt path at a door. Use grass, cobblestone or gravel here. ${where({ ...path, y: path.y - 1 })}` })));
+      make("p", "", body, "Bedrock villagers avoid dirt path (bug MCPE-162250), and may stop at the wrong side of a wall instead of using the door (bug MCPE-42912). In a village, also check the road outside the door if it isn't part of this build. Java isn't checked for this.");
     }
     make("p", "", body, "This finds likely problems. It can't predict how a villager will walk, so test it in your world.");
   }
@@ -4831,7 +4837,7 @@
         ["Files", "Everything that goes in or out: the official packs, sharing, Bedrock and Java files, the build book and backups."],
         ["Undo and Redo", "Step back or forward through your changes, up to 30 of them."],
         ["List → Materials", "A table like the wiki's: each item, the total, how many stacks of 64, and a column for every layer. Repeated layers count every copy. Optional and alt layers are left out of the total, but have their own columns. Crops count as what you plant, like wheat seeds. Tap a name to see only where that block goes, in the grid and in 3D; everything else fades until you tap Show all. In 3D, tap a block and then Only this does the same."],
-        ["List → Villagers", "Counts beds and workstations, and finds ones that are covered or boxed in. For Bedrock, it also finds workstations a villager may try to reach through a wall, with a better spot in the same room if there is one, and dirt paths beside doors. Alt layers are skipped."],
+        ["List → Villagers", "Counts beds and workstations, and finds ones that are covered or boxed in. For Bedrock, it also finds dirt path at doors, which villagers avoid, and the workstations they may then try to reach through a wall, with a better spot in the same room if there is one. Alt layers are skipped."],
         ["Size: W and D", "Tap Size to show or hide the size row. Width and depth of every layer. Change one and pick which side grows or shrinks. Shrinking trims blocks off every layer."],
         ["Size: Repeat", "How many levels high the layer you're on is stacked, like the wiki's \"Layer 3 - 6\"."],
         ["Size: Start", "The number of the bottom layer. 1 is the first layer above ground, 0 is the ground (grass, paths, dirt), and minus numbers go below ground, like a well that starts at -10."],
