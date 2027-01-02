@@ -342,7 +342,13 @@
   .tipBar { position: sticky; top: 0; z-index: 1; }
   .tipBar button:disabled { opacity: 0.4; }
   .tipCards { margin: 8px 0; }
-  .tipCard { display: block; width: 100%; height: auto; min-height: 44px; padding: 8px 10px; margin: 0 0 6px; text-align: left; font-size: 14px; line-height: 1.35; white-space: pre-line; overflow-wrap: anywhere; }
+  .tipRow { display: flex; gap: 6px; margin: 0 0 6px; scroll-margin-top: 60px; }
+  .tipCard { flex: 1; min-width: 0; height: auto; min-height: 44px; padding: 8px 10px; margin: 0; text-align: left; font-size: 14px; line-height: 1.35; white-space: pre-line; overflow-wrap: anywhere; }
+  .tipArrows { flex: none; width: 44px; height: auto; min-height: 44px; padding: 0; font-size: 20px; }
+  .tipArrows.picked { background: #d7ecc4; border-color: #7cb342; }
+  .tipMove { margin: 0 0 12px; }
+  .tipMove button { flex: 1 1 40%; }
+  .tipMove button:disabled { opacity: 0.4; }
   .tipForm { margin: 0 0 10px; }
   #screenBody .tipForm textarea { height: 110px; min-height: 0; margin: 0 0 4px; box-sizing: border-box; }
   .tipForm .bar { margin-top: 6px; }
@@ -448,7 +454,7 @@
     #layerList button { color: #e3e8ed; }
     #layerList button.picked, #layerList .current { border-left-color: #9ccc65; }
     #layerList .builtToggle { background: #242a30; border-color: #46515c; }
-    #layerList .builtToggle.on, #sizeButton.on, #layerList .toolsButton.on, header button:active, .row.picked, .bar button.picked, #stairMenu button.picked { background: #33502a; color: #e3e8ed; border-color: #7cb342; }
+    #layerList .builtToggle.on, #sizeButton.on, #layerList .toolsButton.on, header button:active, .row.picked, .bar button.picked, #stairMenu button.picked, .tipArrows.picked { background: #33502a; color: #e3e8ed; border-color: #7cb342; }
     #layerList .toolsButton, #layerTools { background: #22301c; border-color: #3d5a2a; color: #b5d98a; }
     #noteStrip { background: #2b2816; border-color: #4d4626; color: #eee3b0; }
     .focusChip, #view3dPinList button, .loadWarn { background: #3a3315; border-color: #7a6a20; color: #f0e2a8; }
@@ -3901,7 +3907,8 @@ Sculk: sculk sculk_vein sculk_catalyst sculk_shrieker sculk_sensor calibrated_sc
     if (seen.has("lava") && seen.has("burns")) say("lavaBurns", "This build has lava and blocks that burn. Keep at least 4 blocks of non-burning blocks between them");
     return tips;
   }
-  // What the builder changed is saved in the build as tips: { edit: { key: text }, hide: [key], add: [text] }.
+  // What the builder changed is saved in the build as tips: { edit: { key: text }, hide: [key], add: [text],
+  // order: [id] }. An automatic tip's id is its key; the builder's own tips are "+0", "+1" and so on, by their place in add.
   // The automatic tips are still worked out fresh each time, so their layer numbers stay right.
   function tidyTips(b) {
     const t = b.tips && typeof b.tips === "object" ? b.tips : {}, out = {};
@@ -3910,12 +3917,22 @@ Sculk: sculk sculk_vein sculk_catalyst sculk_shrieker sculk_sensor calibrated_sc
     if (edit.length) out.edit = Object.fromEntries(edit);
     if (words(t.hide).length) out.hide = [...new Set(words(t.hide))];
     if (words(t.add).length) out.add = words(t.add);
+    const order = [...new Set(words(t.order))].filter(id => !/^\+/.test(id) || Number(id.slice(1)) < (out.add || []).length);
+    if (order.length) out.order = order;
     if (Object.keys(out).length) b.tips = out; else delete b.tips;
   }
+  // Every tip's id in the builder's order, with removed tips and tips this build doesn't need right now keeping their place.
+  // An automatic tip the order doesn't know yet goes after the one it normally follows; a new tip of your own goes last.
+  function tipOrder(b, auto = autoTips(b)) {
+    const { order = [], add = [] } = b.tips || {}, ids = [...order];
+    auto.forEach(({ key }, n) => { if (!ids.includes(key)) ids.splice(n ? ids.indexOf(auto[n - 1].key) + 1 : 0, 0, key); });
+    add.forEach((_, n) => { if (!ids.includes("+" + n)) ids.push("+" + n); });
+    return ids;
+  }
   function buildTips(b = build) {
-    const { edit = {}, hide = [], add = [] } = b.tips || {};
-    return [...autoTips(b).filter(t => !hide.includes(t.key)).map(t => Object.hasOwn(edit, t.key) ? { ...t, text: edit[t.key], original: t.text } : t),
-      ...add.map((text, own) => ({ own, text, where: "" }))];
+    const { edit = {}, hide = [], add = [] } = b.tips || {}, auto = autoTips(b), ids = tipOrder(b, auto);
+    return [...auto.filter(t => !hide.includes(t.key)).map(t => ({ ...t, id: t.key, ...(Object.hasOwn(edit, t.key) ? { text: edit[t.key], original: t.text } : {}) })),
+      ...add.map((text, own) => ({ id: "+" + own, own, text, where: "" }))].sort((x, y) => ids.indexOf(x.id) - ids.indexOf(y.id));
   }
   // The list in Notes, with one pencil at its title that opens the tips in their own window
   function tipList(parent) {
@@ -3943,7 +3960,7 @@ Sculk: sculk sculk_vein sculk_catalyst sculk_shrieker sculk_sensor calibrated_sc
     undo.onclick = () => step(older, newer);
     redo.onclick = () => step(newer, older);
     plus.onclick = () => draw({ text: "", where: "" });
-    make("small", "", body, "Tap a tip to edit or remove it.");
+    make("small", "", body, "Tap a tip to edit or remove it, or ⇅ to move it.");
     const list = make("div", "tipCards", body), foot = make("div", "bar", body);
     const buttons = () => { undo.disabled = !older.length; redo.disabled = !newer.length; };
     let typing = false;   // typing in one tip is a single step for Undo, here and on the main screen
@@ -3960,6 +3977,30 @@ Sculk: sculk sculk_vein sculk_catalyst sculk_shrieker sculk_sensor calibrated_sc
       save();
       if (more) past.pop();
       buttons();
+    };
+    // Takes one of your own tips out; the ones after it move down a number, in the order too
+    const dropOwn = (t, n) => {
+      t.add = t.add.filter((_, at) => at !== n);
+      if (t.order) t.order = t.order.filter(id => id !== "+" + n).map(id => /^\+/.test(id) && Number(id.slice(1)) > n ? "+" + (Number(id.slice(1)) - 1) : id);
+    };
+    // Puts a tip at another place in the list you see
+    const move = (tip, to) => {
+      const seen = buildTips().map(t => t.id), from = seen.indexOf(tip.id);
+      const ids = tipOrder(build).filter(id => id !== tip.id);
+      ids.splice(ids.indexOf(seen[to]) + (to > from ? 1 : 0), 0, tip.id);
+      typing = false;
+      change(t => t.order = ids);
+      draw(null, tip);
+    };
+    // ⇅ opens these under the tip. They stay open, so a tip can go up several places.
+    const mover = (tip, at, last) => {
+      const row = make("div", "bar tipMove", list);
+      for (const [words, to, off] of [["Move up", at - 1, !at], ["Move to top", 0, !at], ["Move down", at + 1, at === last], ["Move to bottom", last, at === last]]) {
+        const b = make("button", "", row, words);
+        b.disabled = off;
+        b.onclick = () => move(tip, to);
+      }
+      return row;
     };
     const form = tip => {
       const card = make("div", "tipForm", list);
@@ -3980,7 +4021,7 @@ Sculk: sculk sculk_vein sculk_catalyst sculk_shrieker sculk_sensor calibrated_sc
         t.add = [...t.add];
         if (own === undefined) { if (text) own = t.add.push(text) - 1; }
         else if (text) t.add[own] = text;
-        else { t.add.splice(own, 1); own = undefined; }
+        else { dropOwn(t, own); own = undefined; }
       }, true);
       const row = make("div", "bar", card);
       make("button", "", row, "OK").onclick = () => draw();
@@ -3988,7 +4029,7 @@ Sculk: sculk sculk_vein sculk_catalyst sculk_shrieker sculk_sensor calibrated_sc
         typing = false;
         change(t => {
           if (tip.key) t.hide = [...t.hide, tip.key];
-          else if (own !== undefined) t.add = t.add.filter((_, n) => n !== own);
+          else if (own !== undefined) dropOwn(t, own);
         });
         draw();
       };
@@ -3996,13 +4037,22 @@ Sculk: sculk sculk_vein sculk_catalyst sculk_shrieker sculk_sensor calibrated_sc
       area.focus();
       card.scrollIntoView({ block: "nearest" });
     };
-    function draw(editing) {
+    function draw(editing, moving) {
       typing = false;
       list.innerHTML = ""; foot.innerHTML = "";
       let open = null;
-      buildTips().forEach(tip => {
-        if (editing && editing.key === tip.key && editing.own === tip.own) { open = tip; return form(tip); }
-        make("button", "tipCard", list, tip.text + tip.where).onclick = () => draw(tip);
+      const tips = buildTips();
+      tips.forEach((tip, at) => {
+        if (editing && editing.id === tip.id) { open = tip; return form(tip); }
+        const row = make("div", "tipRow", list);
+        make("button", "tipCard", row, tip.text + tip.where).onclick = () => draw(tip);
+        if (tips.length < 2) return;
+        const here = !!moving && moving.id === tip.id, arrows = make("button", here ? "tipArrows picked" : "tipArrows", row, "⇅");
+        arrows.title = "Move this tip";
+        arrows.setAttribute("aria-label", "Move this tip");
+        arrows.setAttribute("aria-expanded", String(here));
+        arrows.onclick = () => draw(null, here ? null : tip);
+        if (here) { const menu = mover(tip, at, tips.length - 1); menu.scrollIntoView({ block: "nearest" }); row.scrollIntoView({ block: "nearest" }); }
       });
       if (editing && !open) form(editing);
       // only the removed tips this build would show now
@@ -4050,8 +4100,9 @@ Sculk: sculk sculk_vein sculk_catalyst sculk_shrieker sculk_sensor calibrated_sc
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.95 beta";
+  const APP_VERSION = "0.12.96 beta";
   const WHATS_NEW = [
+    "0.12.96: change the order of your build tips. In the Build tips window, tap ⇅ on a tip to move it up, down, to the top or to the bottom.",
     "0.12.95: write your own build tips. In Notes, tap ✎ at the Build tips title to open them in their own window, where you can edit, add and remove tips, with Undo and Redo. Your tips are saved in the build, print in the build book and go along when you share it.",
     "0.12.94: the My builds buttons sit in three short lines under headings, like Files: New build, Turn, Mirror; then Copy, Rename; then Delete current, Delete several (it was Select to delete).",
     "0.12.93: Change palette is organized like the game's creative menu (Bedrock): the tabs Construction, Equipment, Items and Nature, with the same sub menus and block order. Tap a sub menu to open it. The daylight detector, tripwire hook and muddy mangrove roots were missing from the list and are in it now.",
@@ -5289,7 +5340,7 @@ Sculk: sculk sculk_vein sculk_catalyst sculk_shrieker sculk_sensor calibrated_sc
         ["Change palette", "Every block, in the order of the game's creative menu (Bedrock): the tabs Construction, Equipment, Items and Nature, with the same sub menus (Planks, Walls, Stairs...). Tap a sub menu to open it; green means something in it is in your palette. All shows every tab together. Blocks the game keeps out of its menu, such as command blocks, portals and fire, are at the end of Items. Type in the search box to search every tab, A to Z. Import pack loads the resource pack .zip (no need to unzip). The pictures stay on this phone: the box under Import pack says which pack you use, can ask the phone to keep it safe, and checks whether Mojang has a newer one."],
         ["Structure block names", "Files shows the name a structure block loads for the build you're on (stokklaga:<name>). Tap Change to make it shorter. Pack builds use the game's own short names. In Export pack, tap a name to change it."],
         ["Notes", "Write about the whole build, like the wiki's text under a blueprint, and a note for each layer. A layer's note shows in a yellow strip under the grid, two lines at a time; tap the strip to read all of it, and use Notes to edit."],
-        ["Build tips", "Notes also lists tips made from the blocks a build uses. Tap ✎ at the Build tips title to open them in their own window: tap a tip to reword or remove it, + Add tip to write your own, and Undo or Redo. Removed tips can be brought back. Your tips are saved in the build, print in the build book and go along when you share it."],
+        ["Build tips", "Notes also lists tips made from the blocks a build uses. Tap ✎ at the Build tips title to open them in their own window: tap a tip to reword or remove it, ⇅ to move it up, down, to the top or to the bottom, + Add tip to write your own, and Undo or Redo. Removed tips can be brought back. Your tips are saved in the build, print in the build book and go along when you share it."],
         ["Replace", "Swap one block for another on this layer or in the whole build. Each item is listed on its own, like Materials, and stairs stay stairs. Way of facing and other settings are kept. Undo puts it all back."],
       ]],
       ["Directions", [
