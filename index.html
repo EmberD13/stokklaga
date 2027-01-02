@@ -73,23 +73,26 @@
 </footer>
 
 <div id="view3d" hidden>
-  <canvas id="view3dCanvas"></canvas>
   <div class="bar" id="view3dTop"><b id="view3dTitle"></b><button id="view3dSave">Save picture</button><button id="view3dClose">Done</button></div>
-  <div id="view3dPick" hidden></div>
-  <div id="view3dFocus" class="focusChip" hidden></div>
-  <div id="view3dCompass" aria-label="Compass"><span>N</span></div>
+  <div id="view3dStage">
+    <canvas id="view3dCanvas"></canvas>
+    <div id="view3dPick" hidden></div>
+    <div id="view3dFocus" class="focusChip" hidden></div>
+    <div id="view3dCompass" aria-label="Compass"><span>N</span></div>
+    <button id="view3dTab" aria-label="Show or hide the controls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>
+  </div>
   <div id="view3dBottom">
     <div class="bar" id="view3dCut">
       <label class="cutPick">Cut from <select id="view3dCutPick">
         <option value="top">Top</option><option value="bottom">Bottom</option><option value="north">North</option>
         <option value="south">South</option><option value="east">East</option><option value="west">West</option>
       </select></label>
-      <button id="view3dCutReset" aria-label="Show the whole build">↺</button>
-      <button id="view3dPin">📌 Pin</button>
-      <label class="dim"><input id="view3dDim" type="checkbox" checked> Dim the rest</label>
+      <button id="view3dFold" aria-label="Hide the controls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg></button>
+      <span class="cutEnd"><button id="view3dCutReset" aria-label="Show the whole build">↺</button>
+      <button id="view3dPin">📌 Pin</button></span>
     </div>
     <div id="view3dPinList"></div>
-    <div class="sliderHead"><span id="view3dLayerName"></span><label class="dim"><input id="view3dGround" type="checkbox" checked> Ground</label></div>
+    <div class="sliderHead"><span id="view3dLayerName"></span><label class="dim"><input id="view3dDim" type="checkbox" checked> Dim the rest</label><label class="dim"><input id="view3dGround" type="checkbox" checked> Ground</label></div>
     <label class="sliderRow"><input id="view3dLayer" type="range" step="1"></label>
     <div class="bar" id="view3dSteps">
       <button data-step="first" aria-label="First layer">⇤</button>
@@ -184,13 +187,13 @@
     border-radius: 18px; padding: 4px 6px 4px 10px; font-size: 14px; width: max-content; max-width: 100%; margin: 0 0 6px; }
   .focusChip .icon { width: 22px; height: 22px; }
   .focusChip button { height: 28px; padding: 0 10px; }
-  #view3dCompass { position: absolute; top: 60px; right: 10px; width: 44px; height: 44px; border-radius: 50%;
+  #view3dCompass { position: absolute; top: 8px; right: 10px; width: 44px; height: 44px; border-radius: 50%;
     background: rgba(255,255,255,0.9); border: 1px solid #c5d0da; pointer-events: none; }
   #view3dCompass span { position: absolute; left: 50%; top: 50%; width: 20px; margin-left: -10px; text-align: center;
     font: bold 13px sans-serif; color: #b3261e; }
   #view3dCompass::after { content: ""; position: absolute; left: 50%; top: 50%; width: 2px; height: 2px; margin: -1px; background: #57606a; border-radius: 50%; }
-  #view3dFocus { position: absolute; top: 58px; left: 8px; z-index: 1; }
-  #view3dPick button { margin-left: 8px; height: 30px; }
+  #view3dFocus { position: absolute; top: 8px; left: 8px; z-index: 1; }
+  #view3dPick button { margin-left: 8px; height: 30px; padding: 0 10px; white-space: nowrap; }
   table.materials td.name { cursor: pointer; }
   #gridArea { flex: 1; overflow: auto; padding: 6px; touch-action: pan-x pan-y; position: relative; }  /* we do our own pinch */
   #toolButton { min-width: 46px; font-size: 17px; }
@@ -390,28 +393,37 @@
   #stairMenu .bar button { flex: 1; }
   #stairMenu button.picked { background: #dcedc8; border-color: #7cb342; }
   #stairMenu button.done { background: #7cb342; border-color: #5a9216; font-weight: bold; }
-  #view3d { position: fixed; inset: 0; z-index: 20; background: #cce3f2; }
+  /* The build gets its own space (the stage) between the title and the controls, so nothing covers it */
+  #view3d { position: fixed; inset: 0; z-index: 20; background: #cce3f2; display: grid;
+            grid-template: "top" auto "stage" minmax(0, 1fr) "controls" auto / minmax(0, 1fr); }
+  #view3dStage { grid-area: stage; position: relative; overflow: hidden; }
+  #view3d.folded #view3dTop, #view3d.folded #view3dBottom { display: none; }
+  #view3dFold, #view3dTab { display: flex; align-items: center; justify-content: center; }
+  #view3dFold svg, #view3dTab svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
+  #view3dTab { display: none; position: absolute; bottom: 0; left: 50%; width: 72px; height: 40px; margin-left: -36px; padding: 0;
+               border-radius: 12px 12px 0 0; border-bottom: none; }
+  #view3dTab svg { transform: rotate(180deg); }
+  #view3d.folded #view3dTab { display: flex; }
   #view3dCanvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
-  #view3dTop { position: absolute; top: 0; left: 0; right: 0; padding: 8px; background: rgba(255,255,255,0.85); margin: 0; }
+  #view3dTop { grid-area: top; padding: 8px; background: rgba(255,255,255,0.85); margin: 0; }
   #view3dTop b { flex: 1; }
-  #view3dBottom { position: absolute; bottom: 0; left: 0; right: 0; padding: 8px 12px; background: rgba(255,255,255,0.85); }
-  #view3dPick { position: absolute; top: 58px; left: 50%; transform: translateX(-50%); background: rgba(255,255,255,0.95);
+  #view3dBottom { grid-area: controls; padding: 8px 12px; background: rgba(255,255,255,0.85); }
+  #view3dPick { position: absolute; top: 60px; left: 50%; width: max-content; max-width: calc(100% - 16px); transform: translateX(-50%); background: rgba(255,255,255,0.95);
                 padding: 6px 12px; border-radius: 8px; display: flex; align-items: center; gap: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.25); }
   #view3dBottom label { display: flex; align-items: center; gap: 8px; }
   #view3dBottom label input { flex: 1; width: auto; }
-  #view3dSteps, #view3dPins { margin: 6px 0 4px; gap: 6px; flex-wrap: wrap; }
-  #view3dSteps button { min-width: 42px; height: 38px; }
-  #view3dCut { margin: 2px 0 4px; gap: 6px; align-items: center; }
-  #view3dCut { flex-wrap: wrap; }
+  #view3dSteps { margin: 6px 0 4px; gap: 6px; }
+  #view3dSteps button { flex: 1; min-width: 0; padding: 0; height: 38px; }
   #filesButton.dot { position: relative; }
   #filesButton.dot::after { content: ""; position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: #d33; }
   .pickRow { display: flex; gap: 10px; align-items: center; padding: 8px 4px; }
   .pickRow input { width: 22px; height: 22px; }
-  #view3dCut { flex-wrap: nowrap; gap: 6px; }
+  #view3dCut { margin: 2px 0 4px; display: grid; grid-template-columns: 1fr auto 1fr; gap: 6px; align-items: center; }
+  #view3dCut .cutEnd { display: flex; gap: 6px; justify-content: flex-end; }
   #view3dCut button { height: 36px; padding: 0 10px; flex: none; }
   #view3dBottom label.cutPick { gap: 6px; white-space: nowrap; font-size: 14px; }
   #view3dCutPick { height: 36px; font-size: 15px; border: 1px solid #c5d0da; border-radius: 8px; background: #fff; padding: 0 6px; }
-  #view3dBottom label.dim { gap: 4px; white-space: nowrap; font-size: 14px; margin-left: auto; }
+  #view3dBottom label.dim { gap: 4px; white-space: nowrap; font-size: 14px; flex: none; }
   #view3dBottom label.dim input { flex: none; width: 20px; height: 20px; }
   #view3dPinList:empty { display: none; }
   #view3dBottom label.sliderRow { flex-wrap: wrap; gap: 2px; font-size: 14px; }
@@ -421,8 +433,28 @@
   #view3dNumber { width: 64px; height: 38px; text-align: center; font-size: 16px; }
   #view3dPinList { display: flex; gap: 6px; flex: 1; flex-wrap: wrap; }
   #view3dPinList button { height: 34px; background: #fff3c4; border-color: #e0c060; }
-  #view3dPins .dim { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-  #view3dPins .dim input { width: auto; flex: none; }
+  /* Phone held sideways: title and controls share a panel on the right, and the build gets the full height */
+  @media (orientation: landscape) and (min-aspect-ratio: 5/4) {
+    #view3d { grid-template: "stage top" auto "stage controls" minmax(0, 1fr) / minmax(0, 1fr) 284px; }
+    #view3d.folded { grid-template-columns: minmax(0, 1fr) 0; }
+    #view3dTop { flex-wrap: wrap; padding: 6px 10px 2px; gap: 6px; }
+    #view3dTop b { flex: 1 1 100%; font-size: 14px; }
+    #view3dTop button { flex: 1; height: 34px; padding: 0 8px; }
+    #view3dBottom { padding: 4px 10px; overflow-y: auto; }
+    #view3dCut { display: flex; justify-content: space-between; }
+    #view3dFold { display: none; }
+    #view3dTab, #view3d.folded #view3dTab { display: flex; left: auto; right: 0; top: 50%; bottom: auto; width: 34px; height: 72px;
+      margin: -36px 0 0; border-radius: 12px 0 0 12px; border: 1px solid #9aa8b5; border-right: none; }
+    #view3dTab svg { transform: rotate(-90deg); }
+    #view3d.folded #view3dTab svg { transform: rotate(90deg); }
+    #view3dBottom .sliderHead { flex-wrap: wrap; gap: 4px 16px; justify-content: flex-start; }
+    #view3dBottom #view3dLayerName { flex: 1 1 100%; }
+    #view3dSteps { display: grid; grid-template-columns: repeat(4, 1fr); }
+    #view3dSteps button { min-width: 0; }
+    #view3dNumber { width: auto; min-width: 0; grid-area: 1 / 2 / 2 / 4; }
+    #view3dSteps [data-step="first"] { grid-area: 1 / 1; }
+    #view3dSteps [data-step="last"] { grid-area: 1 / 4; }
+  }
   #packNotice { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 85; background: #163a5f; color: #fff; padding: 10px 12px; border-radius: 10px; box-shadow: 0 4px 16px rgba(0,0,0,0.3); }
   #packNotice p { margin: 0 0 8px; } #packNotice button { margin-right: 8px; }
   #progress { position: fixed; left: 0; right: 0; top: 0; z-index: 90; background: #163a5f; color: #fff; padding: 6px 10px 8px;
@@ -438,6 +470,7 @@
   #crash textarea { width: 100%; height: 7em; font-size: 12px; font-family: monospace; }
   .sliderHead { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
   .sliderHead .dim { white-space: nowrap; }
+  #view3dLayerName { flex: 1; }
   .loadWarn { margin: 8px 0; padding: 6px 10px; border: 1px solid #d9a400; background: #fff8dc; border-radius: 6px; }
   .loadWarn summary { font-weight: bold; }
   .loadWarn p { margin: 6px 0; }
@@ -4100,8 +4133,9 @@ Sculk: sculk sculk_vein sculk_catalyst sculk_shrieker sculk_sensor calibrated_sc
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.96 beta";
+  const APP_VERSION = "0.12.97 beta";
   const WHATS_NEW = [
+    "0.12.97: more room in the 3D view. Tap the chevron to hide the controls, and tap it again to bring them back. With the phone sideways, the controls sit in a panel on the right instead of over the build.",
     "0.12.96: change the order of your build tips. In the Build tips window, tap ⇅ on a tip to move it up, down, to the top or to the bottom.",
     "0.12.95: write your own build tips. In Notes, tap ✎ at the Build tips title to open them in their own window, where you can edit, add and remove tips, with Undo and Redo. Your tips are saved in the build, print in the build book and go along when you share it.",
     "0.12.94: the My builds buttons sit in three short lines under headings, like Files: New build, Turn, Mirror; then Copy, Rename; then Delete current, Delete several (it was Select to delete).",
@@ -5384,7 +5418,7 @@ Sculk: sculk sculk_vein sculk_catalyst sculk_shrieker sculk_sensor calibrated_sc
         ["Gathering", "In List → Materials, tick an item once you have it. The ticks are saved with the build."],
         ["Build progress", "Mark built (in the layer tools) ticks the layer you're on as built; tap it again to undo. Built layers show ✓ and go gray, and the first layer not built yet shows ▶, where you are. Materials then shows how many layers are built and a Still needed column, and the 3D view opens at your layer. Progress is saved with the build."],
         ["Edge numbers and north", "Column numbers run across the top of the grid and row numbers down the side. The red N↑ in the corner means the top of the grid is north. In 3D, the round compass shows where north is as you turn the build. Materials and the 3D title show the build size: wide × deep × tall."],
-        ["3D view", "The 3D button shows the build from any side. Drag to turn it, pinch to zoom, tap a block to see its name and layer, and use the slider, the arrows (−5, −1, +1, +5, first and last) or type a number to show it up to a layer. Cut from (the list next to ↺) picks what the slider cuts: Top or Bottom (layers), North or South (rows) and East or West (columns), to see inside walls; the view turns to face that side, and each cut stays where you left it, so you can combine them; ↺ takes all cuts off. The rest of the build is drawn darker so the cut stands out; untick Dim the rest to turn that off. Pins work with Top only. 📌 Pin saves up to 5 layers to jump back to: tap a pin to go there, hold it to take it off. Save picture keeps a copy of the view. The green plane is the ground, the top of layer 0. Nothing can be changed there; go back to the blueprint for that. Alt layers are left out."],
+        ["3D view", "The 3D button shows the build from any side. Drag to turn it, pinch to zoom, tap a block to see its name and layer, and use the slider, the arrows (−5, −1, +1, +5, first and last) or type a number to show it up to a layer. Cut from picks what the slider cuts: Top or Bottom (layers), North or South (rows) and East or West (columns), to see inside walls; the view turns to face that side, and each cut stays where you left it, so you can combine them; ↺ takes all cuts off. The rest of the build is drawn darker so the cut stands out; untick Dim the rest to turn that off. Pins work with Top only. 📌 Pin saves up to 5 layers to jump back to: tap a pin to go there, hold it to take it off. The chevron hides the title and all the controls so the build gets the whole screen; tap it again to bring them back. With the phone sideways, the controls sit in a panel on the right. Save picture keeps a copy of the view. The green plane is the ground, the top of layer 0. Nothing can be changed there; go back to the blueprint for that. Alt layers are left out."],
         ["Backups", "In Files, Back up several… lists every build with a box to tick; ★ favorites and the builds you picked last time come ticked. Only the ticked builds go in the file. A small red dot on Files means a picked or ★ build has changed and your last backup is 7 or more days old; it goes away when you back up. Nothing pops up. StokkLaga build or backup, under Import, opens any backup. Pictures from the pack aren't included, so import the pack again on a new phone."],
       ]],
     ];
@@ -8849,6 +8883,7 @@ Sculk: sculk sculk_vein sculk_catalyst sculk_shrieker sculk_sensor calibrated_sc
 
   function showView3D() {
     $("view3d").hidden = false;
+    $("view3d").classList.remove("folded");
     $("view3dTitle").textContent = `${name} · ${buildSize().wide}×${buildSize().deep}×${buildSize().tall}`;
     const canvas = $("view3dCanvas");
     if (!view) {
@@ -8874,7 +8909,7 @@ Sculk: sculk sculk_vein sculk_catalyst sculk_shrieker sculk_sensor calibrated_sc
     view.target = [w / 2, (all.maxY + Math.min(all.minY, 1) - 1) / 2, d / 2];
     // far enough back that the whole build fits, even on a narrow phone screen
     const radius = Math.hypot(w, d, h) / 2;
-    const aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
+    const aspect = view.aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
     view.dist = radius / Math.sin(0.45) / Math.min(1, aspect) * 0.95 + 1;
     view.yaw = 0.6; view.pitch = 0.5;
     showFocusChips();
@@ -8982,6 +9017,14 @@ Sculk: sculk sculk_vein sculk_catalyst sculk_shrieker sculk_sensor calibrated_sc
     canvas.addEventListener("pointercancel", lift);
     canvas.addEventListener("wheel", e => { e.preventDefault(); view.dist = Math.max(2, Math.min(400, view.dist * (e.deltaY > 0 ? 1.1 : 0.9))); viewDraw(); }, { passive: false });
     window.addEventListener("resize", viewDraw);
+    // The space for the build changes when the controls fold away or the phone turns: keep the build fitting in it
+    new ResizeObserver(() => {
+      if (!canvas.clientWidth || !canvas.clientHeight) return;
+      const aspect = canvas.clientWidth / canvas.clientHeight;
+      if (view.aspect) view.dist = Math.max(2, Math.min(400, view.dist * Math.min(1, view.aspect) / Math.min(1, aspect)));
+      view.aspect = aspect;
+      viewDraw();
+    }).observe(canvas);
   }
 
   // ----- Drawing tools: lines, boxes, circles, fill, copy and paste, mirror -----
@@ -9767,6 +9810,7 @@ Sculk: sculk sculk_vein sculk_catalyst sculk_shrieker sculk_sensor calibrated_sc
   $("view3dButton").onclick = showView3D;
   $("view3dClose").onclick = () => { $("view3d").hidden = true; };
   $("view3dSave").onclick = viewSave;
+  $("view3dFold").onclick = $("view3dTab").onclick = () => $("view3d").classList.toggle("folded");
   $("view3dLayer").oninput = () => viewRebuild();
   // Step through layers without the slider: arrows, first and last, or type a number
   function goToLayer(n) {
