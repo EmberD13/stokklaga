@@ -326,6 +326,14 @@
   textarea.shareCode { height: 80px; font-size: 12px; word-break: break-all; }
   .buildSearch { width: 100%; height: 40px; font-size: 16px; margin-bottom: 8px; box-sizing: border-box; padding: 0 10px; }
   .packHelp { margin: 6px 0 10px; font-size: 14px; }
+  .bar.menuTabs { top: -10px; bottom: auto; padding: 8px 0; margin-bottom: 4px; box-shadow: none; }
+  summary.row { padding: 8px 10px; font-size: 15px; background: white; color: #222; border: 1px solid #9aa8b5; border-radius: 6px; }
+  .stickyBar.menuTabs button { padding: 8px 3px; }
+  .menuPart > summary.row { box-sizing: border-box; list-style: none; cursor: pointer; }
+  .menuPart > summary.row::-webkit-details-marker { display: none; }
+  .menuPart > summary.row::after { content: "+"; font-size: 22px; line-height: 1; padding: 0 6px; }
+  .menuPart[open] > summary.row::after { content: "−"; }
+  .menuPart > button.row { margin-left: 16px; width: calc(100% - 16px); }
   .packFold { margin: 6px 0 10px; }
   ul.tips { margin: 4px 0 8px; padding-left: 20px; font-size: 14px; }
   ul.tips li { margin: 3px 0; }
@@ -431,7 +439,7 @@
   @media (prefers-color-scheme: dark) {
     :root { color-scheme: dark; }
     body, #screen, .stickyBar, #deleteBar { background: #15191d; color: #e3e8ed; }
-    button, input, select, textarea, .sizes input, #view3dCutPick, .packInUse, .trip, table.materials, table.materials td.name, #popupBox, #stairMenu > div, #crash
+    summary.row, button, input, select, textarea, .sizes input, #view3dCutPick, .packInUse, .trip, table.materials, table.materials td.name, #popupBox, #stairMenu > div, #crash
       { background: #242a30; color: #e3e8ed; border-color: #46515c; }
     header, footer, #layerList, .edge { background: #1d2227; color: #b8c2cc; border-color: #39434d; }
     table.materials th { background: #2c333a; }
@@ -2160,7 +2168,7 @@
     dispenser_front_vertical: "Dispenser (facing up)", dropper_front_vertical: "Dropper (facing up)", observer_front: "Observer (facing up)",
     pumpkin_face_off: "Carved pumpkin", barrel_top: "Barrel (facing up)", barrel_top_open: "Open barrel (facing up)",
     glow_item_frame: "Glow item frame", item_frame: "Item frame", endframe_eye: "End portal frame (with eye)", endframe_top: "End portal frame",
-    hopper: "Hopper (facing down)", hopper_sideways: "Hopper (sideways)", pumpkin_face_on: "Jack o'lantern", trip_wire: "Tripwire", cauldron_inner: "Cauldron",
+    trip_wire_source: "Tripwire hook", hopper: "Hopper (facing down)", hopper_sideways: "Hopper (sideways)", pumpkin_face_on: "Jack o'lantern", trip_wire: "Tripwire", cauldron_inner: "Cauldron",
     coral_blue: "Tube coral block", coral_fan_blue: "Tube coral fan", coral_plant_blue: "Tube coral",
     coral_fan_purple: "Bubble coral fan", mushroom_block_inside: "Mushroom block (inside)", mushroom_block_skin_red: "Red mushroom block", mushroom_block_skin_brown: "Brown mushroom block", deepslate_top: "Deepslate (top)",     turtle_egg_not_cracked: "Turtle egg", dead_sea_pickle: "Dead sea pickle", bell_side: "Bell", conduit_base: "Conduit", cocoa_stage_2: "Cocoa",
     piston_top_normal: "Piston (facing up)", piston_top_sticky: "Sticky piston (facing up)",
@@ -2187,31 +2195,118 @@
     const copy = id.match(/^(.*)_([1-9])$/);
     return !!(copy && textures[copy[1] + "_0"]);
   }
-  function category(id) {
-    if (BED_ITEMS.includes(id) || isChest(id) || /door(?!.*trap)/.test(id) && !/trapdoor/.test(id)) return "Beds, doors and chests";
-    if (isTallPlant(id)) return "Nature";
-    if (/~pane$/.test(id)) return "Glass";
-    if (id === "snow~carpet" || /^snow~layers\d$/.test(id)) return "Nature";
-    if (id === "bell_side~hanging") return category("bell_side");
-    if (id === "lectern~book") return category("lectern");
-    if (/^cauldron_inner~/.test(id)) return category("cauldron_inner");
-    if (/~carpet$/.test(id)) return "Color";
-    if (/~(fence|wall|gate)$/.test(id)) return "Fences and walls";
-    if (/~(plate|button)$/.test(id)) return "Plates and buttons";
-    if (/candle~amount\d$/.test(id)) return "Everything else";
-    if (/~(amount\d|potted)$/.test(id)) return "Nature";
-    if (/~(facingdown|sideways)$/.test(id)) return "Everything else";
-    if (/~(wood|sidelog)$/.test(id)) return "Wood";
-    if (/_sign(~wallsign)?$|item_frame$|_banner$|~wallhead$/.test(id)) return "Signs, banners and heads";
-    if (HEADS[id]) return "Signs, banners and heads";
-    if (/~(delay\d|compare|subtract)$/.test(id)) return "Everything else";
-    if (id.includes("~")) return "Stairs and slabs";
-    if (/glass/.test(id)) return "Glass";
-    if (/wool|concrete|terracotta|carpet|glazed|hardened_clay/.test(id)) return "Color";
-    if (/plank|log|wood|bamboo|stripped|door|trapdoor|ladder|bookshelf|barrel/.test(id)) return "Wood";
-    if (/stone|brick|deepslate|granite|diorite|andesite|tuff|basalt|quartz|prismarine|copper|obsidian|slate/.test(id)) return "Stone and metal";
-    if (/dirt|grass|fern|sand|gravel|leaves|flower|sapling|mushroom|moss|mud|snow|ice|clay|crop|vine/.test(id)) return "Nature";
-    return "Everything else";
+  // The palette follows Bedrock's creative menu: its tabs, its sub menus (Planks, Walls, ...) and the order of
+  // the blocks in them, as in 1.26.70. Lines starting with "-" are the single blocks between the sub menus.
+  // "*_wool" stands for all 16 colors, in the game's color order. Names are the game's block names.
+  // Our additions: potted plants, and blocks the game only has as an item sit where that item is (water at the water bucket).
+  const GAME_MENU = {
+    Construction: `Planks: oak_planks spruce_planks birch_planks jungle_planks acacia_planks dark_oak_planks mangrove_planks poplar_planks cherry_planks pale_oak_planks bamboo_planks bamboo_mosaic crimson_planks warped_planks
+Walls: cobblestone_wall mossy_cobblestone_wall granite_wall diorite_wall andesite_wall sandstone_wall red_sandstone_wall stone_brick_wall mossy_stone_brick_wall brick_wall nether_brick_wall red_nether_brick_wall end_stone_brick_wall prismarine_wall blackstone_wall polished_blackstone_wall polished_blackstone_brick_wall cobbled_deepslate_wall deepslate_tile_wall polished_deepslate_wall deepslate_brick_wall tuff_wall tuff_brick_wall polished_tuff_wall cinnabar_wall polished_cinnabar_wall cinnabar_brick_wall sulfur_wall polished_sulfur_wall sulfur_brick_wall calcite_wall polished_calcite_wall polished_calcite_brick_wall mud_brick_wall packed_ice_brick_wall snow_brick_wall resin_brick_wall
+Fences: oak_fence spruce_fence birch_fence jungle_fence acacia_fence dark_oak_fence mangrove_fence poplar_fence cherry_fence pale_oak_fence bamboo_fence nether_brick_fence crimson_fence warped_fence
+Fence Gates: fence_gate spruce_fence_gate birch_fence_gate jungle_fence_gate acacia_fence_gate dark_oak_fence_gate mangrove_fence_gate poplar_fence_gate cherry_fence_gate pale_oak_fence_gate bamboo_fence_gate crimson_fence_gate warped_fence_gate
+Stairs: normal_stone_stairs stone_stairs mossy_cobblestone_stairs oak_stairs spruce_stairs birch_stairs jungle_stairs acacia_stairs dark_oak_stairs mangrove_stairs poplar_stairs cherry_stairs pale_oak_stairs bamboo_stairs bamboo_mosaic_stairs stone_brick_stairs mossy_stone_brick_stairs sandstone_stairs smooth_sandstone_stairs red_sandstone_stairs smooth_red_sandstone_stairs granite_stairs polished_granite_stairs diorite_stairs polished_diorite_stairs andesite_stairs polished_andesite_stairs brick_stairs nether_brick_stairs red_nether_brick_stairs end_brick_stairs quartz_stairs smooth_quartz_stairs purpur_stairs prismarine_stairs dark_prismarine_stairs prismarine_bricks_stairs crimson_stairs warped_stairs blackstone_stairs polished_blackstone_stairs polished_blackstone_brick_stairs cobbled_deepslate_stairs deepslate_tile_stairs polished_deepslate_stairs deepslate_brick_stairs tuff_stairs polished_tuff_stairs tuff_brick_stairs cinnabar_stairs polished_cinnabar_stairs cinnabar_brick_stairs sulfur_stairs polished_sulfur_stairs sulfur_brick_stairs calcite_stairs polished_calcite_stairs polished_calcite_brick_stairs mud_brick_stairs packed_ice_brick_stairs snow_brick_stairs resin_brick_stairs cut_copper_stairs exposed_cut_copper_stairs weathered_cut_copper_stairs oxidized_cut_copper_stairs *_wool_stairs *_concrete_stairs
+Doors: wooden_door spruce_door birch_door jungle_door acacia_door dark_oak_door mangrove_door poplar_door cherry_door pale_oak_door bamboo_door iron_door crimson_door warped_door copper_door exposed_copper_door weathered_copper_door oxidized_copper_door
+Trapdoors: trapdoor spruce_trapdoor birch_trapdoor jungle_trapdoor acacia_trapdoor dark_oak_trapdoor mangrove_trapdoor poplar_trapdoor cherry_trapdoor pale_oak_trapdoor bamboo_trapdoor iron_trapdoor crimson_trapdoor warped_trapdoor copper_trapdoor exposed_copper_trapdoor weathered_copper_trapdoor oxidized_copper_trapdoor
+Bars: iron_bars copper_bars exposed_copper_bars weathered_copper_bars oxidized_copper_bars
+Glass: glass *_stained_glass tinted_glass
+Glass Panes: glass_pane *_stained_glass_pane
+- ladder scaffolding brick_block
+Slabs: smooth_stone_slab smooth_stone_double_slab normal_stone_slab cobblestone_slab mossy_cobblestone_slab oak_slab spruce_slab birch_slab jungle_slab acacia_slab dark_oak_slab mangrove_slab poplar_slab cherry_slab pale_oak_slab bamboo_slab bamboo_mosaic_slab stone_brick_slab mossy_stone_brick_slab sandstone_slab cut_sandstone_slab smooth_sandstone_slab red_sandstone_slab cut_red_sandstone_slab smooth_red_sandstone_slab granite_slab polished_granite_slab diorite_slab polished_diorite_slab andesite_slab polished_andesite_slab brick_slab nether_brick_slab red_nether_brick_slab end_stone_brick_slab quartz_slab smooth_quartz_slab purpur_slab prismarine_slab dark_prismarine_slab prismarine_brick_slab crimson_slab warped_slab blackstone_slab polished_blackstone_slab polished_blackstone_brick_slab cobbled_deepslate_slab polished_deepslate_slab deepslate_tile_slab deepslate_brick_slab tuff_slab polished_tuff_slab tuff_brick_slab cinnabar_slab polished_cinnabar_slab cinnabar_brick_slab sulfur_slab polished_sulfur_slab sulfur_brick_slab calcite_slab polished_calcite_slab polished_calcite_brick_slab mud_brick_slab packed_ice_brick_slab snow_brick_slab resin_brick_slab cut_copper_slab exposed_cut_copper_slab weathered_cut_copper_slab oxidized_cut_copper_slab *_wool_slab *_concrete_slab
+Decorative Stone: stone_bricks mossy_stone_bricks cracked_stone_bricks chiseled_stone_bricks smooth_stone end_bricks polished_blackstone_bricks cracked_polished_blackstone_bricks gilded_blackstone chiseled_polished_blackstone deepslate_tiles cracked_deepslate_tiles deepslate_bricks tuff_bricks cracked_deepslate_bricks chiseled_deepslate chiseled_tuff chiseled_tuff_bricks cinnabar_bricks chiseled_cinnabar sulfur_bricks chiseled_sulfur polished_calcite_bricks calcite_pillar
+- cobblestone mossy_cobblestone cobbled_deepslate
+Sandstone: sandstone chiseled_sandstone cut_sandstone smooth_sandstone red_sandstone chiseled_red_sandstone cut_red_sandstone smooth_red_sandstone
+- coal_block dried_kelp_block
+Copper: copper_block exposed_copper weathered_copper oxidized_copper copper_grate exposed_copper_grate weathered_copper_grate oxidized_copper_grate cut_copper exposed_cut_copper weathered_cut_copper oxidized_cut_copper chiseled_copper exposed_chiseled_copper weathered_chiseled_copper oxidized_chiseled_copper copper_bulb exposed_copper_bulb weathered_copper_bulb oxidized_copper_bulb
+- iron_block gold_block emerald_block diamond_block lapis_block raw_copper_block raw_iron_block raw_gold_block quartz_block quartz_bricks quartz_pillar chiseled_quartz_block smooth_quartz prismarine prismarine_bricks dark_prismarine slime honey_block honeycomb_block resin_block hay_block bone_block resin_bricks chiseled_resin_bricks nether_brick red_nether_brick chiseled_nether_bricks cracked_nether_bricks netherite_block lodestone
+Wool: *_wool
+Wool Carpet: *_carpet
+Concrete Powder: *_concrete_powder
+Concrete: *_concrete
+Terracotta: hardened_clay *_terracotta
+Glazed Terracottas: white_glazed_terracotta silver_glazed_terracotta gray_glazed_terracotta black_glazed_terracotta brown_glazed_terracotta red_glazed_terracotta orange_glazed_terracotta yellow_glazed_terracotta lime_glazed_terracotta green_glazed_terracotta cyan_glazed_terracotta light_blue_glazed_terracotta blue_glazed_terracotta purple_glazed_terracotta magenta_glazed_terracotta pink_glazed_terracotta
+- purpur_block purpur_pillar packed_mud mud_bricks packed_ice_bricks chiseled_packed_ice snow_bricks`,
+    Equipment: `Miscellaneous Foods: cake`,
+    Items: `Beds: *_bed straw_bed
+Cushions: *_cushion
+- torch soul_torch copper_torch sea_pickle
+Lanterns: lantern soul_lantern copper_lantern exposed_copper_lantern weathered_copper_lantern oxidized_copper_lantern
+Candles: candle white_candle orange_candle magenta_candle light_blue_candle yellow_candle lime_candle pink_candle gray_candle light_gray_candle cyan_candle purple_candle blue_candle brown_candle green_candle red_candle black_candle
+- crafting_table cartography_table fletching_table smithing_table beehive suspicious_sand suspicious_gravel campfire soul_campfire furnace blast_furnace smoker respawn_anchor brewing_stand
+Anvils: anvil
+- grindstone enchanting_table bookshelf chiseled_bookshelf
+Shelves: oak_shelf spruce_shelf birch_shelf jungle_shelf acacia_shelf dark_oak_shelf mangrove_shelf poplar_shelf cherry_shelf pale_oak_shelf bamboo_shelf crimson_shelf warped_shelf
+- lectern cauldron composter
+Chests: chest trapped_chest ender_chest copper_chest exposed_copper_chest weathered_copper_chest oxidized_copper_chest
+- barrel
+Shulker Boxes: undyed_shulker_box *_shulker_box
+- armor_stand
+Copper Golem Statues: copper_golem_statue exposed_copper_golem_statue weathered_copper_golem_statue oxidized_copper_golem_statue
+- noteblock jukebox glowstone redstone_lamp sea_lantern
+Signs: oak_sign spruce_sign birch_sign jungle_sign acacia_sign dark_oak_sign mangrove_sign poplar_sign cherry_sign pale_oak_sign bamboo_sign crimson_sign warped_sign
+Hanging Signs: oak_hanging_sign spruce_hanging_sign birch_hanging_sign jungle_hanging_sign acacia_hanging_sign dark_oak_hanging_sign mangrove_hanging_sign poplar_hanging_sign cherry_hanging_sign pale_oak_hanging_sign bamboo_hanging_sign crimson_hanging_sign warped_hanging_sign
+- frame glow_frame flower_pot
+Potted Plants: potted
+- water lava powder_snow
+Mob Skulls: player_head zombie_head creeper_head dragon_head skeleton_skull wither_skeleton_skull piglin_head
+Lightning Rods: lightning_rod exposed_lightning_rod weathered_lightning_rod oxidized_lightning_rod
+- beacon bell conduit stonecutter_block trip_wire heavy_core end_rod ender_crystal
+Boats: oak_boat spruce_boat birch_boat jungle_boat acacia_boat dark_oak_boat mangrove_boat poplar_boat cherry_boat pale_oak_boat bamboo_raft
+Rails: rail golden_rail detector_rail activator_rail
+Minecarts: minecart chest_minecart hopper_minecart tnt_minecart
+- redstone_wire redstone_block redstone_torch lever
+Buttons: wooden_button spruce_button birch_button jungle_button acacia_button dark_oak_button mangrove_button poplar_button cherry_button pale_oak_button bamboo_button stone_button crimson_button warped_button polished_blackstone_button
+- tripwire_hook
+Pressure Plates: wooden_pressure_plate spruce_pressure_plate birch_pressure_plate jungle_pressure_plate acacia_pressure_plate dark_oak_pressure_plate mangrove_pressure_plate poplar_pressure_plate cherry_pressure_plate pale_oak_pressure_plate bamboo_pressure_plate crimson_pressure_plate warped_pressure_plate stone_pressure_plate light_weighted_pressure_plate heavy_weighted_pressure_plate polished_blackstone_pressure_plate
+- observer daylight_detector unpowered_repeater unpowered_comparator hopper dropper dispenser crafter piston sticky_piston tnt loom
+Banners: *_banner ominous_banner
+Chains: iron_chain copper_chain exposed_copper_chain weathered_copper_chain oxidized_copper_chain
+- target decorated_pot`,
+    Nature: `- nether_wart_block warped_wart_block shroomlight crimson_nylium warped_nylium netherrack soul_soil grass_block podzol mycelium grass_path dirt coarse_dirt dirt_with_roots farmland mud clay
+Ores: iron_ore gold_ore diamond_ore lapis_ore redstone_ore coal_ore copper_ore emerald_ore quartz_ore nether_gold_ore ancient_debris deepslate_iron_ore deepslate_gold_ore deepslate_diamond_ore deepslate_lapis_ore deepslate_redstone_ore deepslate_emerald_ore deepslate_coal_ore deepslate_copper_ore
+Stone: stone granite diorite andesite blackstone deepslate tuff basalt polished_granite polished_diorite polished_andesite polished_blackstone polished_deepslate polished_tuff polished_basalt smooth_basalt cinnabar polished_cinnabar sulfur potent_sulfur polished_sulfur calcite polished_calcite
+- gravel sand red_sand cactus
+Logs: oak_log stripped_oak_log spruce_log stripped_spruce_log birch_log stripped_birch_log jungle_log stripped_jungle_log acacia_log stripped_acacia_log dark_oak_log stripped_dark_oak_log mangrove_log stripped_mangrove_log poplar_log stripped_poplar_log cherry_log stripped_cherry_log pale_oak_log stripped_pale_oak_log crimson_stem stripped_crimson_stem warped_stem stripped_warped_stem
+Woods: oak_wood stripped_oak_wood spruce_wood stripped_spruce_wood birch_wood stripped_birch_wood jungle_wood stripped_jungle_wood acacia_wood stripped_acacia_wood dark_oak_wood stripped_dark_oak_wood mangrove_wood stripped_mangrove_wood poplar_wood stripped_poplar_wood cherry_wood stripped_cherry_wood pale_oak_wood stripped_pale_oak_wood crimson_hyphae stripped_crimson_hyphae warped_hyphae stripped_warped_hyphae bamboo_block stripped_bamboo_block
+Leaves: oak_leaves spruce_leaves birch_leaves jungle_leaves acacia_leaves dark_oak_leaves mangrove_leaves red_poplar_leaves orange_poplar_leaves yellow_poplar_leaves cherry_leaves pale_oak_leaves azalea_leaves azalea_leaves_flowered
+Saplings: oak_sapling spruce_sapling birch_sapling jungle_sapling acacia_sapling dark_oak_sapling mangrove_propagule poplar_sapling cherry_sapling pale_oak_sapling
+- bee_nest
+Seeds: pumpkin_stem melon_stem torchflower_crop
+Crops: wheat beetroot potatoes carrots melon_block sweet_berry_bush cave_vines pumpkin
+- carved_pumpkin lit_pumpkin resin_clump
+Ground Cover: fern large_fern short_grass tall_grass short_dry_grass tall_dry_grass bush nether_sprouts red_shrub
+Coral Decorations: fire_coral brain_coral bubble_coral tube_coral horn_coral dead_fire_coral dead_brain_coral dead_bubble_coral dead_tube_coral dead_horn_coral fire_coral_fan brain_coral_fan bubble_coral_fan tube_coral_fan horn_coral_fan dead_fire_coral_fan dead_brain_coral_fan dead_bubble_coral_fan dead_tube_coral_fan dead_horn_coral_fan
+Flowers: crimson_roots warped_roots dandelion golden_dandelion poppy blue_orchid allium azure_bluet red_tulip orange_tulip white_tulip pink_tulip oxeye_daisy cornflower lily_of_the_valley sunflower lilac rose_bush peony pitcher_plant pink_petals wildflowers wither_rose torchflower cactus_flower closed_eyeblossom open_eyeblossom
+- cocoa vine weeping_vines twisting_vines waterlily seagrass kelp deadbush bamboo bamboo_sapling snow ice packed_ice blue_ice brittle_ice icicle snow_layer pointed_dripstone dripstone_block leaf_litter moss_carpet moss_block pale_moss_carpet pale_moss_block pale_hanging_moss hanging_roots mangrove_roots muddy_mangrove_roots big_dripleaf small_dripleaf_block spore_blossom firefly_bush azalea flowering_azalea glow_lichen amethyst_block budding_amethyst amethyst_cluster large_amethyst_bud medium_amethyst_bud small_amethyst_bud sulfur_spike
+Mushrooms: brown_mushroom red_mushroom crimson_fungus warped_fungus brown_mushroom_block red_mushroom_block mushroom_stem mushroom_block_inside shelf_mushroom
+- reeds web mob_spawner trial_spawner vault creaking_heart end_portal_frame dragon_egg turtle_egg sniffer_egg frog_spawn pearlescent_froglight verdant_froglight ochre_froglight obsidian crying_obsidian bedrock soul_sand magma nether_wart end_stone chorus_flower chorus_plant sponge
+Coral Blocks: tube_coral_block brain_coral_block bubble_coral_block fire_coral_block horn_coral_block dead_tube_coral_block dead_brain_coral_block dead_bubble_coral_block dead_fire_coral_block dead_horn_coral_block
+Sculk: sculk sculk_vein sculk_catalyst sculk_shrieker sculk_sensor calibrated_sculk_sensor
+- reinforced_deepslate`,
+  };
+  const MENU_COLORS = "white light_gray gray black brown red orange yellow lime green cyan light_blue blue purple magenta pink".split(" ");
+  const MENU_OTHER = "Not in the game's menu";   // command blocks, portals, fire, and pictures the app doesn't know
+  const MENU_SHAPES = { stairs: "Stairs", slab: "Slabs", fence: "Fences", wall: "Walls", gate: "Fence Gates", pane: "Glass Panes", plate: "Pressure Plates", button: "Buttons", carpet: "Wool Carpet", wood: "Woods" };
+  // For each tab, its parts in order: { title, names } ("" as title: single blocks)
+  const MENU = Object.entries(GAME_MENU).map(([tab, text]) => ({ tab, parts: text.split("\n").map(line => {
+    const [, title, names] = /^(?:- |(.+?): )(.*)$/.exec(line);
+    return { title: title || "", names: names.split(" ").flatMap(n => n[0] === "*" ? MENU_COLORS.map(c => c + n.slice(1)) : [n]) };
+  }) }));
+  MENU.find(m => m.tab === "Items").parts.push({ title: MENU_OTHER, names: [] });
+  const MENU_SPOT = new Map();   // the game's block name -> [part, place in that part]
+  for (const { parts } of MENU) for (const part of parts) part.names.forEach((name, n) => MENU_SPOT.set(name, [part, n]));
+  // The name a palette entry goes by in the menu
+  function menuName(id) {
+    const base = id.split("~")[0];
+    if (BED_ITEMS.includes(id)) return `${bedColor(id).slice(1) || "red"}_bed`;
+    if (/~potted$/.test(id)) return "potted";
+    if (MENU_SPOT.has(base) && (base === "mushroom_block_inside" || /_(banner|cushion|sign|boat|raft|minecart)$/.test(base))) return base;
+    return bedrockName(id);
+  }
+  function menuSpot(id) {
+    const spot = MENU_SPOT.get(menuName(id));
+    if (spot) return spot;
+    const title = MENU_SHAPES[id.split("~")[1]] || MENU_OTHER;   // a block from a newer pack: after the others of its shape
+    return [MENU.flatMap(m => m.parts).find(part => part.title === title), Infinity];
   }
 
   function database() {
@@ -3958,6 +4053,7 @@
   const APP_VERSION = "0.12.94 beta";
   const WHATS_NEW = [
     "0.12.94: write your own build tips. In Notes, tap ✎ at the Build tips title to open them in their own window, where you can edit, add and remove tips, with Undo and Redo. Your tips are saved in the build, print in the build book and go along when you share it.",
+    "0.12.93: Change palette is organized like the game's creative menu (Bedrock): the tabs Construction, Equipment, Items and Nature, with the same sub menus and block order. Tap a sub menu to open it. The daylight detector, tripwire hook and muddy mangrove roots were missing from the list and are in it now.",
     "0.12.92: the buttons along the top have a new order. Files is beside ?, and the row under it is Undo, Redo, Size, Survey, 3D, List.",
     "0.12.91: in My builds, the buttons (new, copy, rename, delete, turn, mirror) are at the top, under the search box, so you don't have to scroll past your builds to reach them.",
     "0.12.90: the Files menu now follows the order you work in: Import (shared builds, files, official packs), Save and backup, then Share and export. Every button is still there; Import file is now called StokkLaga build or backup.",
@@ -4187,6 +4283,7 @@
   }
 
   let watcher = null;
+  let menuTab = "Construction";   // the palette tab you looked at last
 
   // Puts a block in the first empty slot. Answers false if there is no room.
   function addToPalette(id) {
@@ -4201,7 +4298,7 @@
     const plain = [...STARTERS, ...BED_ITEMS.filter(id => ["bed_head", "bed_foot"].every(half => textures[BED_ART[half + bedColor(id)]])), ...Object.keys(textures)
       .filter(id => !/_(mers?|heightmap)$|^spare\/|^bedart_|^bedside_|^bedend_|^bedleg|^bedsheet|^chestsheet_|^dchestart_|^bannercloth_|^(chest_|furnace_|hopper_|tnt_|command_block_|spawner_)?minecart~(onrail|small)$|^(chest_|furnace_|hopper_|tnt_|command_block_|spawner_)minecart$|_chest_(boat|raft)$|^anvil_icon$|^cake_icon$|^(composter|compost|compost_ready)_icon$|^shrieker_icon$|^calibrated_icon$|^grindstone_top$/.test(id) &&
         !(isDoorTop(id) && doorBottom(id)) && !isCarriedCopy(id) && !/^glass_pane_top/.test(id) &&
-        (!HIDDEN.has(id) || /^(campfire_log|dispenser_front_vertical|dropper_front_vertical|observer_front|barrel_top|barrel_top_open|pumpkin_side)$/.test(id)) && !isTallTop(id) && !/^rail_\w+_powered$|^rail_normal_turned$|^redstone_dust_cross$|^sunflower_head$/.test(id) && !NOT_PALETTE.test(id) && (!/^(colormap|item|entity)_/.test(id) || NEW_ITEMS[id]) && !extraStep(id) &&      // the bottom stands for the whole door
+        (!HIDDEN.has(id) || /^(campfire_log|dispenser_front_vertical|dropper_front_vertical|observer_front|barrel_top|barrel_top_open|pumpkin_side|daylight_detector_top|trip_wire_source|muddy_mangrove_roots_top)$/.test(id)) && !isTallTop(id) && !/^rail_\w+_powered$|^rail_normal_turned$|^redstone_dust_cross$|^sunflower_head$/.test(id) && !NOT_PALETTE.test(id) && (!/^(colormap|item|entity)_/.test(id) || NEW_ITEMS[id]) && !extraStep(id) &&      // the bottom stands for the whole door
         !(PLANT_HIDDEN.test(id) && textures[PLANT_SWAP[id.replace(/_(bottom|top)$/, "")]]))];   // grass and ferns: the wiki's pictures stand in
     const shaped = plain.flatMap(shapesFor);
     // the bamboo fence pictures already show up as the fence and gate made from them
@@ -4281,55 +4378,93 @@
       watcher.unobserve(entry.target);
     }), { root: $("screen"), rootMargin: "200px" });
 
-    const all = catalogIds();
-    const sections = [];
-    for (const group of ["Beds, doors and chests", "Wood", "Stone and metal", "Stairs and slabs", "Plates and buttons", "Fences and walls", "Glass", "Color", "Nature", "Signs, banners and heads", "Everything else"]) {
-      const byName = (a, b) => niceName(a).localeCompare(niceName(b), undefined, { numeric: true, sensitivity: "base" });
-      const members = all.filter(id => category(id) === group).sort(byName);   // A to Z by the name you see
-      if (!members.length) continue;
-      const heading = make("h4", "", body, group);
-      const rows = members.map(id => {
-        const row = make("button", "row" + (palette.includes(id) ? " picked" : ""), body);
-        const icon = make("span", "icon", row);
-        icon.dataset.wanted = id;
-        watcher.observe(icon);
-        make("span", "label", row, niceName(id));
-        row.onclick = () => {
-          if (single) {
-            if (palette.includes(id)) return tell("That one is already in your palette.");
-            palette[slot] = id;
-            selected = id;
-            $("screen").hidden = true;
-          }
-          else if (palette.includes(id)) palette[palette.indexOf(id)] = "";  // leave the gap
-          else if (!addToPalette(id)) return tell("Your palette is full. Remove a block first.");
-          if (!palette.includes(selected)) selected = palette.find(Boolean) || "none";
-          row.classList.toggle("picked");
-          count();
-          save();
-          drawPalette();
-        };
-        return { row, words: `${niceName(id)} ${id}`.toLowerCase(), name: niceName(id) };
-      });
-      sections.push({ heading, rows });
+    const nameOrder = (a, b) => niceName(a).localeCompare(niceName(b), undefined, { numeric: true, sensitivity: "base" });
+    const rowFor = (id, changed) => {
+      const row = make("button", "row" + (palette.includes(id) ? " picked" : ""));
+      const icon = make("span", "icon", row);
+      icon.dataset.wanted = id;
+      watcher.observe(icon);
+      make("span", "label", row, niceName(id));
+      row.onclick = () => {
+        if (single) {
+          if (palette.includes(id)) return tell("That one is already in your palette.");
+          palette[slot] = id;
+          selected = id;
+          $("screen").hidden = true;
+        }
+        else if (palette.includes(id)) palette[palette.indexOf(id)] = "";  // leave the gap
+        else if (!addToPalette(id)) return tell("Your palette is full. Remove a block first.");
+        if (!palette.includes(selected)) selected = palette.find(Boolean) || "none";
+        row.classList.toggle("picked");
+        changed();
+        count();
+        save();
+        drawPalette();
+      };
+      return { row, words: `${niceName(id)} ${id}`.toLowerCase().split(/[^a-z0-9]+/), name: niceName(id) };
+    };
+    // Sort every block into its part of the game's menu
+    const members = new Map();
+    for (const id of catalogIds()) {
+      const [part, place] = menuSpot(id);
+      if (!members.has(part)) members.set(part, []);
+      members.get(part).push({ id, place });
     }
-    // Searching shows one list, A to Z. Clearing the search puts the headings back.
-    const everyRow = sections.flatMap(section => section.rows)
-      .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+    // Each tab is a list of single blocks and sub menus that fold open, in the game's order
+    const everyRow = [];
+    const tabs = MENU.map(({ tab, parts }) => {
+      const pieces = [], heading = make("h4", "", null, tab);
+      for (const part of parts) {
+        const inside = (members.get(part) || []).sort((a, b) => (a.place === b.place ? 0 : a.place - b.place) || nameOrder(a.id, b.id)).map(m => m.id);
+        if (!inside.length) continue;
+        let changed = () => {}, fold = null;
+        if (part.title) {
+          fold = make("details", "menuPart");
+          const top = make("summary", "row", fold);
+          const icon = make("span", "icon", top);
+          icon.dataset.wanted = inside[0];
+          watcher.observe(icon);
+          make("span", "label", top, `${part.title} (${inside.length})`);
+          changed = () => top.classList.toggle("picked", inside.some(id => palette.includes(id)));   // green: something in it is in your palette
+          changed();
+        }
+        const rows = inside.map(id => rowFor(id, changed));
+        everyRow.push(...rows);
+        if (fold) { fold.append(...rows.map(({ row }) => row)); pieces.push({ node: fold, fold, rows }); }
+        else pieces.push(...rows.map(({ row }) => ({ node: row })));
+      }
+      return { tab, heading, pieces };
+    }).filter(({ pieces }) => pieces.length);
+    everyRow.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+
     let searching = false;
+    const bar = make("div", "bar even stickyBar menuTabs", body);
+    const list = make("div", "", body);
+    const buttons = [...tabs.map(({ tab }) => tab), "All"].map(tab => {
+      const button = make("button", "", bar, tab);
+      button.onclick = () => { search.value = ""; searching = false; showTab(tab); };
+      return { tab, button };
+    });
+    const pick = tab => buttons.forEach(b => b.button.classList.toggle("picked", b.tab === tab));
+    function showTab(tab) {
+      if (!buttons.some(b => b.tab === tab)) tab = buttons[0].tab;
+      menuTab = tab;
+      pick(tab);
+      everyRow.forEach(({ row }) => row.hidden = false);
+      for (const { pieces } of tabs) for (const { fold, rows } of pieces) if (fold) fold.append(...rows.map(({ row }) => row));   // back from a search
+      list.replaceChildren(...tabs.filter(t => tab === "All" || t.tab === tab)
+        .flatMap(({ heading, pieces }) => [...(tab === "All" ? [heading] : []), ...pieces.map(({ node }) => node)]));
+    }
+    // Searching looks through every tab and shows one list, A to Z. Clearing the search puts the tab back.
     search.oninput = () => {
       const text = search.value.toLowerCase().trim();
+      if (!text) { searching = false; return showTab(menuTab); }
+      if (!searching) { list.replaceChildren(...everyRow.map(({ row }) => row)); pick("All"); }
+      searching = true;
       const wanted = text.split(/\s+/);
-      if (text && !searching) body.append(...everyRow.map(({ row }) => row));
-      if (!text && searching) sections.forEach(({ heading, rows }) => body.append(heading, ...rows.map(({ row }) => row)));
-      searching = !!text;
-      sections.forEach(({ heading, rows }) => {
-        rows.forEach(({ row, words }) => {
-          row.hidden = !wanted.every(w => words.split(/[^a-z0-9]+/).some(word => word.startsWith(w)));
-        });
-        heading.hidden = searching;
-      });
+      everyRow.forEach(({ row, words }) => row.hidden = !wanted.every(w => words.some(word => word.startsWith(w))));
     };
+    showTab(menuTab);
   }
 
   // ----- Replace: swap one block for another on this layer or in the whole build -----
@@ -5145,7 +5280,7 @@
         ["Palette", "Holds 18 blocks (two rows of 9, or three rows of 6 in survey mode). Double tap a slot to empty it, then tap its + to pick another."],
         ["Drawing tools", "The ✏️ button at the bottom, beside Change palette, picks a tool: pen (the usual tap), line, box, filled box, circle, filled circle, fill area, erase area, and copy and paste. Two-tap tools mark the first square in pink. Mirror while drawing copies every block to the other side of the grid (left and right, top and bottom, or both), turned to match. 3D shapes… adds a sphere, dome, cylinder, cone, pyramid or arch as new layers. Roofs, trees, gradients… adds a gable or hip roof of stairs over the grid, a simple tree, a gradient row (pasted where you tap), or sets up the Random mix tool for paths and worn floors. Picture to blocks… turns a picture into pixel art, lying flat (map art) or standing up, in wool, concrete, terracotta or any full blocks."],
         ["Big builds", "Builds can be up to 256 × 256 squares. The game loads only so much at once (Bedrock 64 × 384 × 64, Java 48 × 48 × 48, Java before 1.16 32 × 32 × 32), so bigger builds are saved in pieces: a Bedrock pack names each piece with x, y and z (how many blocks east, up and south of the build's north-west bottom corner it goes), and Java pieces come in a .zip with a list. .schem and .litematic files have no limit and are saved whole. Very big grids can be slow on a phone."],
-        ["Change palette", "Every block, sorted into groups and A to Z. Type in the search box for one A to Z list. Import pack loads the resource pack .zip (no need to unzip). The pictures stay on this phone: the box under Import pack says which pack you use, can ask the phone to keep it safe, and checks whether Mojang has a newer one."],
+        ["Change palette", "Every block, in the order of the game's creative menu (Bedrock): the tabs Construction, Equipment, Items and Nature, with the same sub menus (Planks, Walls, Stairs...). Tap a sub menu to open it; green means something in it is in your palette. All shows every tab together. Blocks the game keeps out of its menu, such as command blocks, portals and fire, are at the end of Items. Type in the search box to search every tab, A to Z. Import pack loads the resource pack .zip (no need to unzip). The pictures stay on this phone: the box under Import pack says which pack you use, can ask the phone to keep it safe, and checks whether Mojang has a newer one."],
         ["Structure block names", "Files shows the name a structure block loads for the build you're on (stokklaga:<name>). Tap Change to make it shorter. Pack builds use the game's own short names. In Export pack, tap a name to change it."],
         ["Notes", "Write about the whole build, like the wiki's text under a blueprint, and a note for each layer. A layer's note shows in a yellow strip under the grid, two lines at a time; tap the strip to read all of it, and use Notes to edit."],
         ["Build tips", "Notes also lists tips made from the blocks a build uses. Tap ✎ at the Build tips title to open them in their own window: tap a tip to reword or remove it, + Add tip to write your own, and Undo or Redo. Removed tips can be brought back. Your tips are saved in the build, print in the build book and go along when you share it."],
