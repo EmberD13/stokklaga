@@ -3935,8 +3935,9 @@ Sculk: sculk sculk_vein sculk_catalyst sculk_shrieker sculk_sensor calibrated_sc
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.93 beta";
+  const APP_VERSION = "0.12.94 beta";
   const WHATS_NEW = [
+    "0.12.94: the My builds buttons sit in three short lines under headings, like Files: New build, Turn, Mirror; then Copy, Rename; then Delete current, Delete several (it was Select to delete).",
     "0.12.93: Change palette is organized like the game's creative menu (Bedrock): the tabs Construction, Equipment, Items and Nature, with the same sub menus and block order. Tap a sub menu to open it. The daylight detector, tripwire hook and muddy mangrove roots were missing from the list and are in it now.",
     "0.12.92: the buttons along the top have a new order. Files is beside ?, and the row under it is Undo, Redo, Size, Survey, 3D, List.",
     "0.12.91: in My builds, the buttons (new, copy, rename, delete, turn, mirror) are at the top, under the search box, so you don't have to scroll past your builds to reach them.",
@@ -4980,19 +4981,26 @@ Sculk: sculk sculk_vein sculk_catalyst sculk_shrieker sculk_sensor calibrated_sc
         if (!Object.keys(builds).length) builds["New build"] = blankBuild();
         if (wasOpen) { openBuild(Object.keys(builds).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))[0]); showBuilds(); }
         else { write("builds", builds); drawList(); }
-        selectButton.textContent = "Select to delete…";
+        selectButton.textContent = "Delete several…";
         tell(`Deleted ${count} build${count > 1 ? "s" : ""}.`);
       };
       make("button", "", deleteBar, "Tick all shown").onclick = () => { list.querySelectorAll(".buildRow .buildWords > span:first-child").forEach(e => picked.add(e.textContent)); drawList(); };
       make("button", "", deleteBar, "Untick all").onclick = () => { picked.clear(); drawList(); };
     }
     search.oninput = () => { buildSearch = search.value; drawList(); };
-    const tools = make("div", "bar", body);
-    make("button", "", tools, "+ New build").onclick = async () => {
+    // Three short lines, styled like Files. Only the delete line says "current": the headings say what the others work on
+    make("h4", "filesPart", body, "Build tools");
+    let line;
+    const startLine = title => { make("h5", "filesRow", body, title); line = make("div", "bar", body); };
+    startLine("Start a new one, or turn the open build");
+    make("button", "", line, "+ New build").onclick = async () => {
       const newName = await askName("New build");
       if (newName) { builds[newName] = blankBuild(); openBuild(newName); }
     };
-    make("button", "", tools, "Copy current").onclick = async () => {
+    make("button", "", line, "Turn ↻").onclick = () => { reshapeBuild("turn"); tell("Turned a quarter clockwise."); };
+    make("button", "", line, "Mirror ⇆").onclick = () => { reshapeBuild("mirror"); tell("Mirrored left to right."); };
+    startLine("Copy or rename the open build");
+    make("button", "", line, "Copy").onclick = async () => {
       let suggestion = `${name} copy`;
       for (let n = 2; Object.hasOwn(builds, suggestion); n++) suggestion = `${name} copy ${n}`;
       const newName = await askName(suggestion);
@@ -5001,7 +5009,7 @@ Sculk: sculk sculk_vein sculk_catalyst sculk_shrieker sculk_sensor calibrated_sc
       builds[newName] = JSON.parse(JSON.stringify(builds[name]));  // a separate copy: changing one leaves the other alone
       openBuild(newName);
     };
-    make("button", "", tools, "Rename current").onclick = async () => {
+    make("button", "", line, "Rename").onclick = async () => {
       const newName = await askName(name);
       if (!newName) return;
       delete builds[name];
@@ -5010,22 +5018,20 @@ Sculk: sculk sculk_vein sculk_catalyst sculk_shrieker sculk_sensor calibrated_sc
       drawAll();
       showBuilds();
     };
-    const selectButton = make("button", "", tools, "Select to delete…");
-    selectButton.onclick = () => {
-      selecting = !selecting; picked.clear();
-      selectButton.textContent = selecting ? "Cancel selecting" : "Select to delete…";
-      drawList();
-    };
-    make("button", "", tools, "Delete current").onclick = async () => {
+    startLine("Delete");
+    make("button", "", line, "Delete current").onclick = async () => {
       if (!await popup(`Delete "${name}" for good?`, "Delete", "Keep it")) return;
       delete builds[name];
       if (!Object.keys(builds).length) builds["New build"] = blankBuild();
       openBuild(Object.keys(builds)[0]);
     };
-
-    const moves = make("div", "bar", body);
-    make("button", "", moves, "Turn current ↻").onclick = () => { reshapeBuild("turn"); tell("Turned a quarter clockwise."); };
-    make("button", "", moves, "Mirror current ⇆").onclick = () => { reshapeBuild("mirror"); tell("Mirrored left to right."); };
+    const selectButton = make("button", "", line, "Delete several…");
+    selectButton.onclick = () => {
+      selecting = !selecting; picked.clear();
+      selectButton.textContent = selecting ? "Cancel selecting" : "Delete several…";
+      drawList();
+    };
+    make("h4", "filesPart", body, "Builds");
     body.append(list, deleteBar);   // the buttons sit under the search box; the builds come after them, with the delete bar stuck to the bottom
     drawList();
 
@@ -5204,7 +5210,7 @@ Sculk: sculk sculk_vein sculk_catalyst sculk_shrieker sculk_sensor calibrated_sc
       ]],
       ["Saving and backups", [
         ["Saving", "Automatic, in this browser on this phone."],
-        ["Turn or mirror", "In My builds, Turn current turns the whole build a quarter clockwise and Mirror current flips it left to right. Stairs, torches, doors, chests and the like turn with it."],
+        ["Turn or mirror", "In My builds, Turn turns the whole build a quarter clockwise and Mirror flips it left to right. Stairs, torches, doors, chests and the like turn with it."],
         ["Gathering", "In List → Materials, tick an item once you have it. The ticks are saved with the build."],
         ["Build progress", "Mark built (in the layer tools) ticks the layer you're on as built; tap it again to undo. Built layers show ✓ and go gray, and the first layer not built yet shows ▶, where you are. Materials then shows how many layers are built and a Still needed column, and the 3D view opens at your layer. Progress is saved with the build."],
         ["Edge numbers and north", "Column numbers run across the top of the grid and row numbers down the side. The red N↑ in the corner means the top of the grid is north. In 3D, the round compass shows where north is as you turn the build. Materials and the 3D title show the build size: wide × deep × tall."],
