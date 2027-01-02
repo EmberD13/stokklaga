@@ -3689,8 +3689,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.84 beta";
+  const APP_VERSION = "0.12.85 beta";
   const WHATS_NEW = [
+    "0.12.85: the villager check (List → Villagers) finds dirt path at doors, which Bedrock villagers avoid, and workstations they may then try to reach through a wall, with a better spot to move them to.",
     "0.12.84: .mcpack files save as .mcpack on Android phones, not .mcpack.zip, so tapping one opens Minecraft.",
     "0.12.83: Cancel on a structure name (✎ in the .mcpack list) keeps the name; it used to change it to false.",
     "0.12.82: lava in cauldrons now really shows the pack's glowing lava on phones; before, it could stay flat orange when the app opened.",
@@ -4298,6 +4299,152 @@
   const passable = id => id === "none" || /~(plate|button)(@\d)?$/.test(id) ||
     !/trapdoor/.test(id) && /door|torch|^lever|carpet|flower|tall_?grass|short_grass|fern|ladder/.test(id);
 
+  // Bedrock villagers can head for a workstation in a straight line and stop at the wrong side of a wall
+  // (Mojang's bug MCPE-42912). This walks the build block by block to find workstations where that can happen:
+  // a spot a villager can get to, close to the workstation through a wall but a long way round on foot.
+  // It only counts when every way in has dirt path at the door (MCPE-162250). Matthew's tests, 2027-01-02:
+  // with grass, cobblestone or gravel there instead, the librarian in Plains Library 2 goes inside.
+  const NEAR_WALL = 3, LONG_WAY = 6, PAD = 5;
+  const OPEN = 0, SOLID = 1, TALL = 2, WET = 3;   // TALL: fences, walls and gates, which nobody can step onto
+  function walkKind(id) {
+    if (/^(water|lava)/.test(id)) return WET;
+    if (/~(fence|wall|gate)(@\d+)?$/.test(id)) return TALL;
+    if (/iron.*door|door.*iron/.test(id)) return SOLID;   // villagers can't open these
+    if (/~potted/.test(id)) return SOLID;
+    return passable(id) || /~(carpet|wallsign|sign|wallbanner|banner)(@\d+)?$|_stage_|_stem_|rail|sapling|tallgrass|double_plant|deadbush|mushroom_(red|brown)$|petals|roots|vine/.test(id) ? OPEN : SOLID;
+  }
+  function villagerWalk() {
+    const out = { walls: [], paths: [] };
+    const cols = build.columns, rows = build.rows, start = startLayer();
+    const levels = [];   // every level from the bottom up, repeats included: { n, cells }
+    build.layers.forEach((layer, n) => {
+      if (!layer.alt) for (let r = 0; r < layer.repeat; r++) levels.push({ n, cells: layer.cells });
+    });
+    const at = (x, y, z) => x < 0 || z < 0 || x >= cols || z >= rows ? "none" : levels[y]?.cells[z * cols + x] ?? "none";
+    const jobs = [];
+    levels.forEach(({ cells }, y) => cells.forEach((id, i) => {
+      if (jobFor(id)) jobs.push({ job: jobFor(id), x: i % cols, y, z: Math.floor(i / cols) });
+      // Squares of dirt path right beside a door, at the level you'd walk in on (y is where your feet are)
+      if (isDoor(id) && !isDoorTop(id) && y > 0) {
+        const x = i % cols, z = Math.floor(i / cols);
+        for (const [px, pz] of [[x, z - 1], [x + 1, z], [x, z + 1], [x - 1, z]])
+          if (/^(grass|dirt)_path/.test(at(px, y - 1, pz)) && walkKind(at(px, y, pz)) === OPEN &&
+            !out.paths.some(p => p.x === px && p.y === y && p.z === pz)) out.paths.push({ x: px, y, z: pz });
+      }
+    }));
+    if (!jobs.length || !out.paths.length) return { ...out, levels, start };
+
+    // The build with some open ground around it. Empty squares at the edge, lower than the ground, count as earth.
+    const W = cols + 2 * PAD, D = rows + 2 * PAD, H = levels.length + 3, area = W * D;
+    const cell = (x, y, z) => y * area + (z + PAD) * W + x + PAD;
+    const SIDES = [-W, 1, W, -1];
+    const kinds = new Map();
+    const plain = new Uint8Array(area * H);
+    levels.forEach(({ cells }, y) => cells.forEach((id, i) => {
+      if (id === "none") return;
+      if (!kinds.has(id)) kinds.set(id, walkKind(id));
+      plain[cell(i % cols, y, Math.floor(i / cols))] = kinds.get(id);
+    }));
+    const isEdge = c => { const x = c % W, z = Math.floor(c % area / W); return !x || !z || x === W - 1 || z === D - 1; };
+    const worlds = {};
+    function world(ground) {   // ground: the level outside where feet are
+      if (worlds[ground]) return worlds[ground];
+      const grid = plain.slice();
+      for (let y = 0; y < Math.min(ground, H); y++) {
+        const todo = [y * area], seen = new Uint8Array(area);
+        seen[0] = 1;
+        while (todo.length) {
+          const c = todo.pop();
+          for (const step of SIDES) {
+            const m = c + step;
+            if (Math.floor(m / area) !== y || m < 0 || Math.abs(c % W - m % W) > 1 || seen[m % area]) continue;
+            if (at(m % W - PAD, y, Math.floor(m % area / W) - PAD) !== "none") continue;
+            seen[m % area] = 1;
+            todo.push(m);
+          }
+        }
+        for (let c = 0; c < area; c++) if (seen[c]) grid[y * area + c] = SOLID;
+      }
+      return worlds[ground] = grid;
+    }
+    // Can someone stand with their feet in this square?
+    const stand = (g, c) => c >= 0 && c + area < g.length && g[c] === OPEN && g[c + area] === OPEN && (c < area || g[c - area] === SOLID);
+    // Steps on foot from every square to a workstation, found by walking backward from it.
+    // One block up or three down at a time, like a mob.
+    function stepsTo(g, goals, most) {
+      const steps = new Map(goals.map(c => [c, 0]));
+      const todo = [...goals];
+      let fromOutside = false;
+      for (let q = 0; q < todo.length; q++) {
+        const to = todo[q], far = steps.get(to);
+        if (isEdge(to)) { fromOutside = true; continue; }
+        if (far >= most) continue;
+        for (const step of SIDES) for (let up = -1; up <= 3; up++) {
+          const from = to + step + up * area;
+          if (steps.has(from) || !stand(g, from)) continue;
+          if (up === -1 && g[from + 2 * area] !== OPEN) continue;   // no headroom to jump
+          let clear = true;
+          for (let k = 2; k <= up + 1; k++) if (g[to + k * area] !== OPEN) clear = false;
+          if (!clear) continue;
+          steps.set(from, far + 1);
+          todo.push(from);
+        }
+      }
+      return { steps, fromOutside };
+    }
+    const goalsFor = (g, c) => SIDES.flatMap(step => [c + step, c + step - area]).filter(at => stand(g, at));
+    // Squares near the workstation, as the crow flies, that are a long way from it on foot
+    function traps(g, c, steps) {
+      const found = [];
+      for (let y = -1; y <= 1; y++) for (let z = -NEAR_WALL; z <= NEAR_WALL; z++) for (let x = -NEAR_WALL; x <= NEAR_WALL; x++) {
+        const line = Math.hypot(x, z);
+        const walk = steps.get(c + y * area + z * W + x);
+        if (line <= NEAR_WALL && walk >= LONG_WAY) found.push({ x, z, line, walk });
+      }
+      return found.sort((a, b) => a.line - b.line || b.walk - a.walk);
+    }
+    // A free square in the same room that has no such spots
+    function betterSpot(g, c, steps) {
+      const y = Math.floor(c / area);
+      const roofed = at => { for (let up = at + 2 * area; up < g.length; up += area) if (g[up] === SOLID) return true; return false; };
+      const floor = [...steps].filter(([at, far]) => far <= 8 && Math.floor(at / area) === y && roofed(at)).map(([at]) => at);
+      const name = c => at(c % W - PAD, Math.floor(c / area), Math.floor(c % area / W) - PAD);
+      const spots = floor.filter(at => name(at) === "none" && !SIDES.some(step => isDoor(name(at + step))))
+        .map(at => ({ at, wall: SIDES.some(step => g[at + step] === SOLID && at + step !== c), far: steps.get(at) }))
+        .sort((a, b) => b.wall - a.wall || a.far - b.far);   // against a wall or furniture first, then the shortest move
+      g[c] = OPEN;
+      let best;
+      for (const { at: spot } of spots.slice(0, 60)) {
+        g[spot] = SOLID;
+        const next = stepsTo(g, goalsFor(g, spot), 60);
+        g[spot] = OPEN;
+        // You can still get in, and nowhere in the room is cut off
+        if (next.fromOutside && floor.every(at => at === spot || next.steps.has(at)) && !traps(g, spot, next.steps).length) { best = spot; break; }
+      }
+      g[c] = SOLID;
+      return best === undefined ? null : { x: best % W - PAD, z: Math.floor(best % area / W) - PAD };
+    }
+    const first = Math.max(0, 1 - start);
+    for (const job of jobs) {
+      const c = cell(job.x, job.y, job.z);
+      // Layer 1 is usually the first one above ground. If nobody can walk in from there, try a little higher.
+      for (let ground = first; ground <= first + 3; ground++) {
+        const g = world(ground);
+        const { steps, fromOutside } = stepsTo(g, goalsFor(g, c), 60);
+        if (!fromOutside) continue;
+        const spot = traps(g, c, steps)[0];
+        // Can they get in without stepping on dirt path at a door? Then it's fine.
+        const pathSquares = out.paths.map(p => cell(p.x, p.y, p.z));
+        pathSquares.forEach(at => { g[at] = WET; });
+        const cleanWay = spot && stepsTo(g, goalsFor(g, c), 60).fromOutside;
+        pathSquares.forEach(at => { g[at] = OPEN; });
+        if (spot && !cleanWay) out.walls.push({ ...job, spot, better: betterSpot(g, c, steps) });
+        break;
+      }
+    }
+    return { ...out, levels, start };
+  }
+
   function villagerCheck() {
     const w = build.columns;
     const jobs = {};
@@ -4342,7 +4489,7 @@
     if (stations > beds) make("p", "", body, `${stations - beds} more workstation${stations - beds > 1 ? "s" : ""} than beds.`);
     if (beds > stations) make("p", "", body, `${beds - stations} more bed${beds - stations > 1 ? "s" : ""} than workstations.`);
     make("h4", "", body, problems.length ? "Look at these (tap one to go there)" : "No boxed-in beds or workstations found.");
-    problems.forEach(problem => {
+    const list = rows => rows.forEach(problem => {
       make("button", "row", body, problem.text).onclick = () => {
         current = problem.n;
         lastCell = -1;
@@ -4350,7 +4497,19 @@
         drawAll();
       };
     });
-    make("p", "", body, "This finds obvious problems. It can't predict how a villager will walk.");
+    list(problems);
+    if (stations) {
+      const { walls, paths, levels, start } = villagerWalk();
+      const where = ({ x, y, z }) => `Layer ${start + y}, column ${x + 1}, row ${z + 1}.`;
+      const side = ({ x, z }) => Math.abs(z) >= Math.abs(x) ? (z < 0 ? "north" : "south") : (x < 0 ? "west" : "east");
+      make("h4", "", body, "Bedrock: dirt path at doors");
+      if (!paths.length) make("p", "", body, "None found in this build.");
+      list(walls.map(wall => ({ n: levels[wall.y].n, text: `${wall.job} station: a villager may stop behind the wall on its ${side(wall.spot)} side instead of coming in. ${where(wall)} ` +
+        "Replace the dirt path at the door" + (wall.better ? `, or move the station to column ${wall.better.x + 1}, row ${wall.better.z + 1}.` : ".") })));
+      list(paths.map(path => ({ n: levels[path.y - 1].n, text: `Dirt path at a door. Use grass, cobblestone or gravel here. ${where({ ...path, y: path.y - 1 })}` })));
+      make("p", "", body, "Bedrock villagers avoid dirt path (bug MCPE-162250), and may stop at the wrong side of a wall instead of using the door (bug MCPE-42912). In a village, also check the road outside the door if it isn't part of this build. Java isn't checked for this.");
+    }
+    make("p", "", body, "This finds likely problems. It can't predict how a villager will walk, so test it in your world.");
   }
 
   function openBuild(newName) {
@@ -4678,7 +4837,7 @@
         ["Files", "Everything that goes in or out: the official packs, sharing, Bedrock and Java files, the build book and backups."],
         ["Undo and Redo", "Step back or forward through your changes, up to 30 of them."],
         ["List → Materials", "A table like the wiki's: each item, the total, how many stacks of 64, and a column for every layer. Repeated layers count every copy. Optional and alt layers are left out of the total, but have their own columns. Crops count as what you plant, like wheat seeds. Tap a name to see only where that block goes, in the grid and in 3D; everything else fades until you tap Show all. In 3D, tap a block and then Only this does the same."],
-        ["List → Villagers", "Counts beds and workstations, and finds ones that are covered or boxed in. Alt layers are skipped."],
+        ["List → Villagers", "Counts beds and workstations, and finds ones that are covered or boxed in. For Bedrock, it also finds dirt path at doors, which villagers avoid, and the workstations they may then try to reach through a wall, with a better spot in the same room if there is one. Alt layers are skipped."],
         ["Size: W and D", "Tap Size to show or hide the size row. Width and depth of every layer. Change one and pick which side grows or shrinks. Shrinking trims blocks off every layer."],
         ["Size: Repeat", "How many levels high the layer you're on is stacked, like the wiki's \"Layer 3 - 6\"."],
         ["Size: Start", "The number of the bottom layer. 1 is the first layer above ground, 0 is the ground (grass, paths, dirt), and minus numbers go below ground, like a well that starts at -10."],
