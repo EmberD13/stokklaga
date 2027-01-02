@@ -3939,7 +3939,7 @@ Sculk: sculk sculk_vein sculk_catalyst sculk_shrieker sculk_sensor calibrated_sc
     const older = [], newer = [];
     const now = () => JSON.stringify(build.tips || {});
     const step = (from, to) => { to.push(now()); build.tips = JSON.parse(from.pop()); tidyTips(build); save(); draw(); };
-    const undo = make("button", "", bar, "↶ Undo"), redo = make("button", "", bar, "↷ Redo"), plus = make("button", "", bar, "+ Add tip");
+    const plus = make("button", "", bar, "+ Add tip"), undo = make("button", "", bar, "↶ Undo"), redo = make("button", "", bar, "↷ Redo");
     undo.onclick = () => step(older, newer);
     redo.onclick = () => step(newer, older);
     plus.onclick = () => draw({ text: "", where: "" });
