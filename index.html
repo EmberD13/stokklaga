@@ -344,6 +344,11 @@
   .row.picked, .bar button.picked { background: #dcedc8; border-color: #7cb342; }
   .icon { width: 32px; height: 32px; flex: none; background-size: cover; image-rendering: pixelated; }
   h4 { margin: 14px 0 6px; }
+  .filesPart { margin: 22px 0 4px; padding: 6px 10px; background: #163a5f; color: #fff; border-radius: 6px; font-size: 16px; }
+  .filesPart:first-child { margin-top: 4px; }
+  .filesRow { margin: 12px 0 4px; font-size: 14px; color: #455a64; }
+  .javaVersionPick { display: block; margin: 4px 0 8px; }
+  .javaVersionPick select { height: 36px; }
   #screenBody h3 { margin: 22px 0 4px; padding-bottom: 4px; border-bottom: 2px solid #7cb342; color: #3d6b12; }
   .search { display: block; width: 100%; margin-top: 8px; padding: 10px; }
   textarea { width: 100%; height: 130px; margin-bottom: 6px; }
@@ -429,6 +434,7 @@
     #noteStrip { background: #2b2816; border-color: #4d4626; color: #eee3b0; }
     .focusChip, #view3dPinList button, .loadWarn { background: #3a3315; border-color: #7a6a20; color: #f0e2a8; }
     .supportBox { background: #3a2029; border-color: #6e3a4a; }
+    .filesRow { color: #b0bec5; }
     details.buildGroup > summary, details.helpPart > summary, .packFold > summary { color: #9ecbf5; }
     [style*="background:#eef6ff"] { background: #1f2c3a !important; }
     details.helpPart { border-color: #2c333a; }
@@ -3832,8 +3838,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.89 beta";
+  const APP_VERSION = "0.12.90 beta";
   const WHATS_NEW = [
+    "0.12.90: the Files menu now follows the order you work in: Import (shared builds, files, official packs), Save and backup, then Share and export. Every button is still there; Import file is now called StokkLaga build or backup.",
     "0.12.89: the villager check says any full block can replace dirt path at a door, and lists what blocks cost villagers to walk on.",
     "0.12.88: loading a build now only clears the space inside it. Rooms load as air, and grass, trees and hills outside the walls stay as they are. Open-air builds, like village centers and farms, clear the space above them too; for your own, tick Open-air build in Files.",
     "0.12.87: joining the pieces of big builds with structure blocks (stronghold, Nether fortress, bastion, ancient city, trial chambers, mineshaft, trail ruins, End city and mansion). Pick Java or Bedrock, and Notes shows where a piece goes from the exit of the piece before it, its rotations and offsets, which way its entry and exits face, where they are on the blueprint and how to check it. It also says which pieces have no exit, and how to tell which way you are facing. Pieces that stand inside another one no longer clear it out when loaded.",
@@ -4885,53 +4892,59 @@
 
   }
 
-  // ----- Files: everything that goes in or out of the app -----
+  // ----- Files: everything that goes in or out of the app, in the order a build goes: in, kept safe, out -----
   function showFiles() {
     const body = openScreen("Files");
-    // The official packs fold away once there are builds, so the file buttons aren't pushed off the screen
+    const part = title => make("h4", "filesPart", body, title);
+    const row = (title, buttons) => {
+      if (title) make("h5", "filesRow", body, title);
+      const bar = make("div", "bar", body);
+      for (const [label, act] of buttons) make("button", "", bar, label).onclick = act;
+    };
+
+    part("Import");
+    row("Shared builds", [["Scan QR code", showScanner], ["Add shared code", showCodeBox]]);
+    row("From a file", [
+      ["Bedrock .mcstructure", () => $("mcPicker").click()],
+      ["Java .litematic, .schem, .nbt or Axiom .bp", () => $("javaPicker").click()],
+      ["StokkLaga build or backup", () => $("backupPicker").click()],
+      ["Backup from text", showPasteBox],
+    ]);
+    // The official packs fold away once there are builds, so the sections below aren't pushed off the screen
     const fold = make("details", "packFold", body);
     fold.open = Object.keys(builds).length < 10;
     make("summary", "", fold, `Official packs (${BUILT_IN_PACKS.length}): ready-made structures to add`);
     const packs = make("div", "bar", fold);
     for (const pack of BUILT_IN_PACKS) make("button", "", packs, `Add: ${pack.name}`).onclick = () => installPack(pack);
-    make("h4", "", body, "Files and sharing");
-    const files = make("div", "bar", body);
-    make("button", "", files, "Share current…").onclick = showShare;
-    make("button", "", files, "Scan QR code").onclick = showScanner;
-    make("button", "", files, "Add shared code").onclick = showCodeBox;
-    make("button", "", files, "Save this build to a folder").onclick = exportThisBuild;
-    make("button", "", files, "Build book (print)").onclick = showBook;
+
+    part("Save and backup");
+    row("", [
+      ["Save this build to a folder", exportThisBuild],
+      ["Back up several…" + (backupDue() ? " •" : ""), showBackupPicker],
+      ["Show backup as text", showBackupText],
+    ]);
+
+    part("Share and export");
+    row("Share or print", [["Share current…", showShare], ["Build book (print)", showBook]]);
+    make("h5", "filesRow", body, "Before loading into a world");
     const sn = make("p", "structName", body);
     const drawSn = () => { sn.innerHTML = ""; make("span", "", sn, "Structure block name: "); make("b", "", sn, "stokklaga:" + structureName(name) + " "); make("button", "", sn, "Change").onclick = () => renameStructure(name, drawSn); };
     drawSn();
-    make("h4", "", body, "Bedrock structure files");
-    const mc = make("div", "bar", body);
-    make("button", "", mc, "Export .mcstructure").onclick = exportMcstructure;
-    make("button", "", mc, "Import .mcstructure").onclick = () => $("mcPicker").click();
-    make("button", "", mc, "Export pack (.mcpack)").onclick = showPackPicker;
-    make("h4", "", body, "Java files");
-    const java = make("div", "bar", body);
-    make("button", "", java, "Import .litematic, .schem, .nbt or Axiom .bp").onclick = () => $("javaPicker").click();
-    make("button", "", java, "Export .schem").onclick = () => exportJava("schem");
-    make("button", "", java, "Export .litematic").onclick = () => exportJava("litematic");
-    make("button", "", java, "Export .nbt").onclick = () => exportJava("nbt");
-    make("button", "", java, "Export Axiom .bp").onclick = exportAxiom;
-    const pickVersion = make("label", "javaVersionPick", body, "Files for Java ");
+    loadWarning(body);   // Y offset, open air, then the warning
+    row("Bedrock", [["Export .mcstructure", exportMcstructure], ["Export pack (.mcpack)", showPackPicker]]);
+    make("h5", "filesRow", body, "Java structure blocks");
+    const pickVersion = make("label", "javaVersionPick", body, "Java version, here and for apps and mods: ");
     const versionBox = make("select", "", pickVersion);
     for (const [key, v] of Object.entries(JAVA_VERSIONS)) { const o = make("option", "", versionBox, v.label); o.value = key; }
     versionBox.value = javaVersion;
     versionBox.onchange = () => { javaVersion = versionBox.value; write("javaVersion", javaVersion); };
-    const old = make("div", "bar", body);
-    make("button", "", old, "Export .schematic (1.7.10 to 1.12.2)").onclick = exportSchematic;
-    make("button", "", old, "Export .nbt (1.10 to 1.12.2)").onclick = exportOldNbt;
-    loadWarning(body);
-
-    make("h4", "", body, "Backup");
-    const backup = make("div", "bar", body);
-    make("button", "", backup, "Back up…" + (backupDue() ? " •" : "")).onclick = showBackupPicker;
-    make("button", "", backup, "Import file").onclick = () => $("backupPicker").click();
-    make("button", "", backup, "Show backup as text").onclick = showBackupText;
-    make("button", "", backup, "Import from text").onclick = showPasteBox;
+    row("", [["Export .nbt", () => exportJava("nbt")], ["Export .nbt (1.10 to 1.12.2)", exportOldNbt]]);
+    row("Java apps and mods", [
+      ["Export .schem", () => exportJava("schem")],
+      ["Export .litematic", () => exportJava("litematic")],
+      ["Export Axiom .bp", exportAxiom],
+      ["Export .schematic (1.7.10 to 1.12.2)", exportSchematic],
+    ]);
   }
 
   const FEEDBACK_EMAIL = "emberd13.stokklaga@gmail.com", ISSUES = "https://github.com/EmberD13/stokklaga/issues/new";
@@ -4976,9 +4989,9 @@
         ["Phases", "List → Phases groups the blocks into steps: frame (logs, cobblestone and such), walls and floors, roof (stairs and slabs), and details (doors, torches, fences and the like). Those are suggestions: pick another phase for any block, rename, add or remove phases. Show puts one phase on the grid and in 3D (the rest fades), and ◀ ▶ step through them. Phases are saved with the build."],
         ["Trip planner", "In List → Trips, type how many empty inventory slots you have. It splits what's left to build into trips: as many layers as fit, starting from the first layer not marked built. Most blocks stack to 64, signs and banners to 16, beds and buckets to 1. If a phase is showing, it plans only that phase."],
         ["Build book", "Files → Build book (print) makes a printable copy of the build you're on: a cover with its size, tags and notes, a materials list with tick boxes, then every layer with its grid, edge numbers, north and layer note. The faint layer below shows, like in the app. Print or save PDF opens the phone's print screen (pick Save as PDF there). Save book file saves the same book as a web page you can open and print anywhere."],
-        ["Bedrock structure files", "Files → Export .mcstructure saves the build you're on as the file a structure block uses. Put it in a behavior pack's structures folder to load it with a structure block, or give it to HoloPrint to get an in-game hologram you can build along with. Layers that repeat are stacked that many times, optional layers are included, and alt layers are left out. Empty squares in the ground (Layer 0 and lower) are saved as \"leave what's there\", so loading doesn't dig holes around the build; rooms, shafts and tunnels below the ground are still dug out. Above the ground, rooms load as air and everything outside the walls is left as it is. For a village center, a farm or another build without a roof, tick Open-air build in Files: then the open space above it is cleared too. Files shows the Y offset to type in the structure block. It needs Bedrock 1.26.70 or newer. Door facing isn't on the grid, so a door between two blocks faces south and any other door faces east. Export pack (.mcpack) puts the builds you pick into one behavior pack: open it on your phone to import it, turn the pack on for a world (cheats on), get a structure block with /give @s structure_block, set it to Load and type stokklaga: and the name shown under each build. Import .mcstructure turns a structure file (up to 64 × 64 across) into a new build; layers that are the same are joined into one repeated layer. Blocks with no match are left empty, and the app tells you which."],
-        ["Java files", "Files → Import .litematic, .schem or .nbt reads Java build files: Litematica schematics, WorldEdit and Sponge .schem files, and structure block .nbt files. Java block names and settings (stair facing, slabs, doors, torches, logs, crops) are turned into the app's blocks. Up to 64 × 64 across; blocks with no match are left empty and listed. Old .schematic files from before 1.13 aren't supported. Export .schem (WorldEdit and most tools), .litematic (Litematica, which shows it as a ghost build to follow) and .nbt (a structure block) save the build you're on, for the version picked under the buttons: Newest (26.4), 1.20.1 to 1.21.x, or 1.13 to 1.19.x (blocks newer than the version picked only show up in newer versions). Export .schematic saves it for old versions with old mods (Schematica, MCEdit, old WorldEdit on 1.7.10 to 1.12.2), and Export .nbt (1.10 to 1.12.2) saves a structure block file for those versions, no mods needed; blocks that didn't exist yet are left out and listed. All of these are made the same way as the Bedrock export: repeated layers stacked, alt layers left out. Axiom blueprints (.bp, for the Axiom building mod) can be imported and exported too; they leave air out, so pasting one keeps what is already there."],
-        ["Loading into a world", "Loading a structure overwrites that area, and the game has no undo. Best: with a structure block in Save mode, save the area first as before, using the build's size (shown in Files under the exports) and the same offset you'll load with. To undo, load before from the same block and offset. On Bedrock, /structure save before x1 y1 z1 x2 y2 z2 disk also works. Or restore a copy of the world. /fill x1 y1 z1 x2 y2 z2 air only clears blocks (32,768 per command by default). Amulet (both editions) and MCA Selector (Java) can copy chunks back from an older save."],
+        ["Bedrock structure files", "Files → Export .mcstructure saves the build you're on as the file a structure block uses. Put it in a behavior pack's structures folder to load it with a structure block, or give it to HoloPrint to get an in-game hologram you can build along with. Layers that repeat are stacked that many times, optional layers are included, and alt layers are left out. Empty squares in the ground (Layer 0 and lower) are saved as \"leave what's there\", so loading doesn't dig holes around the build; rooms, shafts and tunnels below the ground are still dug out. Above the ground, rooms load as air and everything outside the walls is left as it is. For a village center, a farm or another build without a roof, tick Open-air build in Files: then the open space above it is cleared too. Files shows the Y offset to type in the structure block. It needs Bedrock 1.26.70 or newer. Door facing isn't on the grid, so a door between two blocks faces south and any other door faces east. Export pack (.mcpack) puts the builds you pick into one behavior pack: open it on your phone to import it, turn the pack on for a world (cheats on), get a structure block with /give @s structure_block, set it to Load and type stokklaga: and the name shown under each build. Files → Import → Bedrock .mcstructure turns a structure file (up to 64 × 64 across) into a new build; layers that are the same are joined into one repeated layer. Blocks with no match are left empty, and the app tells you which."],
+        ["Java files", "Files → Import → Java .litematic, .schem, .nbt or Axiom .bp reads Java build files: Litematica schematics, WorldEdit and Sponge .schem files, and structure block .nbt files. Java block names and settings (stair facing, slabs, doors, torches, logs, crops) are turned into the app's blocks. Up to 64 × 64 across; blocks with no match are left empty and listed. Old .schematic files from before 1.13 aren't supported. Export .schem (WorldEdit and most tools), .litematic (Litematica, which shows it as a ghost build to follow) and .nbt (a structure block) save the build you're on, for the Java version picked in Files: Newest (26.4), 1.20.1 to 1.21.x, or 1.13 to 1.19.x (blocks newer than the version picked only show up in newer versions). Export .schematic saves it for old versions with old mods (Schematica, MCEdit, old WorldEdit on 1.7.10 to 1.12.2), and Export .nbt (1.10 to 1.12.2) saves a structure block file for those versions, no mods needed; blocks that didn't exist yet are left out and listed. All of these are made the same way as the Bedrock export: repeated layers stacked, alt layers left out. Axiom blueprints (.bp, for the Axiom building mod) can be imported and exported too; they leave air out, so pasting one keeps what is already there."],
+        ["Loading into a world", "Loading a structure overwrites that area, and the game has no undo. Best: with a structure block in Save mode, save the area first as before, using the build's size (shown in Files when you open the ⚠ warning) and the same offset you'll load with. To undo, load before from the same block and offset. On Bedrock, /structure save before x1 y1 z1 x2 y2 z2 disk also works. Or restore a copy of the world. /fill x1 y1 z1 x2 y2 z2 air only clears blocks (32,768 per command by default). Amulet (both editions) and MCA Selector (Java) can copy chunks back from an older save."],
         ["Survey mode", "Tap Survey (top) to copy a build you can see in your world. The extra rows of buttons hide, the squares and palette slots get big, and a bar at the bottom has ◀ (down a layer), ▶ (up a layer, or a new blank layer past the top) and + Copy up (a new layer above that starts as a copy of this one, handy for walls). The screen stays on while you work. Tap Done to go back."],
         ["Sharing", "Files → Share current… shows three ways to send the build you're on: Share file… opens your phone's share menu (Messages, Drive, email), the QR code can be scanned by another phone's camera, and the code is one line of text you can paste in any message. To add one, use Scan QR code (it opens the camera; Use a photo instead works too) or Add shared code. Nothing is sent anywhere unless you send it, and no textures go with it."],
         ["? (this screen)", "How everything works. Tap a heading to open it."],
@@ -5057,7 +5070,7 @@
         ["Build progress", "Mark built (in the layer tools) ticks the layer you're on as built; tap it again to undo. Built layers show ✓ and go gray, and the first layer not built yet shows ▶, where you are. Materials then shows how many layers are built and a Still needed column, and the 3D view opens at your layer. Progress is saved with the build."],
         ["Edge numbers and north", "Column numbers run across the top of the grid and row numbers down the side. The red N↑ in the corner means the top of the grid is north. In 3D, the round compass shows where north is as you turn the build. Materials and the 3D title show the build size: wide × deep × tall."],
         ["3D view", "The 3D button shows the build from any side. Drag to turn it, pinch to zoom, tap a block to see its name and layer, and use the slider, the arrows (−5, −1, +1, +5, first and last) or type a number to show it up to a layer. Cut from (the list next to ↺) picks what the slider cuts: Top or Bottom (layers), North or South (rows) and East or West (columns), to see inside walls; the view turns to face that side, and each cut stays where you left it, so you can combine them; ↺ takes all cuts off. The rest of the build is drawn darker so the cut stands out; untick Dim the rest to turn that off. Pins work with Top only. 📌 Pin saves up to 5 layers to jump back to: tap a pin to go there, hold it to take it off. Save picture keeps a copy of the view. The green plane is the ground, the top of layer 0. Nothing can be changed there; go back to the blueprint for that. Alt layers are left out."],
-        ["Backups", "In Files, Back up… lists every build with a box to tick; ★ favorites and the builds you picked last time come ticked. Only the ticked builds go in the file. A small red dot on Files means a picked or ★ build has changed and your last backup is 7 or more days old; it goes away when you back up. Nothing pops up. Import file opens any backup. Pictures from the pack aren't included, so import the pack again on a new phone."],
+        ["Backups", "In Files, Back up several… lists every build with a box to tick; ★ favorites and the builds you picked last time come ticked. Only the ticked builds go in the file. A small red dot on Files means a picked or ★ build has changed and your last backup is 7 or more days old; it goes away when you back up. Nothing pops up. StokkLaga build or backup, under Import, opens any backup. Pictures from the pack aren't included, so import the pack again on a new phone."],
       ]],
     ];
     groups.forEach(([group, tips]) => {
