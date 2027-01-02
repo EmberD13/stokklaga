@@ -3838,8 +3838,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.90 beta";
+  const APP_VERSION = "0.12.91 beta";
   const WHATS_NEW = [
+    "0.12.91: in My builds, the buttons (new, copy, rename, delete, turn, mirror) are at the top, under the search box, so you don't have to scroll past your builds to reach them.",
     "0.12.90: the Files menu now follows the order you work in: Import (shared builds, files, official packs), Save and backup, then Share and export. Every button is still there; Import file is now called StokkLaga build or backup.",
     "0.12.89: the villager check says any full block can replace dirt path at a door, and lists what blocks cost villagers to walk on.",
     "0.12.88: loading a build now only clears the space inside it. Rooms load as air, and grass, trees and hills outside the walls stay as they are. Open-air builds, like village centers and farms, clear the space above them too; for your own, tick Open-air build in Files.",
@@ -4876,7 +4877,6 @@
       selecting = !selecting; picked.clear();
       selectButton.textContent = selecting ? "Cancel selecting" : "Select to delete…";
       drawList();
-      if (selecting) deleteBar.scrollIntoView({ block: "end" });
     };
     make("button", "", tools, "Delete current").onclick = async () => {
       if (!await popup(`Delete "${name}" for good?`, "Delete", "Keep it")) return;
@@ -4888,6 +4888,7 @@
     const moves = make("div", "bar", body);
     make("button", "", moves, "Turn current ↻").onclick = () => { reshapeBuild("turn"); tell("Turned a quarter clockwise."); };
     make("button", "", moves, "Mirror current ⇆").onclick = () => { reshapeBuild("mirror"); tell("Mirrored left to right."); };
+    body.append(list, deleteBar);   // the buttons sit under the search box; the builds come after them, with the delete bar stuck to the bottom
     drawList();
 
   }
