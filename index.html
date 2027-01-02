@@ -3689,8 +3689,9 @@
   }
 
   // ----- Version, and the official packs that come with the app -----
-  const APP_VERSION = "0.12.83 beta";
+  const APP_VERSION = "0.12.84 beta";
   const WHATS_NEW = [
+    "0.12.84: .mcpack files save as .mcpack on Android phones, not .mcpack.zip, so tapping one opens Minecraft.",
     "0.12.83: Cancel on a structure name (✎ in the .mcpack list) keeps the name; it used to change it to false.",
     "0.12.82: lava in cauldrons now really shows the pack's glowing lava on phones; before, it could stay flat orange when the app opened.",
     "0.12.81: lava in a cauldron on the grid glows brighter orange.",
@@ -5822,7 +5823,8 @@
     files.unshift(["manifest.json", new TextEncoder().encode(JSON.stringify(manifest, null, 2))]);
     const icon = await fetch(document.querySelector('link[rel="apple-touch-icon"]')?.href || "").then(r => r.ok ? r.arrayBuffer() : null).catch(() => null);
     if (icon) files.push(["pack_icon.png", new Uint8Array(icon)]);
-    await saveBlob(makeZip(files), "StokkLaga structures.mcpack", "Minecraft pack", { "application/zip": [".mcpack"] });
+    // saved as a plain file type: with the zip type, Android phones added ".zip" (StokkLaga structures.mcpack.zip), which Minecraft won't open (Matthew, 2027-01-02)
+    await saveBlob(new Blob([makeZip(files)], { type: "application/octet-stream" }), "StokkLaga structures.mcpack", "Minecraft pack", { "application/octet-stream": [".mcpack"] });
     tell(`Pack saved with ${titles.length} build${titles.length > 1 ? "s" : ""}. In a structure block, load: ` +
       [...loadNames, ...pieceNames].map(t => "stokklaga:" + t).join(", ") +
       (pieceNames.length ? ". Big builds are in pieces: x, y and z in each name say how many blocks east, up and south of the build's north-west bottom corner that piece goes" : "") +
@@ -5848,6 +5850,7 @@
     save();
     const body = openScreen("Export pack");
     make("p", "", body, "Pick the builds to put in one behavior pack (.mcpack). Open the file on your phone to import it into Minecraft, turn the pack on for a world, and load each build with a structure block. Each one's name to type is shown below it.");
+    make("p", "", body, "If your phone saves it as a name ending in .mcpack.zip, don't unzip it: rename it so it ends in .mcpack, then tap it.");
     loadWarning(body, false);
     const bar = make("div", "bar", body);
     const boxes = [];
