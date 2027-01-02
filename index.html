@@ -14,16 +14,16 @@
   <div class="bar">
     <button id="buildsButton">My builds</button>
     <b id="buildName"></b>
-    <button id="surveyButton">Survey</button>
+    <button id="filesButton">Files</button>
     <button id="helpButton">?</button>
   </div>
   <div class="bar even">
     <button id="undoButton" aria-label="Undo">↶ Undo</button>
     <button id="redoButton" aria-label="Redo">↷ Redo</button>
     <button id="sizeButton">Size</button>
-    <button id="materialsButton">List</button>
+    <button id="surveyButton">Survey</button>
     <button id="view3dButton">3D</button>
-    <button id="filesButton">Files</button>
+    <button id="materialsButton">List</button>
   </div>
   <div class="bar sizes" id="sizeBar" hidden>
     <label>W <input id="width" type="number" min="1" max="256"></label>
@@ -289,6 +289,8 @@
     body { display: grid; grid-template-columns: 1fr minmax(290px, 36vw); grid-template-rows: auto auto 1fr;
            grid-template-areas: "main head" "main note" "main foot"; }
     header { grid-area: head; border-left: 1px solid #c5d0da; }
+    header .bar.even { gap: 3px; }
+    header .bar.even button { padding: 0 3px; font-size: 13px; }
     main { grid-area: main; min-width: 0; }
     #noteStrip { grid-area: note; border-left: 1px solid #c5d0da; }
     footer { grid-area: foot; border-left: 1px solid #c5d0da; border-top: none; overflow-y: auto; min-height: 0; }
@@ -3956,6 +3958,7 @@
   const APP_VERSION = "0.12.93 beta";
   const WHATS_NEW = [
     "0.12.93: write your own build tips. In Notes, tap ✎ at the Build tips title to open them in their own window, where you can edit, add and remove tips, with Undo and Redo. Your tips are saved in the build, print in the build book and go along when you share it.",
+    "0.12.92: the buttons along the top have a new order. Files is beside ?, and the row under it is Undo, Redo, Size, Survey, 3D, List.",
     "0.12.91: in My builds, the buttons (new, copy, rename, delete, turn, mirror) are at the top, under the search box, so you don't have to scroll past your builds to reach them.",
     "0.12.90: the Files menu now follows the order you work in: Import (shared builds, files, official packs), Save and backup, then Share and export. Every button is still there; Import file is now called StokkLaga build or backup.",
     "0.12.89: the villager check says any full block can replace dirt path at a door, and lists what blocks cost villagers to walk on.",
@@ -5111,17 +5114,17 @@
         ["Bedrock structure files", "Files → Export .mcstructure saves the build you're on as the file a structure block uses. Put it in a behavior pack's structures folder to load it with a structure block, or give it to HoloPrint to get an in-game hologram you can build along with. Layers that repeat are stacked that many times, optional layers are included, and alt layers are left out. Empty squares in the ground (Layer 0 and lower) are saved as \"leave what's there\", so loading doesn't dig holes around the build; rooms, shafts and tunnels below the ground are still dug out. Above the ground, rooms load as air and everything outside the walls is left as it is. For a village center, a farm or another build without a roof, tick Open-air build in Files: then the open space above it is cleared too. Files shows the Y offset to type in the structure block. It needs Bedrock 1.26.70 or newer. Door facing isn't on the grid, so a door between two blocks faces south and any other door faces east. Export pack (.mcpack) puts the builds you pick into one behavior pack: open it on your phone to import it, turn the pack on for a world (cheats on), get a structure block with /give @s structure_block, set it to Load and type stokklaga: and the name shown under each build. Files → Import → Bedrock .mcstructure turns a structure file (up to 64 × 64 across) into a new build; layers that are the same are joined into one repeated layer. Blocks with no match are left empty, and the app tells you which."],
         ["Java files", "Files → Import → Java .litematic, .schem, .nbt or Axiom .bp reads Java build files: Litematica schematics, WorldEdit and Sponge .schem files, and structure block .nbt files. Java block names and settings (stair facing, slabs, doors, torches, logs, crops) are turned into the app's blocks. Up to 64 × 64 across; blocks with no match are left empty and listed. Old .schematic files from before 1.13 aren't supported. Export .schem (WorldEdit and most tools), .litematic (Litematica, which shows it as a ghost build to follow) and .nbt (a structure block) save the build you're on, for the Java version picked in Files: Newest (26.4), 1.20.1 to 1.21.x, or 1.13 to 1.19.x (blocks newer than the version picked only show up in newer versions). Export .schematic saves it for old versions with old mods (Schematica, MCEdit, old WorldEdit on 1.7.10 to 1.12.2), and Export .nbt (1.10 to 1.12.2) saves a structure block file for those versions, no mods needed; blocks that didn't exist yet are left out and listed. All of these are made the same way as the Bedrock export: repeated layers stacked, alt layers left out. Axiom blueprints (.bp, for the Axiom building mod) can be imported and exported too; they leave air out, so pasting one keeps what is already there."],
         ["Loading into a world", "Loading a structure overwrites that area, and the game has no undo. Best: with a structure block in Save mode, save the area first as before, using the build's size (shown in Files when you open the ⚠ warning) and the same offset you'll load with. To undo, load before from the same block and offset. On Bedrock, /structure save before x1 y1 z1 x2 y2 z2 disk also works. Or restore a copy of the world. /fill x1 y1 z1 x2 y2 z2 air only clears blocks (32,768 per command by default). Amulet (both editions) and MCA Selector (Java) can copy chunks back from an older save."],
-        ["Survey mode", "Tap Survey (top) to copy a build you can see in your world. The extra rows of buttons hide, the squares and palette slots get big, and a bar at the bottom has ◀ (down a layer), ▶ (up a layer, or a new blank layer past the top) and + Copy up (a new layer above that starts as a copy of this one, handy for walls). The screen stays on while you work. Tap Done to go back."],
         ["Sharing", "Files → Share current… shows three ways to send the build you're on: Share file… opens your phone's share menu (Messages, Drive, email), the QR code can be scanned by another phone's camera, and the code is one line of text you can paste in any message. To add one, use Scan QR code (it opens the camera; Use a photo instead works too) or Add shared code. Nothing is sent anywhere unless you send it, and no textures go with it."],
         ["? (this screen)", "How everything works. Tap a heading to open it."],
         ["The build name", "Shows up to two lines. Tap it to see the whole name."],
         ["Files", "Everything that goes in or out: the official packs, sharing, Bedrock and Java files, the build book and backups."],
         ["Undo and Redo", "Step back or forward through your changes, up to 30 of them."],
-        ["List → Materials", "A table like the wiki's: each item, the total, how many stacks of 64, and a column for every layer. Repeated layers count every copy. Optional and alt layers are left out of the total, but have their own columns. Crops count as what you plant, like wheat seeds. Tap a name to see only where that block goes, in the grid and in 3D; everything else fades until you tap Show all. In 3D, tap a block and then Only this does the same."],
-        ["List → Villagers", "Counts beds and workstations, and finds ones that are covered or boxed in. For Bedrock, it also finds dirt path at doors, which villagers avoid, and the workstations they may then try to reach through a wall, with a better spot in the same room if there is one. Alt layers are skipped."],
         ["Size: W and D", "Tap Size to show or hide the size row. Width and depth of every layer. Change one and pick which side grows or shrinks. Shrinking trims blocks off every layer."],
         ["Size: Repeat", "How many levels high the layer you're on is stacked, like the wiki's \"Layer 3 - 6\"."],
         ["Size: Start", "The number of the bottom layer. 1 is the first layer above ground, 0 is the ground (grass, paths, dirt), and minus numbers go below ground, like a well that starts at -10."],
+        ["Survey mode", "Tap Survey (top) to copy a build you can see in your world. The extra rows of buttons hide, the squares and palette slots get big, and a bar at the bottom has ◀ (down a layer), ▶ (up a layer, or a new blank layer past the top) and + Copy up (a new layer above that starts as a copy of this one, handy for walls). The screen stays on while you work. Tap Done to go back."],
+        ["List → Materials", "A table like the wiki's: each item, the total, how many stacks of 64, and a column for every layer. Repeated layers count every copy. Optional and alt layers are left out of the total, but have their own columns. Crops count as what you plant, like wheat seeds. Tap a name to see only where that block goes, in the grid and in 3D; everything else fades until you tap Show all. In 3D, tap a block and then Only this does the same."],
+        ["List → Villagers", "Counts beds and workstations, and finds ones that are covered or boxed in. For Bedrock, it also finds dirt path at doors, which villagers avoid, and the workstations they may then try to reach through a wall, with a better spot in the same room if there is one. Alt layers are skipped."],
       ]],
       ["Layer tools", [
         ["Opening them", "Hold a layer in the list on the right, or tap ⋯ Tools at the bottom of the list."],
